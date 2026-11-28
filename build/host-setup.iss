@@ -201,6 +201,7 @@ var
 begin
   if CurPageID = wpReady then begin
     WizardForm.PageDescriptionLabel.Left := WizardForm.PageNameLabel.Left;
+    WizardForm.ReadyMemo.ScrollBars := ssNone;
     if IsManagedUpdate() then begin
       WizardForm.PageNameLabel.Caption := CustomMessage('ReadyUpdate');
       WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpdateDescription');
@@ -216,6 +217,8 @@ begin
       MessageText := MessageText + ' ' + CustomMessage('BackHint');
     WizardForm.ReadyLabel.Caption := MessageText;
   end;
+  if CurPageID = wpFinished then
+    WizardForm.NextButton.Left := WizardForm.CancelButton.Left;
   if (CurPageID = wpSelectComponents) and (GetPreviousData('RuntimeMode', '') = 'system') and
     (CompareText(GetPreviousData('ManagedDir', ''), NormalizeInstallDir(WizardDirValue())) = 0) then begin
     MessageText := RuntimeError();
@@ -233,7 +236,9 @@ begin
     ModeDescription := CustomMessage('SystemMode')
   else
     ModeDescription := CustomMessage('BundledMode');
-  Result := MemoDirInfo + NewLine + NewLine + CustomMessage('RuntimeSummary') + NewLine + Space + ModeDescription;
+  Result := CustomMessage('RuntimeSummary') + NewLine + Space + ModeDescription;
+  if Trim(MemoDirInfo) <> '' then
+    Result := MemoDirInfo + NewLine + NewLine + Result;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
