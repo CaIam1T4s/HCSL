@@ -378,8 +378,9 @@ internal static class InstancesPageTests
             daemon.CfgRunIdentity = true; Pump(server.RefreshAsync()); Layout();
             Check(Rows().Single().StatusText == owner.FindControl<Badge>("ServerStatusBadge")!.Content?.ToString(), "Known row must reuse title bar badge mapping.");
             Invoke(OpenMenu(second), "查看日志");
-            var logWindow = owner.OwnedWindows.OfType<ServerLogWindow>().Single(); Check(logWindow.IsVisible, "Logs must open existing owned log window.");
-            logWindow.Close(); Layout();
+            Check(owner.ConsoleWindow is { IsVisible: true, Owner: null, Topmost: false },
+                "Logs must open an independent, non-topmost console window.");
+            owner.ConsoleWindow!.Close(); Layout();
             daemon.IdleForPresetTests = true;
             // The catalog is about to become empty: a concurrent fake status poll must not resolve a now-missing run instance with Single().
             daemon.CfgRunIdentity = false;
