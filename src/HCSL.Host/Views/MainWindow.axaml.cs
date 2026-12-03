@@ -10,6 +10,7 @@ using TKCode.Arc;
 using HCSL.Host.ViewModels;
 using Avalonia.Layout;
 using HCSL.Core;
+using HCSL.Infrastructure.Platform;
 
 namespace HCSL.Host.Views;
 
@@ -31,6 +32,8 @@ public partial class MainWindow : ArcWindow
             ExtendClientAreaToDecorationsHint = true;
             ExtendClientAreaTitleBarHeightHint = 0;
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+            if (TryGetPlatformHandle() is { Handle: var handle })
+                WindowsBorderlessFrame.TryAttach(handle);
         }
         InitializeHomeShell();
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
@@ -53,6 +56,8 @@ public partial class MainWindow : ArcWindow
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        if (e.NameScope.Find<Border>("PART_Root") is { } root)
+            root.BorderThickness = default;
         shellChrome = e.NameScope.Find<LShapedFrostedChrome>("PART_ShellChrome");
         UpdateChrome();
     }
