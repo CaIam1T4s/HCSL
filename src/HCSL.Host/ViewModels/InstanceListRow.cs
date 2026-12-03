@@ -13,7 +13,8 @@ public sealed class InstanceListRow(HostInstanceItem item) : ObservableObject
     public string Name => Item.Entry.Definition?.Name ?? Id.ToString("D");
     public string PresetName => Item.Entry.Presets.FirstOrDefault(p => p.Id == Item.Entry.Definition?.SelectedPresetId)?.Name ?? "无预设";
     public string Port => Item.Entry.Definition?.GamePort.ToString() ?? "暂无记录";
-    public string Subtitle => Item.Entry.Definition is not null ? $"{PresetName} · {Port}" : "配置异常 · " + Item.Entry.Error;
+    public string Subtitle => Item.Entry.Definition is { } definition
+        ? $"{PresetName} · {Port}{(definition.ClientExecutable is null ? "" : " · 客户端（Debug）")}" : "配置异常 · " + Item.Entry.Error;
     public string StartupLabel => "设为启动实例：" + Name;
     public string OperationsLabel => "实例操作：" + Name;
     public string CreatedAt => "暂无记录";

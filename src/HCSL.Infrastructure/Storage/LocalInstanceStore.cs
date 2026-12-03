@@ -263,16 +263,41 @@ public sealed class LocalInstanceStore : IInstanceStore
         var trash = Path.Combine(root, ".trash"); Safe(trash); Directory.CreateDirectory(trash);
         Directory.Move(source, Path.Combine(trash, Path.GetFileName(source) + "-" + Guid.NewGuid().ToString("N")));
     }
+    private static string? ValidateClientSource(string? executable, ServerNetwork? network)
+    {
+        if (executable is null) return null;
+#if DEBUG
+        if (OperatingSystem.IsWindows())
+        {
+            if (InstanceRules.Resolve(network).Mode != NetworkAccessMode.Loopback)
+                throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
+            try
+            {
+                if (!Path.IsPathFullyQualified(executable)) throw new ArgumentException();
+                var path = Path.GetFullPath(executable);
+                HCSL.Infrastructure.Platform.WindowsCs2DebugConsole.ResolveGameDirectory(path);
+                return path;
+            }
+            catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+            {
+                throw new InstanceException("HCSL-INSTANCE-CLIENT-SOURCE", "请选择有效的 Steam 客户端 game/bin/win64/cs2.exe。");
+            }
+        }
+#endif
+        throw new InstanceException("HCSL-INSTANCE-CLIENT-UNSUPPORTED", "仅 Windows Debug 版可以创建客户端实例。");
+    }
+
     private static void Mutate(string root, InstanceCommand c)
     {
         if (c.Action == InstanceAction.Create)
         {
             InstanceRules.Name(c.Name); Port(root, c.GamePort); InstanceRules.Network(c.Network);
+            var clientExecutable = ValidateClientSource(c.ClientExecutable, c.Network);
             var id = Guid.NewGuid(); var pid = Guid.NewGuid();
             var stage = Path.Combine(root, ".creating-" + id); Directory.CreateDirectory(stage);
             foreach (var dir in new[] { "presets", "recordings", "logs", "backups", "home", "userdata" }) Directory.CreateDirectory(Path.Combine(stage, dir));
             CreatePreset(Path.Combine(stage, "presets", Id(pid)), new(1, pid, 1, "Default"));
-            Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion));
+            Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable));
             Directory.Move(stage, Path.Combine(root, Id(id))); return;
         }
         var path = Path.Combine(root, Id(c.InstanceId));
@@ -295,6 +320,8 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Update)
         {
             InstanceRules.Name(c.Name); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);
+            if (d.ClientExecutable is not null && InstanceRules.Resolve(c.Network ?? d.Network).Mode != NetworkAccessMode.Loopback)
+                throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
             // A command that omits Network leaves the stored address alone, so older callers cannot reset
             // an instance to loopback by accident.
             Write(file, d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, Revision = d.Revision + 1 }); return;

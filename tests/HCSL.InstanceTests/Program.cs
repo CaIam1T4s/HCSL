@@ -16,6 +16,34 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "client-source"])
+    {
+        var exe = Path.Combine(root, "steam", "game", "bin", "win64", "cs2.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.WriteAllText(exe, "fixture only; never executed");
+#if DEBUG
+        if (OperatingSystem.IsWindows())
+        {
+            Reject("HCSL-INSTANCE-CLIENT-SOURCE", () => Run(new(InstanceAction.Create, Name: "Invalid", ClientExecutable: exe + ".missing")));
+            var client = Run(new(InstanceAction.Create, Name: "Client", ClientExecutable: exe)).Instances.Single();
+            var id = client.Id;
+            Check(Entry().Definition?.ClientExecutable == exe, "client source was not persisted");
+            Run(new(InstanceAction.Update, id, Revision: client.Definition!.Revision, Name: "Renamed client"));
+            Check(Entry().Definition?.ClientExecutable == exe, "editing the instance cleared the source");
+            try
+            {
+                new HCSL.Infrastructure.Deployment.RuntimeDeploymentService().Plan(workspace, new(id, DeploymentCopyMode.FullCopy));
+                throw new Exception("client instance was treated as a managed server");
+            }
+            catch (DeploymentException error) when (error.Code == "HCSL-DEPLOY-CLIENT-PENDING") { }
+            Console.WriteLine("PASS client source persists through the normal instance store and cannot fall back to SteamCMD");
+            return 0;
+        }
+#endif
+        Reject("HCSL-INSTANCE-CLIENT-UNSUPPORTED", () => Run(new(InstanceAction.Create, Name: "Client", ClientExecutable: exe)));
+        Console.WriteLine("PASS non-Windows Debug builds reject creation of a client instance");
+        return 0;
+    }
     Test("create/reopen/default preset without server installation", () =>
     {
         var e = Run(new(InstanceAction.Create, Name: "First")).Instances.Single();

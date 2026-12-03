@@ -5,6 +5,7 @@ using HCSL.UI.Shared.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using TKCode.Arc;
 using HCSL.Host.ViewModels;
@@ -70,19 +71,9 @@ public partial class MainWindow : ArcWindow
 
     private void AddWindowsClientDeploymentSwitch()
     {
-        var mode = new TKCode.Arc.Switch { Name = "WindowsClientDeploymentSwitch", Content = "Windows 客户端部署", Margin = new Thickness(12, 0, 0, 0) };
-        windowsClientDeploymentSwitch = mode;
-        WindowsClientDeploymentHost.Content = new ScrollViewer
-        {
-            Content = new Pages.SharedVpkDebugPanel { Margin = new Thickness(36) }
-        };
-        mode.IsCheckedChanged += (_, _) =>
-        {
-            var enabled = mode.IsChecked == true;
-            ManagedContent.IsVisible = !enabled;
-            WindowsClientDeploymentHost.IsVisible = enabled;
-        };
-        MainSidebarFooter.Children.Add(mode);
+        windowsClientDeploymentSwitch = new TKCode.Arc.Switch
+        { Name = "WindowsClientDeploymentSwitch", Content = "Windows 客户端部署", Margin = new Thickness(12, 0, 0, 0) };
+        MainSidebarFooter.Children.Add(windowsClientDeploymentSwitch);
     }
 #endif
 
@@ -134,9 +125,6 @@ public partial class MainWindow : ArcWindow
 
     private void SidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
-#if DEBUG
-        if (windowsClientDeploymentSwitch is { } mode) mode.IsChecked = false;
-#endif
         if (DataContext is ShellViewModel shell && e.Item.Key is { } route)
             shell.NavigateCommand.Execute(route);
     }
@@ -224,6 +212,38 @@ public partial class MainWindow : ArcWindow
             Field("本机连接地址（自动识别，只读）", address);
             content.Children.Add(new TextBlock { Text = "本机网卡地址仅供连接参考，不保证可达或限制访问。127.0.0.1 仅供本机客户端使用；访问控制请配置防火墙。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         }
+#if DEBUG
+        TKCode.Arc.Checkbox? useClient = null;
+        string? clientExecutable = null;
+        if (original is null && windowsClientDeploymentSwitch?.IsChecked == true)
+        {
+            useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端" };
+            var source = new StackPanel { Spacing = 6, IsVisible = false };
+            var choose = new TKCode.Arc.Button { Content = "选择 cs2.exe", Variant = ButtonVariant.Secondary };
+            var selected = new TextBlock { Text = "尚未选择客户端", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            source.Children.Add(choose);
+            source.Children.Add(selected);
+            content.Children.Add(useClient);
+            content.Children.Add(source);
+            useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
+            choose.Click += async (_, _) =>
+            {
+                try
+                {
+                    var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                    {
+                        Title = "选择 Steam 安装中的 game/bin/win64/cs2.exe", AllowMultiple = false,
+                        FileTypeFilter = [new FilePickerFileType("CS2 可执行文件") { Patterns = ["cs2.exe"] }]
+                    });
+                    if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+                    clientExecutable = path;
+                    selected.Text = path;
+                    error.IsVisible = false;
+                }
+                catch (Exception e) { error.Text = $"无法选择客户端：{e.Message}"; error.IsVisible = true; }
+            };
+        }
+#endif
         content.Children.Add(error);
         while (await ShowOverlayAsync(content, ["取消", "保存"]) == 1)
         {
@@ -231,6 +251,11 @@ public partial class MainWindow : ArcWindow
             {
                 if (!int.TryParse(port.Text, out var number)) throw new InstanceException("HCSL-INSTANCE-PORT", "端口必须为 1–65535 的整数。");
                 var draft = new HCSL.Frontend.HostInstanceDraft(name.Text ?? "", number, nameOnly ? original?.Network : null);
+#if DEBUG
+                if (useClient?.IsChecked == true)
+                    draft = draft with { ClientExecutable = clientExecutable ?? throw new InstanceException(
+                        "HCSL-INSTANCE-CLIENT-SOURCE", "请先选择客户端 cs2.exe。"), Network = new ServerNetwork() };
+#endif
                 HCSL.Frontend.HostServerController.ValidateDraft(draft);
                 var failure = await save(draft);
                 if (failure is null) return true;

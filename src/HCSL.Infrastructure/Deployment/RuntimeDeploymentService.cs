@@ -235,7 +235,10 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                 throw new DeploymentException("HCSL-DEPLOY-STEAMCMD", "An unfinished SteamCMD session must be recovered before deployment.");
         }
         var entry = LocalInstanceStore.Load(InRoot(l.InstancesRoot, Id(id)), id);
-        var d = entry.Definition!; var p = entry.Presets.Single(p => p.Id == d.SelectedPresetId);
+        var d = entry.Definition!;
+        if (d.ClientExecutable is not null)
+            throw new DeploymentException("HCSL-DEPLOY-CLIENT-PENDING", "客户端实例已保存，但客户端部署与启动尚未接入。不会改用 SteamCMD 内容。");
+        var p = entry.Presets.Single(p => p.Id == d.SelectedPresetId);
         if (d.LayoutVersion != InstanceRules.CurrentLayoutVersion)
             throw new DeploymentException("HCSL-INSTANCE-LAYOUT", "Migrate this instance to the instance-level home/userdata layout before deploying.");
         if (options.ExpectedRevision is { } revision && d.Revision != revision)

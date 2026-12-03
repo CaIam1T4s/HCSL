@@ -3,7 +3,7 @@ using HCSL.Core;
 
 namespace HCSL.Frontend;
 
-public sealed record HostInstanceDraft(string Name, int GamePort, ServerNetwork? Network = null);
+public sealed record HostInstanceDraft(string Name, int GamePort, ServerNetwork? Network = null, string? ClientExecutable = null);
 
 public sealed record HostInstanceItem(InstanceEntry Entry)
 {
@@ -119,7 +119,7 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
         InstanceRules.Network(draft.Network);
     }
     public Task<bool> CreateInstanceAsync(HostInstanceDraft draft) => WriteInstanceAsync(
-        new(InstanceAction.Create, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network), draft);
+        new(InstanceAction.Create, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network, ClientExecutable: draft.ClientExecutable), draft);
     public Task<bool> UpdateInstanceAsync(Guid id, long revision, HostInstanceDraft draft) => WriteInstanceAsync(
         new(InstanceAction.Update, id, Revision: revision, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network), draft);
     public Task<bool> DeleteInstanceAsync(Guid id, long revision) => WriteInstanceAsync(new(InstanceAction.Delete, id, Revision: revision));
