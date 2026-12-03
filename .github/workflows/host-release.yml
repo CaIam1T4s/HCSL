@@ -18,6 +18,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
+      preview: ${{ steps.version.outputs.preview }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,13 +30,19 @@ jobs:
           set -euo pipefail
           version=$(python3 -c 'import xml.etree.ElementTree as e; print(e.parse("Directory.Build.props").findtext("./PropertyGroup/Version") or "")')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable version in Directory.Build.props'; exit 1; }
+          preview=false
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            [[ "$GITHUB_REF" == "refs/tags/v$version" ]] || { echo 'Tag does not match Directory.Build.props'; exit 1; }
+            if [[ "$GITHUB_REF" == "refs/tags/v$version-double-aot."* && "${GITHUB_REF##*.}" =~ ^[1-9][0-9]*$ && "$GITHUB_REF" == "refs/tags/v$version-double-aot.${GITHUB_REF##*.}" ]]; then
+              preview=true
+            elif [[ "$GITHUB_REF" != "refs/tags/v$version" ]]; then
+              echo 'Tag does not match Directory.Build.props'; exit 1
+            fi
             git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
             git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo 'Push the release commit to main before pushing its tag'; exit 1; }
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "preview=$preview" >> "$GITHUB_OUTPUT"
 
   package:
     needs: validate
@@ -61,10 +68,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 clang zlib1g-dev
       - name: Build and smoke-test portable packages
         shell: pwsh
+        env:
+          DOUBLE_AOT: ${{ needs.validate.outputs.preview }}
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($mode in 'self-contained', 'framework-dependent', 'aot') {
-            ./build/host-package.ps1 -Mode $mode -Output artifacts/packages -Smoke
+          if ($env:DOUBLE_AOT -eq 'true') {
+            ./build/host-package.ps1 -Mode aot -NativeDaemon -Output artifacts/packages -Smoke
+          } else {
+            foreach ($mode in 'self-contained', 'framework-dependent', 'aot') {
+              ./build/host-package.ps1 -Mode $mode -Output artifacts/packages -Smoke
+            }
           }
           foreach ($check in Get-ChildItem artifacts/packages -Filter '*.sha256') {
             $expected = ((Get-Content -LiteralPath $check.FullName -Raw).Trim() -split '\s+')[0]
@@ -74,7 +87,7 @@ jobs:
             }
           }
       - name: Compile and smoke-test Windows Setup
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.validate.outputs.preview != 'true'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -126,21 +139,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.validate.outputs.version }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.commit }}
+          DOUBLE_AOT: ${{ needs.validate.outputs.preview }}
         run: |
           set -euo pipefail
           prefix="HCSL-Host-$VERSION"
-          expected=("$prefix-win-x64-setup.exe")
-          for mode in self-contained framework-dependent aot; do
-            expected+=("$prefix-linux-x64-$mode.tar.gz" "$prefix-win-x64-$mode.zip")
-          done
+          flags=()
+          if [[ "$DOUBLE_AOT" == true ]]; then
+            expected=("$prefix-linux-x64-aot-native-daemon-experimental.tar.gz" "$prefix-win-x64-aot-native-daemon-experimental.zip")
+            flags+=(--prerelease --latest=false --notes 'Experimental Host + Daemon Native AOT. Linux has passed a real CS2 lifecycle test; Windows has passed package smoke only. Stop servers and finish downloads before switching packages.')
+          else
+            expected=("$prefix-win-x64-setup.exe")
+            for mode in self-contained framework-dependent aot; do
+              expected+=("$prefix-linux-x64-$mode.tar.gz" "$prefix-win-x64-$mode.zip")
+            done
+            flags+=(--generate-notes)
+          fi
           mapfile -d '' -t assets < <(find release -type f -print0)
           diff -u <(printf '%s\n' "${expected[@]}" | sort) <(printf '%s\n' "${assets[@]##*/}" | sort)
-          tag="v$VERSION"
+          tag="$GITHUB_REF_NAME"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             printf 'Release `%s` already exists; left it unchanged.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           tagged_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq '.sha')
           [[ "$tagged_sha" == "$RELEASE_COMMIT" ]] || { echo "$tag points to a different commit"; exit 1; }
-          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${flags[@]}"
           printf 'Draft created for `%s`. Review and edit it in **Releases**, then publish it manually.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
