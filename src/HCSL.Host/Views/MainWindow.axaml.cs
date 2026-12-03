@@ -28,6 +28,8 @@ public partial class MainWindow : ArcWindow
     public MainWindow()
     {
         InitializeComponent();
+        // Size the client title bar before installing the native frame.
+        UpdateTitleBarHeight();
         if (OperatingSystem.IsWindows())
         {
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
@@ -41,8 +43,7 @@ public partial class MainWindow : ArcWindow
                 ExtendClientAreaToDecorationsHint = true;
             }
         }
-        Opened += (_, _) => UpdateTitleBarHeight();
-        ScalingChanged += (_, _) => UpdateTitleBarHeight();
+        Opened += (_, _) => ScalingChanged += (_, _) => UpdateTitleBarHeight();
         InitializeHomeShell();
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>

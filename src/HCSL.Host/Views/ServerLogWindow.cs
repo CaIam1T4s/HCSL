@@ -67,6 +67,8 @@ public sealed partial class ServerLogWindow : ArcWindow
         this.model = model;
         this.owner = owner;
         InitializeComponent();
+        // Size the client title bar before installing the native frame.
+        UpdateTitleBarHeight();
         // HCSL draws its own title bar; the X11 server must not add a second one.
         if (OperatingSystem.IsWindows())
         {
@@ -80,8 +82,7 @@ public sealed partial class ServerLogWindow : ArcWindow
             }
         }
         else WindowDecorations = Avalonia.Controls.WindowDecorations.None;
-        Opened += (_, _) => UpdateTitleBarHeight();
-        ScalingChanged += (_, _) => UpdateTitleBarHeight();
+        Opened += (_, _) => ScalingChanged += (_, _) => UpdateTitleBarHeight();
         owner.PromptVisibilityChanged += PromptChanged;
         owner.Closed += OwnerClosed;
         var grid = new Grid { Margin = new Thickness(16), RowDefinitions = RowDefinitions.Parse("Auto,*,Auto") };
