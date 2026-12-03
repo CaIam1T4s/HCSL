@@ -7,9 +7,8 @@ using System.Text;
 namespace HCSL.Infrastructure.Platform;
 
 /// <summary>Runs only in the isolated debug helper process, never on the GUI's console.</summary>
-public static class WindowsCs2ConsoleProbe
+internal static class WindowsCs2DebugConsole
 {
-    private const int Port = 27025;
     private const uint GenericReadWrite = 0xC0000000;
     private static readonly nint InvalidHandle = new(-1);
 
@@ -24,21 +23,16 @@ public static class WindowsCs2ConsoleProbe
         return game.FullName;
     }
 
-    public static string Run(string executable)
+    internal static string Run(string executable, int port, string map,
+        Func<Task<string?>> nextCommand, Action<string> report, string logPath)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         executable = Path.GetFullPath(executable);
         var game = ResolveGameDirectory(executable);
-        var running = Process.GetProcessesByName("cs2");
-        try
-        {
-            if (running.Length != 0) throw new IOException("请先退出已运行的 CS2，再启动测试。");
-        }
-        finally { foreach (var existing in running) existing.Dispose(); }
-        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == Port))
-            throw new IOException($"测试端口 UDP {Port} 已被占用。");
+        if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == port))
+            throw new IOException($"测试端口 UDP {port} 已被占用。");
 
-        var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {Port} +map de_dust2");
+        var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +map {map}");
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
         if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
@@ -64,13 +58,35 @@ public static class WindowsCs2ConsoleProbe
             output = OpenConsole("CONOUT$");
             if (!WaitForText(process, output, "ss_loading -> ss_active", TimeSpan.FromSeconds(60)))
                 throw new IOException("CS2 未在 60 秒内进入地图就绪状态。");
-            Send(input, "status");
-            if (!WaitForText(process, output, $"Server:  Running [127.0.0.1:{Port}]", TimeSpan.FromSeconds(8)))
-                throw new IOException("CS2 已加载地图，但没有返回 status。");
+            CheckStatus();
+            report($"{map} 已就绪 · 127.0.0.1:{port}");
+            while (true)
+            {
+                var pending = nextCommand();
+                while (!pending.Wait(150))
+                    if (process.HasExited) throw new IOException("测试服务器已意外退出。");
+                var request = pending.GetAwaiter().GetResult();
+                if (request is null or "quit") break;
+                if (request != "status") continue;
+                CheckStatus();
+                report($"status 已响应 · {map} · 127.0.0.1:{port}");
+            }
             Send(input, "quit");
             if (!process.WaitForExit(12000) || !GetExitCodeProcess(child.Process, out var exit) || exit != 0)
                 throw new IOException("CS2 未正常退出；测试进程将被清理。");
-            return $"测试通过：de_dust2 已就绪，status 返回 127.0.0.1:{Port}，quit 正常退出。";
+            return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
+
+            void CheckStatus()
+            {
+                var marker = "hcsl" + Guid.NewGuid().ToString("N")[..6];
+                Send(input, "echo " + marker);
+                var receivedMarker = WaitForText(process, output, marker, TimeSpan.FromSeconds(4));
+                Send(input, "status");
+                var receivedStatus = receivedMarker && WaitForText(process, output,
+                    $"Server:  Running [127.0.0.1:{port}]", TimeSpan.FromSeconds(8), marker);
+                File.WriteAllText(logPath, ReadScreen(output));
+                if (!receivedStatus) throw new IOException("CS2 已加载地图，但没有返回新的 status；请查看测试目录中的 console.log。");
+            }
         }
         finally
         {
@@ -99,15 +115,21 @@ public static class WindowsCs2ConsoleProbe
         return handle != InvalidHandle ? handle : throw NativeError($"无法打开 {name}");
     }
 
-    private static bool WaitForText(Process process, nint output, string text, TimeSpan timeout)
+    private static string ReadScreen(nint output)
+    {
+        var screen = new StringBuilder(160000);
+        if (!ReadConsoleOutputCharacter(output, screen, 159999, 0, out _)) throw NativeError("无法读取 CS2 的控制台");
+        return screen.ToString();
+    }
+
+    private static bool WaitForText(Process process, nint output, string text, TimeSpan timeout, string? after = null)
     {
         var deadline = Stopwatch.StartNew();
-        var screen = new StringBuilder(160000);
         while (!process.HasExited && deadline.Elapsed < timeout)
         {
-            screen.Clear();
-            if (!ReadConsoleOutputCharacter(output, screen, 159999, 0, out _)) throw NativeError("无法读取 CS2 的控制台");
-            if (screen.ToString().Contains(text, StringComparison.Ordinal)) return true;
+            var screen = ReadScreen(output);
+            var index = after is null ? 0 : screen.IndexOf(after, StringComparison.Ordinal);
+            if (index >= 0 && screen.AsSpan(index).Contains(text, StringComparison.Ordinal)) return true;
             Thread.Sleep(150);
         }
         return false;

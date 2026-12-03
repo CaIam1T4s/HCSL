@@ -53,10 +53,9 @@
                 <arc:SidebarItem Key="settings" Label="设置" Icon="{x:Static arc:ArcIcons.Settings}"/>
               </arc:SidebarSection>
               <arc:Sidebar.Footer>
-              <StackPanel Spacing="8" Margin="0,16,0,0">
+              <StackPanel x:Name="MainSidebarFooter" Spacing="8" Margin="0,16,0,0">
                 <arc:ThemeSwitcher x:Name="SidebarThemeSwitcher" Variant="Reveal" IsVisible="False"
                                    Text="切换到深色模式" ThemeChangeRequested="SidebarThemeRequested"/>
-                <TextBlock Text="● 开发预览" Classes="muted" FontSize="{arc:ArcDesignTokenResource TypeXS}" Margin="12,0,0,0"/>
               </StackPanel>
               </arc:Sidebar.Footer>
             </arc:Sidebar>

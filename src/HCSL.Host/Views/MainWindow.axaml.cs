@@ -45,6 +45,9 @@ public partial class MainWindow : ArcWindow
         }
         Opened += (_, _) => ScalingChanged += (_, _) => UpdateTitleBarHeight();
         InitializeHomeShell();
+#if DEBUG
+        if (OperatingSystem.IsWindows()) AddWindowsClientDeploymentSwitch();
+#endif
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>
         {
@@ -61,6 +64,25 @@ public partial class MainWindow : ArcWindow
             if (e.Key == Key.Escape && prompt is not null) { prompt.TrySetResult(-1); e.Handled = true; }
         };
     }
+
+#if DEBUG
+    private void AddWindowsClientDeploymentSwitch()
+    {
+        var mode = new TKCode.Arc.Switch { Name = "WindowsClientDeploymentSwitch", Content = "Windows 客户端部署", Margin = new Thickness(12, 0, 0, 0) };
+        mode.IsCheckedChanged += (_, _) =>
+        {
+            var enabled = mode.IsChecked == true;
+            if (!enabled && !SettingsPageView.CanHideDebugDeployment)
+            {
+                mode.IsChecked = true; // Keep the stop controls reachable while either slot is busy.
+                return;
+            }
+            if (enabled && DataContext is ShellViewModel shell) shell.NavigateCommand.Execute("settings");
+            SettingsPageView.ShowDebugDeployment(enabled);
+        };
+        MainSidebarFooter.Children.Add(mode);
+    }
+#endif
 
     private void UpdateTitleBarHeight()
     {

@@ -13,16 +13,15 @@ internal static class Program
     public static int Main(string[] args)
     {
 #if DEBUG
-        if (OperatingSystem.IsWindows() && args is [var mode, var executable] &&
-            mode is "--debug-cs2-console-probe" or "--debug-cs2-shared-vpk-probe")
+        if (OperatingSystem.IsWindows() && args is ["--debug-cs2-shared-vpk-runtime", var action, var executable, var slot])
         {
             // Retain the parent pipe before the helper attaches to the isolated game console.
             using var result = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
             try
             {
-                result.WriteLine(mode == "--debug-cs2-shared-vpk-probe"
-                    ? HCSL.Infrastructure.Platform.WindowsSharedVpkProbe.Run(executable)
-                    : HCSL.Infrastructure.Platform.WindowsCs2ConsoleProbe.Run(executable));
+                using var commands = new StreamReader(Console.OpenStandardInput());
+                result.WriteLine(HCSL.Infrastructure.Platform.WindowsSharedVpkDebugRuntime.Execute(
+                    action, executable, slot, commands.ReadLineAsync, result.WriteLine));
                 return 0;
             }
             catch (Exception error)

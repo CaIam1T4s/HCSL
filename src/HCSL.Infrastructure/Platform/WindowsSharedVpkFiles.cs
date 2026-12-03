@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 
 namespace HCSL.Infrastructure.Platform;
 
-/// <summary>Creates a disposable NTFS runtime without changing the managed deployment state.</summary>
-public static class WindowsSharedVpkProbe
+/// <summary>Copies private runtime files and shares immutable-for-the-test VPK data on NTFS.</summary>
+internal static class WindowsSharedVpkFiles
 {
     private const long FreeSpaceReserve = 5L * 1024 * 1024 * 1024;
     private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
@@ -13,15 +13,12 @@ public static class WindowsSharedVpkProbe
         "workshop", "logs", "recordings", "addons"
     };
 
-    public static string Run(string executable)
+    internal static string Populate(string game, string stage)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
-        var game = WindowsCs2ConsoleProbe.ResolveGameDirectory(executable);
-        var volume = Path.GetPathRoot(game) ?? throw new IOException("无法确定 CS2 所在卷。");
-        var drive = new DriveInfo(volume);
+        var drive = new DriveInfo(Path.GetPathRoot(stage)!);
         if (!drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
             throw new IOException("共享 VPK 测试要求源目录和临时目录位于同一个 NTFS 卷。");
-        var files = EnumerateGameFiles(game).ToArray();
+        var files = SourceFiles(game).ToArray();
         long copyBytes = 0;
         foreach (var file in files)
         {
@@ -34,40 +31,50 @@ public static class WindowsSharedVpkProbe
         if (freeBefore < checked(copyBytes + FreeSpaceReserve))
             throw new IOException($"测试需复制约 {Size(copyBytes)}，并预留至少 5 GiB；当前可用 {Size(freeBefore)}。");
 
-        var stage = Path.Combine(volume, "hcsl-shared-vpk-probe-" + Guid.NewGuid().ToString("N"));
-        var stageGame = Path.Combine(stage, "game");
-        Directory.CreateDirectory(stage);
-        try
+        foreach (var file in files)
         {
-            foreach (var file in files)
+            var destination = Path.Combine(stage, "game", Path.GetRelativePath(game, file.FullName));
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            if (IsVpk(file))
             {
-                var destination = Path.Combine(stageGame, Path.GetRelativePath(game, file.FullName));
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                if (IsVpk(file))
-                {
-                    // A failed hard link must never fall back to copying a multi-gigabyte archive.
-                    if (!CreateHardLink(destination, file.FullName, 0))
-                        throw new IOException($"无法共享 {file.Name}（Win32 {Marshal.GetLastWin32Error()}）。");
-                }
-                else
-                {
-                    var copy = file.CopyTo(destination);
-                    if (copy.IsReadOnly) copy.IsReadOnly = false;
-                }
+                // A failed hard link must never fall back to copying a multi-gigabyte archive.
+                if (!CreateHardLink(destination, file.FullName, 0))
+                    throw new IOException($"无法共享 {file.Name}（Win32 {Marshal.GetLastWin32Error()}）。");
             }
-            var diskDelta = Math.Max(0, freeBefore - drive.AvailableFreeSpace);
-            var result = WindowsCs2ConsoleProbe.Run(Path.Combine(stageGame, "bin", "win64", "cs2.exe"));
-            return $"{result} 共享 {linkCount} 个 VPK，独立复制 {Size(copyBytes)}，实测临时占用约 {Size(diskDelta)}。";
+            else
+            {
+                var copy = file.CopyTo(destination);
+                if (copy.IsReadOnly) copy.IsReadOnly = false;
+            }
         }
-        finally
+        var diskDelta = Math.Max(0, freeBefore - drive.AvailableFreeSpace);
+        return $"共享 {linkCount} 个 VPK，独立复制 {Size(copyBytes)}，实测新增占用约 {Size(diskDelta)}。";
+    }
+
+    internal static void DeleteOwnedTree(string stage)
+    {
+        try { Directory.Delete(stage, recursive: true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            try { Directory.Delete(stage, recursive: true); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                throw new IOException($"测试目录未完全清理：{stage}", error);
-            }
+            throw new IOException($"测试目录未完全清理：{stage}", error);
         }
     }
+
+    private static bool IsOptionalClientAsset(string game, FileInfo file)
+    {
+        // Keep VPKs and all untested roots. These loose client resources were excluded in the two-map probe.
+        if (IsVpk(file)) return false;
+        var path = Path.GetRelativePath(game, file.FullName).Replace('\\', '/');
+        return OptionalClientRoots.Any(root => path.StartsWith(root, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static readonly string[] OptionalClientRoots =
+    [
+        "csgo/panorama/images/", "csgo/panorama/videos/", "csgo/panorama/fonts/",
+        "csgo/_iconcache/", "csgo_lv/_iconcache/", "csgo/shadercache/", "csgo_addons/workshop_items/"
+    ];
+
+    internal static IEnumerable<FileInfo> SourceFiles(string game) => EnumerateGameFiles(game).Where(file => !IsOptionalClientAsset(game, file));
 
     private static IEnumerable<FileInfo> EnumerateGameFiles(string root)
     {
