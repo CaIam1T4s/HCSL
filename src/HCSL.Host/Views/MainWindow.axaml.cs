@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using TKCode.Arc;
+using TKCode.Arc.Icons.Lucide;
 using HCSL.Host.ViewModels;
 using Avalonia.Layout;
 using HCSL.Core;
@@ -218,11 +219,20 @@ public partial class MainWindow : ArcWindow
         if (original is null && windowsClientDeploymentSwitch?.IsChecked == true)
         {
             useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端" };
-            var source = new StackPanel { Spacing = 6, IsVisible = false };
-            var choose = new TKCode.Arc.Button { Content = "选择 cs2.exe", Variant = ButtonVariant.Secondary };
-            var selected = new TextBlock { Text = "尚未选择客户端", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-            source.Children.Add(choose);
+            var source = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
+            var selected = new TextBlock
+            {
+                Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
+            };
+            var choose = new TKCode.Arc.Button
+            {
+                Content = new LucideIcon { Kind = LucideIconKind.FolderOpen, Size = 16 },
+                Variant = ButtonVariant.Secondary, Width = 34, Height = 34, MinWidth = 0, Padding = default
+            };
+            Avalonia.Automation.AutomationProperties.SetName(choose, "选择 CS2 可执行文件");
+            Grid.SetColumn(choose, 1);
             source.Children.Add(selected);
+            source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
             useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
