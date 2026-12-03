@@ -65,6 +65,7 @@
   </Style>
   <Style Selector="arc|WindowCaptionButtons /template/ arc|WindowCaptionButton">
     <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
+    <Setter Property="controls:CaptionGlyph.SuppressToolTip" Value="True"/>
   </Style>
   <!-- Minimize and close use more inset glyph geometry than maximize. Compensate
        without changing the caption-button hit targets or accessible names. -->
