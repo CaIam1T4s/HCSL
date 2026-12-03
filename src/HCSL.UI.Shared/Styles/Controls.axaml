@@ -19,8 +19,9 @@
   <Style Selector="arc|ArcWindow.wallpaper-shell">
     <Setter Property="Template">
       <ControlTemplate TargetType="arc:ArcWindow" x:CompileBindings="False">
-        <Panel>
+        <Panel ClipToBounds="True">
           <Border Name="PART_TransparencyFallback" IsHitTestVisible="False"/>
+          <controls:EdgeExtendedBlur>
           <Border Name="PART_Root" Background="{TemplateBinding Background}">
             <Grid>
               <controls:BackgroundScene Name="PART_WindowBackdrop"
@@ -42,6 +43,7 @@
               </VisualLayerManager>
             </Grid>
           </Border>
+          </controls:EdgeExtendedBlur>
           <!-- The modal plane is outside the layer manager: its scrim covers title chrome, menus, popovers and toasts. -->
           <ContentPresenter Name="PART_ModalPresenter" ZIndex="1"
                             IsVisible="{CompiledBinding (controls:WindowModalLayer.IsOpen), RelativeSource={RelativeSource TemplatedParent}}"
@@ -54,8 +56,8 @@
   <Style Selector="arc|Dialog">
     <Setter Property="BackdropBlur" Value="{arc:ArcDesignTokenResource BackdropBlurDialog}"/>
   </Style>
-  <Style Selector="arc|ArcWindow.wallpaper-shell.modal-open /template/ Border#PART_Root">
-    <Setter Property="Effect"><BlurEffect Radius="{arc:ArcDesignTokenResource BackdropBlurDialog}"/></Setter>
+  <Style Selector="arc|ArcWindow.wallpaper-shell.modal-open /template/ controls|EdgeExtendedBlur">
+    <Setter Property="Radius" Value="{arc:ArcDesignTokenResource BackdropBlurDialog}"/>
   </Style>
   <Style Selector="arc|ArcWindow.player-shell.modal-open Grid.modal-background, arc|ArcWindow.player-shell.modal-open arc|TitleBar">
     <Setter Property="Effect"><BlurEffect Radius="{arc:ArcDesignTokenResource BackdropBlurDialog}"/></Setter>

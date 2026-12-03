@@ -23,9 +23,9 @@ using TKCode.Arc;
 var only = ParseOnly(args);
 var appBuilder = AppBuilder.Configure<HCSL.Host.App>().UseHeadless(new AvaloniaHeadlessPlatformOptions
 {
-    UseHeadlessDrawing = only != "theme-raster"
+    UseHeadlessDrawing = only is not ("theme-raster" or "modal-blur")
 });
-if (only == "theme-raster") appBuilder.UseSkia();
+if (only is "theme-raster" or "modal-blur") appBuilder.UseSkia();
 appBuilder.UseArc(a => a.UseArcControls().UseArcBlocks().UseArcSpecial().WithTheme(t => t.Appearance(ArcAppearance.Dark).Preset(ThemeCatalog.ArcPreset)))
     .SetupWithoutStarting();
 if (only is "input")
@@ -46,6 +46,21 @@ var owner = new MainWindow
     DataContext = new ShellViewModel(new ThemeService(Avalonia.Application.Current!), steam, model, baseline)
 };
 owner.Show();
+if (only == "modal-blur")
+{
+    Layout();
+    var padded = owner.GetVisualDescendants().OfType<HCSL.UI.Shared.Controls.EdgeExtendedBlur>().Single();
+    var interior = padded.Child!.Bounds.Size;
+    var dialog = owner.ChooseAsync("模糊测试", "只模糊背景，不处理弹窗内容。", "取消");
+    Layout();
+    Check(padded.Effect is Avalonia.Media.BlurEffect && padded.Radius > 0 && padded.Child.Bounds.Size == interior,
+        "The real shell must pad the modal backdrop without resizing its content.");
+    Click(owner, "取消"); PumpUntil(dialog); Layout();
+    Check(padded.Effect is null && padded.Child.Bounds.Size == interior,
+        "Closing the modal must restore the normal unpadded shell.");
+    ModalBlurRasterTests.Run();
+    return 0;
+}
 if (only == "theme-raster")
 {
     ThemeRasterIsolationTests.Run(owner, daemon, model, server);
@@ -1115,7 +1130,7 @@ if (only is "start") return 0;
 
 if (only is not null)
 {
-    Console.Error.WriteLine($"Unknown test section '{only}'. Use input, background, sidebar, instances, shadow, theme, theme-transition, theme-raster, home, logs, forms, presets, overview, admins, pools, plugins, frameworks, cfg, maps, start, errors or all.");
+    Console.Error.WriteLine($"Unknown test section '{only}'. Use input, background, sidebar, instances, shadow, theme, theme-transition, theme-raster, modal-blur, home, logs, forms, presets, overview, admins, pools, plugins, frameworks, cfg, maps, start, errors or all.");
     return 2;
 }
 return 0;
