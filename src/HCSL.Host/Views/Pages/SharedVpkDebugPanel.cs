@@ -10,7 +10,6 @@ namespace HCSL.Host.Views.Pages;
 internal sealed class SharedVpkDebugPanel : StackPanel
 {
     private string? executable;
-    internal bool IsBusy => Children.OfType<Slot>().Any(slot => slot.IsBusy);
 
     public SharedVpkDebugPanel()
     {
@@ -55,7 +54,6 @@ internal sealed class SharedVpkDebugPanel : StackPanel
         private readonly TextBlock message = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         private Process? session;
         private bool busy, stopping;
-        internal bool IsBusy => busy;
 
         public Slot(string id, string description, Func<string?> getSource)
         {

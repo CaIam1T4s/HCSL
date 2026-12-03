@@ -6,22 +6,7 @@ namespace HCSL.Host.Views.Pages;
 
 public partial class SettingsPage : UserControl
 {
-    public SettingsPage()
-    {
-        InitializeComponent();
-#if DEBUG
-        if (OperatingSystem.IsWindows()) DeveloperActions.Children.Add(new SharedVpkDebugPanel());
-#endif
-    }
-
-#if DEBUG
-    internal bool CanHideDebugDeployment => DeveloperActions.Children.FirstOrDefault() is not SharedVpkDebugPanel { IsBusy: true };
-    internal void ShowDebugDeployment(bool enabled)
-    {
-        DeveloperActions.IsVisible = enabled;
-        if (enabled) Avalonia.Threading.Dispatcher.UIThread.Post(() => DeveloperActions.BringIntoView(), Avalonia.Threading.DispatcherPriority.Loaded);
-    }
-#endif
+    public SettingsPage() => InitializeComponent();
 
     public void ShowDownloadSettings() => DownloadSettingsSection.BringIntoView();
     private HCSL.Host.ViewModels.ShellViewModel? Model => DataContext as HCSL.Host.ViewModels.ShellViewModel;

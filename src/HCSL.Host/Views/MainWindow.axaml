@@ -93,6 +93,7 @@
           </Border>
         </Grid>
         <Grid Grid.Column="1">
+          <Grid x:Name="ManagedContent">
           <pages:HomePage IsVisible="{Binding IsHome}"/>
           <Border x:Name="MainWorkspace" Classes="workspace-panel" IsVisible="{Binding !IsHome}" Margin="{DynamicResource WorkspaceInset}"
                   CornerRadius="{DynamicResource WorkspaceCornerRadius}">
@@ -116,6 +117,8 @@
           </Grid>
           </Border>
           </Border>
+          </Grid>
+          <ContentControl x:Name="WindowsClientDeploymentHost" IsVisible="False"/>
         </Grid>
       </Grid>
     <arc:ToastStack x:Name="InstanceNotifications" Position="BottomRight" Duration="0:0:3"/>

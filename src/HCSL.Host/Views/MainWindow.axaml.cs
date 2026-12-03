@@ -66,19 +66,21 @@ public partial class MainWindow : ArcWindow
     }
 
 #if DEBUG
+    private TKCode.Arc.Switch? windowsClientDeploymentSwitch;
+
     private void AddWindowsClientDeploymentSwitch()
     {
         var mode = new TKCode.Arc.Switch { Name = "WindowsClientDeploymentSwitch", Content = "Windows 客户端部署", Margin = new Thickness(12, 0, 0, 0) };
+        windowsClientDeploymentSwitch = mode;
+        WindowsClientDeploymentHost.Content = new ScrollViewer
+        {
+            Content = new Pages.SharedVpkDebugPanel { Margin = new Thickness(36) }
+        };
         mode.IsCheckedChanged += (_, _) =>
         {
             var enabled = mode.IsChecked == true;
-            if (!enabled && !SettingsPageView.CanHideDebugDeployment)
-            {
-                mode.IsChecked = true; // Keep the stop controls reachable while either slot is busy.
-                return;
-            }
-            if (enabled && DataContext is ShellViewModel shell) shell.NavigateCommand.Execute("settings");
-            SettingsPageView.ShowDebugDeployment(enabled);
+            ManagedContent.IsVisible = !enabled;
+            WindowsClientDeploymentHost.IsVisible = enabled;
         };
         MainSidebarFooter.Children.Add(mode);
     }
@@ -132,6 +134,9 @@ public partial class MainWindow : ArcWindow
 
     private void SidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
+#if DEBUG
+        if (windowsClientDeploymentSwitch is { } mode) mode.IsChecked = false;
+#endif
         if (DataContext is ShellViewModel shell && e.Item.Key is { } route)
             shell.NavigateCommand.Execute(route);
     }
