@@ -350,7 +350,10 @@ try
     });
     await Test("another frontend sees the same run and no requests cannot idle-exit an active daemon", async () =>
     {
-        var before = await Status(); await Task.Delay(1600);
+        var before = await Status();
+        var reply = await daemonClient.SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.ShutdownIfIdle));
+        Check(!reply.Success && reply.Code == "HCSL-DAEMON-BUSY", "shutdown admitted while a server was running");
+        await Task.Delay(1600);
         var other = new ServerClient(new DaemonClient(pipe)); var after = await other.SendAsync(new(ServerAction.Status));
         Check(!daemon.HasExited && after.RunId == before.RunId && after.Active, "frontend detach/idle terminated server");
     });
@@ -387,6 +390,14 @@ try
         finally { File.WriteAllText(settingsPath, saved); }
         Check(!File.Exists(Path.Combine(request.LibraryRoot, ".hcsl/server-session.json")), "workspace marker remains");
         using var lease = new LocalWorkspaceManager().Acquire(request);
+    });
+    await Test("idle shutdown exits immediately after process cleanup", async () =>
+    {
+        var reply = await daemonClient.SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.ShutdownIfIdle));
+        Check(reply.Success, "idle shutdown was rejected: " + reply.Code);
+        await daemon.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Check(daemon.ExitCode == 0, "explicit idle shutdown failed");
+        daemon = StartDaemon(); await Until(async () => (await Status()).State == ServerState.Idle, "replacement daemon");
     });
     await Test("idle exit resumes only after process cleanup", async () =>
     {

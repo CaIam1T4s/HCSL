@@ -1104,6 +1104,12 @@ WaitUntil(() => !owner.IsVisible);
 Check(daemon.Stops == 1, "Confirmed exit must stop the captured server run exactly once.");
 Check(!finalLog.IsVisible && !owner.OwnedWindows.Any(), "Confirmed exit must close auxiliary windows.");
 Console.WriteLine("PASS gui.exit.stop-confirmed-closes-owned-logs");
+var idleOwner = new HCSL.Host.Views.MainWindow { DataContext = owner.DataContext };
+idleOwner.Show(); Layout();
+idleOwner.Close();
+WaitUntil(() => !idleOwner.IsVisible);
+Check(daemon.Stops == 1, "Idle close must not issue a server stop or wait for a confirmation.");
+Console.WriteLine("PASS gui.exit.idle-closes-without-confirmation");
 if (only is "start") return 0;
 }
 

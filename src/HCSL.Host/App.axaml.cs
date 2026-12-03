@@ -40,7 +40,11 @@ public partial class App : Avalonia.Application
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
                 servers.Dispose(); steamCmd.Dispose(); baseline.Dispose(); smoke?.Dispose();
             };
-            desktop.MainWindow = new MainWindow { DataContext = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline) };
+            desktop.MainWindow = new MainWindow
+            {
+                DataContext = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline),
+                ShutdownIdleDaemon = smoke is null ? () => ShutdownIdleDaemonAsync(daemon) : null
+            };
             if (smoke is not null)
                 desktop.MainWindow.Opened += async (_, _) =>
                 {
@@ -62,6 +66,30 @@ public partial class App : Avalonia.Application
                 desktop.MainWindow.Opened += (_, _) => { _ = steamCmd.ConnectAsync(); _ = servers.InitializeAsync(); _ = baseline.RefreshStatusAsync(); };
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static async Task ShutdownIdleDaemonAsync(IDaemonClient daemon)
+    {
+        try
+        {
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var response = await daemon.SendAsync(new(HCSL.Contracts.LocalProtocol.Version, Guid.NewGuid(),
+                    HCSL.Contracts.RequestKind.ShutdownIfIdle));
+                if (response.Success) return;
+                if (response.Code != "HCSL-DAEMON-BUSY" || attempt == 2)
+                {
+                    HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "daemon declined idle shutdown: " + response.Code);
+                    return;
+                }
+                await Task.Delay(100);
+            }
+        }
+        catch (DaemonUnavailableException) { }
+        catch (Exception error) when (error is IOException or DaemonProtocolException)
+        {
+            HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "idle daemon shutdown unavailable: " + error.GetType().Name);
+        }
     }
 
     private static async Task CheckPackagedDaemonAsync(IDaemonClient client)

@@ -22,6 +22,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, TransferSnapshot> frameworkTransfers = new();
     private readonly object activity = new();
     private int activeRequests;
+    private bool shutdownAccepted;
     internal Action? BeforeFrameworkCatalog { get; init; }
     private readonly bool traceTiming = Environment.GetEnvironmentVariable("HCSL_IPC_TIMING") == "1";
     private long traceSequence;
@@ -60,10 +61,18 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
                     // Keep a listener alive before serving: a fast client may finish synchronously.
                     // Otherwise Unix's shared socket can disappear and reset queued connections.
                     listener = CreateListener();
-                    lock (activity) activeRequests++;
+                    lock (activity)
+                    {
+                        if (shutdownAccepted)
+                        {
+                            accepted.Dispose();
+                            continue;
+                        }
+                        activeRequests++;
+                    }
                     // A buffered read and synchronous handler work must never run on the accept loop.
                     // Do not cancel scheduling: ServeAsync owns the connection and releases its slot.
-                    clients.Add(Task.Run(() => ServeAsync(accepted, slots, ct)));
+                    clients.Add(Task.Run(() => ServeAsync(accepted, slots, lifetime)));
                     handedOff = true;
                     clients.RemoveAll(t => t.IsCompleted);
                 }
@@ -137,8 +146,25 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
     private NamedPipeServerStream CreateListener() => OperatingSystem.IsWindows()
         ? WindowsPipeAccess.Create(pipeName)
         : new(pipeName, PipeDirection.InOut, 16, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-    private async Task ServeAsync(NamedPipeServerStream pipe, SemaphoreSlim slots, CancellationToken shutdown)
+    private LocalResponse RequestIdleShutdown(LocalRequest request)
     {
+        if (request.Version != LocalProtocol.Version)
+            return new(LocalProtocol.Version, request.Id, false, "HCSL-IPC-VERSION");
+        lock (activity)
+        {
+            if (activeRequests != 1 || !(servers?.CanIdle(TimeSpan.Zero) ?? true) ||
+                !operations.TryBeginIdleShutdown(TimeSpan.Zero))
+                return new(LocalProtocol.Version, request.Id, false, "HCSL-DAEMON-BUSY");
+            servers?.CloseAdmission();
+            shutdownAccepted = true;
+            return new(LocalProtocol.Version, request.Id, true);
+        }
+    }
+
+    private async Task ServeAsync(NamedPipeServerStream pipe, SemaphoreSlim slots, CancellationTokenSource lifetime)
+    {
+        var shutdown = lifetime.Token;
+        var exitAfterReply = false;
         var traceId = traceTiming ? Interlocked.Increment(ref traceSequence) : 0;
         var accepted = traceTiming ? Stopwatch.GetTimestamp() : 0;
         long decoded = 0;
@@ -174,7 +200,8 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
                 else if (request.Kind == RequestKind.PluginCfg)
                     deadline.CancelAfter(TimeSpan.FromMinutes(5));
                 LocalResponse response;
-                try { response = request.Kind == RequestKind.Baseline ? await BaselineAsync(request, deadline.Token)
+                try { response = request.Kind == RequestKind.ShutdownIfIdle ? RequestIdleShutdown(request)
+                    : request.Kind == RequestKind.Baseline ? await BaselineAsync(request, deadline.Token)
                     : request.Kind == RequestKind.FrameworkProgress ? FrameworkProgress(request)
                     : request.Kind == RequestKind.FrameworkCatalog ? await FrameworkCatalogAsync(request, deadline.Token)
                     : request.Kind == RequestKind.FrameworkCheck ? await FrameworkCheckAsync(request, deadline.Token)
@@ -194,6 +221,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
                 catch (WorkspaceException ex) { response = new(LocalProtocol.Version, request.Id, false, ex.Code, ex.Message); }
                 catch (OperationRejected ex) { response = new(LocalProtocol.Version, request.Id, false, ex.Code, ex.Message); }
                 catch (Exception) { response = new(LocalProtocol.Version, request.Id, false, "HCSL-IPC-ERROR", "Local request failed."); HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", "request failed kind=" + request.Kind); }
+                exitAfterReply = request.Kind == RequestKind.ShutdownIfIdle && response.Success;
                 response = response with { InstanceId = instance, ProcessId = Environment.ProcessId, DaemonBuild = build };
                 if (traceTiming)
                     Trace(FormattableString.Invariant($"handled kind={kind} handler_ms={Stopwatch.GetElapsedTime(decoded).TotalMilliseconds:F1}"));
@@ -210,6 +238,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
             {
                 if (traceTiming)
                     Trace(FormattableString.Invariant($"end kind={kind?.ToString() ?? "unread"} outcome={outcome} total_ms={Stopwatch.GetElapsedTime(accepted).TotalMilliseconds:F1}"));
+                if (exitAfterReply) lifetime.Cancel();
                 lock (activity) { activeRequests--; lastActivity = Stopwatch.GetTimestamp(); }
                 slots.Release();
             }

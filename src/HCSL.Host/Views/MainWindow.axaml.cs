@@ -24,6 +24,7 @@ public partial class MainWindow : ArcWindow
     private bool windowClosed;
     public event Action<bool>? PromptVisibilityChanged;
     private bool allowExit, closingFlow;
+    internal Func<Task>? ShutdownIdleDaemon { get; init; }
     public MainWindow()
     {
         InitializeComponent();
@@ -297,11 +298,17 @@ public partial class MainWindow : ArcWindow
         {
             var server = model.Servers.Server;
             var wasActive = server.Active;
+            if (!wasActive)
+            {
+                if (ShutdownIdleDaemon is { } shutdown) await shutdown();
+                allowExit = true;
+                Avalonia.Threading.Dispatcher.UIThread.Post(Close);
+                return;
+            }
             var confirmedRun = server.RunId;
-            var choice = await ChooseAsync("退出服主管理界面", wasActive
-                ? "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。"
-                : "退出仅关闭界面，不发送停服命令。宿主不可达时服务器状态未知。SteamCMD 任务继续。",
-                wasActive ? ["保持运行并退出", "停服后退出", "取消"] : ["退出界面", "取消"]);
+            var choice = await ChooseAsync("退出服主管理界面",
+                "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。",
+                "保持运行并退出", "停服后退出", "取消");
             if (choice == 0) { allowExit = true; Close(); }
             else if (choice == 1 && wasActive)
             {
