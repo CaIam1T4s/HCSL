@@ -1,0 +1,136 @@
+name: Host release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check release version and main ancestry
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import xml.etree.ElementTree as e; print(e.parse("Directory.Build.props").findtext("./PropertyGroup/Version") or "")')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Expected a stable version in Directory.Build.props'; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "refs/tags/v$version" ]] || { echo 'Tag does not match Directory.Build.props'; exit 1; }
+            git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+            git merge-base --is-ancestor HEAD origin/main || { echo 'Release commit is not on main'; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  package:
+    needs: validate
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: windows-2022
+            rid: win-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Install Linux smoke and AOT dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 clang zlib1g-dev
+      - name: Build and smoke-test portable packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($mode in 'self-contained', 'framework-dependent', 'aot') {
+            ./build/host-package.ps1 -Mode $mode -Output artifacts/packages -Smoke
+          }
+          foreach ($check in Get-ChildItem artifacts/packages -Filter '*.sha256') {
+            $expected = ((Get-Content -LiteralPath $check.FullName -Raw).Trim() -split '\s+')[0]
+            $archive = $check.FullName.Substring(0, $check.FullName.Length - 7)
+            if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
+              throw "Checksum mismatch: $archive"
+            }
+          }
+      - name: Compile and smoke-test Windows Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./build/host-setup.ps1 -Packages artifacts/packages -Output artifacts/setup
+          $setup = Get-Item artifacts/setup/HCSL-Host-*-win-x64-setup.exe
+          $dir = Join-Path $env:RUNNER_TEMP "hcsl-release-$([guid]::NewGuid())\HCSL_Host"
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dir`"" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Setup exited with code $($install.ExitCode)" }
+          try {
+            $smoke = Start-Process -FilePath (Join-Path $dir 'HCSL.Host.exe') -ArgumentList '--package-smoke' -PassThru
+            if (!$smoke.WaitForExit(45000)) { $smoke.Kill(); throw 'Installed Host smoke timed out.' }
+            if ($smoke.ExitCode -ne 0) { throw "Installed Host smoke exited with code $($smoke.ExitCode)" }
+          } finally {
+            Get-Process -Name HCSL.Daemon -ErrorAction SilentlyContinue | Where-Object {
+              $_.Path -and $_.Path.StartsWith("$dir\", [StringComparison]::OrdinalIgnoreCase)
+            } | ForEach-Object { $_.Kill(); [void]$_.WaitForExit(5000) }
+          }
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-release-${{ matrix.rid }}
+          path: |
+            artifacts/packages/*.tar.gz
+            artifacts/packages/*.zip
+            !artifacts/packages/*-symbols.*
+            artifacts/setup/*.exe
+          if-no-files-found: error
+      - name: Retain matching debug symbols
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-symbols-${{ matrix.rid }}
+          path: artifacts/packages/*-symbols.*
+          if-no-files-found: ignore
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [validate, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: host-release-*
+          path: release
+      - name: Check the complete asset set, then publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        run: |
+          set -euo pipefail
+          prefix="HCSL-Host-$VERSION"
+          expected=("$prefix-win-x64-setup.exe")
+          for mode in self-contained framework-dependent aot; do
+            expected+=("$prefix-linux-x64-$mode.tar.gz" "$prefix-win-x64-$mode.zip")
+          done
+          mapfile -d '' -t assets < <(find release -type f -print0)
+          diff -u <(printf '%s\n' "${expected[@]}" | sort) <(printf '%s\n' "${assets[@]##*/}" | sort)
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
