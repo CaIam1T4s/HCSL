@@ -13,16 +13,22 @@ public static class WindowsCs2ConsoleProbe
     private const uint GenericReadWrite = 0xC0000000;
     private static readonly nint InvalidHandle = new(-1);
 
-    public static string Run(string executable)
+    internal static string ResolveGameDirectory(string executable)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         executable = Path.GetFullPath(executable);
         var win64 = Directory.GetParent(executable);
         var game = win64?.Parent?.Parent;
         if (!File.Exists(executable) || !Path.GetFileName(executable).Equals("cs2.exe", StringComparison.OrdinalIgnoreCase) ||
             win64?.Name != "win64" || win64.Parent?.Name != "bin" || game?.Name != "game")
             throw new IOException("请选择 Steam 安装中的 game/bin/win64/cs2.exe。");
+        return game.FullName;
+    }
 
+    public static string Run(string executable)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        executable = Path.GetFullPath(executable);
+        var game = ResolveGameDirectory(executable);
         var running = Process.GetProcessesByName("cs2");
         try
         {
@@ -34,7 +40,7 @@ public static class WindowsCs2ConsoleProbe
 
         var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {Port} +map de_dust2");
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
-        if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game.FullName, ref startup, out var child))
+        if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
         CloseHandle(child.Thread);
         using var process = Process.GetProcessById(child.ProcessId);
