@@ -1,4 +1,5 @@
 #if DEBUG
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 namespace HCSL.Infrastructure.Platform;
@@ -82,9 +83,23 @@ public static class WindowsSharedVpkProbe
             {
                 foreach (var file in EnumerateGameFiles(sub.FullName)) yield return file;
             }
-            else if (child is FileInfo file && !file.Extension.Equals(".dem", StringComparison.OrdinalIgnoreCase))
-                yield return file;
+            else if (child is FileInfo file && !IsExcludedFile(file)) yield return file;
         }
+    }
+
+    private static bool IsExcludedFile(FileInfo file)
+    {
+        if (file.Name.EndsWith(".dem", StringComparison.OrdinalIgnoreCase) ||
+            file.Name.EndsWith(".dem.bak", StringComparison.OrdinalIgnoreCase) ||
+            file.Name.EndsWith(".log", StringComparison.OrdinalIgnoreCase)) return true;
+        if (!file.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)) return false;
+        try
+        {
+            using var archive = ZipFile.OpenRead(file.FullName);
+            var entries = archive.Entries.Where(entry => entry.Name.Length != 0).ToArray();
+            return entries.Length > 0 && entries.All(entry => entry.Name.EndsWith(".dem", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (InvalidDataException) { return false; } // Preserve archives whose contents cannot be verified.
     }
 
     private static bool IsVpk(FileInfo file) => file.Extension.Equals(".vpk", StringComparison.OrdinalIgnoreCase);
