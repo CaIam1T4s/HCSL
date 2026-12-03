@@ -7,10 +7,11 @@ using HCSL.Frontend.Dev;
 
 if (args.Contains("--help"))
 {
-    Console.WriteLine("HCSL offline instance deployment (Linux x64). Never starts CS2.\n" +
-        "--instance <UUID> [--plan | --deploy | --recover] [--full-copy] [--revision <number>]\n" +
+    Console.WriteLine("HCSL offline instance deployment (Windows and Linux x64). Never starts CS2.\n" +
+        "--instance <UUID> [--plan | --deploy | --recover] [--full-copy | --reflink | --shared-vpk] [--revision <number>]\n" +
         "[--settings <absolute path>] [--data <absolute path>] [--library <absolute path>]\n" +
-        "Default is --plan. The copy mode is probed automatically; pass --full-copy to force a full copy.\n" +
+        "Default is --plan. Windows uses full copy unless --shared-vpk is explicitly selected (NTFS only).\n" +
+        "SharedVpk copies the managed VPK generation once per build and does not support enabled plugins yet.\n" +
         "Ctrl+C cancels before publication; --recover preserves old deployment and partial staging.\n" +
         "Plan validates source hashes and space but does not create runtime or launch a server.\n" +
         "Examples: --plan --instance <UUID> | --deploy --instance <UUID> | --recover --instance <UUID>");
@@ -21,7 +22,8 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; cancel.Cancel(); };
 try
 {
     var values = new Dictionary<string, string>();
-    string action = "--plan"; bool actionSeen = false, fullCopy = false;
+    string action = "--plan"; bool actionSeen = false;
+    DeploymentCopyMode? selectedMode = null;
     for (var i = 0; i < args.Length; i++)
     {
         if (args[i] is "--plan" or "--deploy" or "--recover")
@@ -29,8 +31,12 @@ try
             if (actionSeen) throw new ArgumentException("Specify one action.");
             actionSeen = true; action = args[i]; continue;
         }
-        if (args[i] == "--full-copy" && !fullCopy) { fullCopy = true; continue; }
-        if (args[i] == "--reflink" && !fullCopy) { fullCopy = false; continue; }
+        if (args[i] is "--full-copy" or "--reflink" or "--shared-vpk")
+        {
+            if (selectedMode is not null) throw new ArgumentException("Specify one copy mode.");
+            selectedMode = args[i] switch { "--reflink" => DeploymentCopyMode.Reflink, "--shared-vpk" => DeploymentCopyMode.SharedVpk, _ => DeploymentCopyMode.FullCopy };
+            continue;
+        }
         if (args[i] is not ("--instance" or "--settings" or "--data" or "--library" or "--revision"))
             throw new ArgumentException($"Unknown option '{args[i]}'. Known: --instance --settings --data --library --revision. See --help.");
         if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
@@ -47,10 +53,9 @@ try
     }
     var defaults = LocalPaths.Defaults(values.GetValueOrDefault("--settings"));
     var workspace = new WorkspaceRequest(values.GetValueOrDefault("--settings", defaults.SettingsRoot), values.GetValueOrDefault("--data", defaults.DataRoot), values.GetValueOrDefault("--library", defaults.LibraryRoot));
-    var copyMode = fullCopy ? DeploymentCopyMode.FullCopy
-        : args.Contains("--reflink") ? DeploymentCopyMode.Reflink
-        : RuntimeDeploymentService.ProbeCopyMode(Path.Combine(workspace.LibraryRoot, "runtime"));
-    if (copyMode == DeploymentCopyMode.FullCopy && !fullCopy)
+    var copyMode = selectedMode ?? (OperatingSystem.IsWindows() || action == "--recover" ? DeploymentCopyMode.FullCopy
+        : RuntimeDeploymentService.ProbeCopyMode(Path.Combine(workspace.LibraryRoot, "runtime")));
+    if (copyMode == DeploymentCopyMode.FullCopy && selectedMode is null && !OperatingSystem.IsWindows() && action != "--recover")
         Console.Error.WriteLine($"copy mode: reflink is not available on {workspace.LibraryRoot}; using a full copy. Pass --full-copy to silence this probe.");
     var options = new DeploymentOptions(id, copyMode, revision);
     var service = new RuntimeDeploymentService();

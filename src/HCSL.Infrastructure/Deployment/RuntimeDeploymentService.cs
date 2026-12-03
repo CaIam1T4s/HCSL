@@ -168,6 +168,11 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     public DeploymentPlan Plan(WorkspaceRequest workspace, DeploymentOptions options, CancellationToken cancellationToken = default)
     {
         Platform(); using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        return Plan(lease, options, cancellationToken);
+    }
+
+    internal DeploymentPlan Plan(IWorkspaceLease lease, DeploymentOptions options, CancellationToken cancellationToken = default)
+    {
         var (plan, retainedOnly) = PrepareManualDeployment(lease, options, cancellationToken);
         if (UnchangedDeployment(lease, plan, cancellationToken) is not null)
             return plan with { Scope = DeploymentScope.None };
@@ -349,8 +354,12 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             return existingPlan with { Scope = DeploymentScope.None };
         }
         var windows = OperatingSystem.IsWindows();
-        if (windows && options.CopyMode != DeploymentCopyMode.FullCopy)
-            throw new DeploymentException("HCSL-DEPLOY-COPY", "Windows offline deployment requires full copy.");
+        var sharedVpk = options.CopyMode == DeploymentCopyMode.SharedVpk;
+        if ((windows && options.CopyMode == DeploymentCopyMode.Reflink) || (!windows && sharedVpk))
+            throw new DeploymentException("HCSL-DEPLOY-COPY", "Windows supports FullCopy or SharedVpk; Linux supports FullCopy or Reflink.");
+        if (sharedVpk && pluginSet.Packages.Length != 0)
+            throw new DeploymentException("HCSL-DEPLOY-VPK-PLUGINS", "SharedVpk does not yet support enabled plugin packages.");
+        var reusesVpk = sharedVpk && new WindowsVpkGenerationStore(l.LibraryRoot).HasPublishedBuild(state.BuildId!);
         var sdk = windows ? null : InRoot(l.SteamCmdRoot, "tool/linux64/steamclient.so");
         if (sdk is not null && (!File.Exists(sdk) || new FileInfo(sdk).Length == 0)) throw new DeploymentException("HCSL-DEPLOY-SDK", "Managed SteamCMD linux64/steamclient.so is missing.");
         foreach (var m in mappings) if (Directory.Exists(m.PersistentPath)) DeploymentFiles.Tree(m.PersistentPath, _ => { }, ct);
@@ -364,23 +373,31 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             if (File.Exists(source) || (Directory.Exists(source) && Directory.EnumerateFileSystemEntries(source).Any()))
                 throw new DeploymentException("HCSL-DEPLOY-MAPPING", "Base installation contains content reserved for an instance; import must be handled explicitly.");
         }
-        int count = 0; long bytes = 0, seedBytes = sdk is null ? 0 : new FileInfo(sdk).Length;
-        DeploymentFiles.Tree(InRoot(l.ServerRoot, "game"), f =>
+        int count = 0; long bytes = 0, cachedBytes = 0, seedBytes = sdk is null ? 0 : new FileInfo(sdk).Length;
+        var gameRoot = InRoot(l.ServerRoot, "game");
+        DeploymentFiles.Tree(gameRoot, f =>
         {
-            count++; bytes = checked(bytes + new FileInfo(f).Length);
+            var size = new FileInfo(f).Length;
+            count++; bytes = checked(bytes + size);
             var relative = Path.GetRelativePath(l.ServerRoot, f).Replace(Path.DirectorySeparatorChar, '/');
-            if (relative.StartsWith("game/csgo/cfg/", StringComparison.Ordinal)) seedBytes = checked(seedBytes + new FileInfo(f).Length);
+            if (relative.StartsWith("game/csgo/cfg/", StringComparison.Ordinal)) seedBytes = checked(seedBytes + size);
+            if (reusesVpk && WindowsVpkGenerationStore.IsBaseVpk(Path.GetRelativePath(gameRoot, f))) cachedBytes = checked(cachedBytes + size);
         }, ct);
         if (count == 0) throw new DeploymentException("HCSL-DEPLOY-FILES", "Empty game installation.");
-        var minimum = checked(256L * 1024 * 1024 + count * 4096L + (options.CopyMode == DeploymentCopyMode.FullCopy ? bytes : 0));
+        var minimum = checked(256L * 1024 * 1024 + count * 4096L +
+            (options.CopyMode == DeploymentCopyMode.Reflink ? 0 : bytes - cachedBytes));
         if (lease.Capacity.LibraryAvailableBytes < minimum || lease.Capacity.DataAvailableBytes < seedBytes + 64L * 1024 * 1024 ||
             (Path.GetPathRoot(l.LibraryRoot) == Path.GetPathRoot(l.DataRoot) && lease.Capacity.LibraryAvailableBytes < minimum + seedBytes + 64L * 1024 * 1024))
             throw new DeploymentException("HCSL-DEPLOY-SPACE", "Insufficient free space for the selected deployment policy and persistent seeds.");
         ValidateExisting(lease, id, target, verifyRotation: false, allowLegacy: true); EnsureStopped(target);
         var notes = new List<string>
         {
-            "Offline deployment only; no server is launched.", "No resource links are approved; the entire game tree is independently cloned.",
-            "Reflink support is tested during deployment, with no silent full-copy fallback.", "CoW writes can consume additional disk space later.",
+            "Offline deployment only; no server is launched.",
+            sharedVpk ? (reusesVpk ? "Reuses the existing build-versioned VPK generation; private files are copied." :
+                "First use copies a separate VPK generation; subsequent instances reuse it. Old generations are retained.") :
+                "The game tree is independently cloned.",
+            sharedVpk ? "NTFS hard-link failure is reported; there is no full-copy fallback." :
+                "Reflink support is tested during deployment, with no silent full-copy fallback.",
             "Missing base CFG files are seeded once; existing persistent CFG files are never overwritten.", "Previous deployments and unknown runtime writes are retained, not deleted."
         };
         if (rotation is not null) notes.Add($"A launcher-owned CS2 map group '{rotation.Name}' is generated; pool order does not prove the engine's actual next map.");
@@ -1183,18 +1200,25 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             return updated;
         }
         if (retainedOnly) throw InterruptedValidation();
+        var sourceGame = InRoot(l.ServerRoot, "game");
+        var generation = options.CopyMode == DeploymentCopyMode.SharedVpk
+            ? new WindowsVpkGenerationStore(l.LibraryRoot).PublishVerifiedBuild(plan.BuildId, sourceGame, cancellationToken)
+            : null;
+        var privateCopyMode = generation is null ? options.CopyMode : DeploymentCopyMode.FullCopy;
         var tx = new Transaction(1, Guid.NewGuid(), options.InstanceId, lease.Identity.DataId, lease.Identity.LibraryId);
         var journal = Journal(l, tx.InstanceId); var stage = Stage(l, tx); var previous = Previous(l, tx);
         // Once this is durable, all partial files and renames have a known recovery owner.
         DeploymentFiles.AtomicJson(journal, tx); checkpoint?.Invoke("Journaled");
         Directory.CreateDirectory(stage);
         progress?.Report(new("Cloning", 0, plan.FileCount)); int done = 0;
-        var sourceGame = InRoot(l.ServerRoot, "game");
         DeploymentFiles.Tree(sourceGame, file =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(l.ServerRoot, file).Replace(Path.DirectorySeparatorChar, '/');
-            DeploymentFiles.Copy(file, InRoot(stage, relative), options.CopyMode);
+            var gameRelative = Path.GetRelativePath(sourceGame, file);
+            if (generation is not null && WindowsVpkGenerationStore.IsBaseVpk(gameRelative))
+                WindowsVpkGenerationStore.Link(generation, gameRelative, InRoot(stage, relative), new FileInfo(file).Length);
+            else DeploymentFiles.Copy(file, InRoot(stage, relative), privateCopyMode);
             done++; if (done % 64 == 0 || done == plan.FileCount) progress?.Report(new("Cloning", done, plan.FileCount));
         }, cancellationToken);
         // Preserve empty directories too, since engine and plugin search paths may depend on them.
@@ -1274,7 +1298,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             try
             {
                 pluginChanges.Apply();
-                MaterializeMappings(stage, plan.PersistentMappings, options.CopyMode);
+                MaterializeMappings(stage, plan.PersistentMappings, privateCopyMode);
                 checkpoint?.Invoke("PluginsApplied");
             }
             catch { pluginChanges.Rollback(); throw; }

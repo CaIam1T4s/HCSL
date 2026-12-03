@@ -6,6 +6,7 @@ using HCSL.Application.Abstractions;
 using HCSL.Infrastructure.Deployment;
 using HCSL.Infrastructure.Storage;
 
+if (args is ["--only", "shared-vpk-generation"]) { WindowsSharedVpkTests.Run(); return 0; }
 if (!OperatingSystem.IsLinux()) { Console.WriteLine("SKIP: deployment baseline is Linux-only."); return 0; }
 var previewBinary = args is ["--only", "preview-native", var binary] ? Path.GetFullPath(binary) : null;
 var previewOnly = previewBinary is not null || args is ["--only", "preview-json"];

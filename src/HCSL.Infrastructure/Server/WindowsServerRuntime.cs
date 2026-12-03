@@ -90,12 +90,28 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
         catch (InvalidOperationException) { return false; }
     }
 
+    private static DeploymentOptions ExistingDeploymentOptions(IWorkspaceLease lease, Guid instanceId)
+    {
+        var target = Path.Combine(lease.Layout.RuntimeRoot, instanceId.ToString("D"));
+        var receipt = RuntimeDeploymentService.ValidateExisting(lease, instanceId, target, verifyRotation: false, allowLegacy: true);
+        var mode = receipt?.CopyMode == DeploymentCopyMode.SharedVpk ? DeploymentCopyMode.SharedVpk : DeploymentCopyMode.FullCopy;
+        return new(instanceId, mode);
+    }
+
     public Task<DeploymentPlan> PlanDeploymentAsync(WorkspaceRequest workspace, Guid instanceId, CancellationToken ct = default) =>
-        Task.Run(() => new RuntimeDeploymentService().Plan(workspace, new(instanceId, DeploymentCopyMode.FullCopy), ct), ct);
+        Task.Run(() =>
+        {
+            using var lease = new LocalWorkspaceManager().Acquire(workspace);
+            return new RuntimeDeploymentService().Plan(lease, ExistingDeploymentOptions(lease, instanceId), ct);
+        }, ct);
 
     public Task<DeploymentReceipt> DeployAsync(WorkspaceRequest workspace, Guid instanceId,
         IProgress<ServerRuntimeEvent>? events = null, CancellationToken ct = default) =>
-        Task.Run(() => new RuntimeDeploymentService().Deploy(workspace, new(instanceId, DeploymentCopyMode.FullCopy), null, ct), ct);
+        Task.Run(() =>
+        {
+            using var lease = new LocalWorkspaceManager().Acquire(workspace);
+            return new RuntimeDeploymentService().Deploy(lease, ExistingDeploymentOptions(lease, instanceId), null, ct);
+        }, ct);
 
     public Task<string> RecoverDeploymentAsync(WorkspaceRequest workspace, Guid instanceId,
         IProgress<ServerRuntimeEvent>? events = null, CancellationToken ct = default) =>
@@ -111,7 +127,7 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
         if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
             throw new ServerException("HCSL-SERVER-NETWORK", "Windows startup currently requires loopback access.");
         var deployment = new RuntimeDeploymentService();
-        var deploymentOptions = new DeploymentOptions(options.InstanceId, DeploymentCopyMode.FullCopy);
+        var deploymentOptions = ExistingDeploymentOptions(lease, options.InstanceId);
         var plan = deployment.PrepareForStart(lease, deploymentOptions, stop);
         if (plan.RotationCollection is not null)
             throw new ServerException("HCSL-SERVER-WORKSHOP", "Windows startup currently supports installed maps only.");

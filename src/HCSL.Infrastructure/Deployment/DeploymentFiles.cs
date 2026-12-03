@@ -12,6 +12,8 @@ internal static class DeploymentFiles
     private static extern int ioctl(int fd, nuint request, int source);
     internal static void Copy(string source, string destination, DeploymentCopyMode mode)
     {
+        if (mode is not (DeploymentCopyMode.FullCopy or DeploymentCopyMode.Reflink))
+            throw new DeploymentException("HCSL-DEPLOY-COPY", "Shared VPKs must be linked from a published generation.");
         LocalPaths.RejectLink(source); LocalPaths.RejectLink(destination);
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
         try

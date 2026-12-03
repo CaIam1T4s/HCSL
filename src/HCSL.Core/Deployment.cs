@@ -1,7 +1,7 @@
 namespace HCSL.Core;
 
 public enum DeploymentScope { Full, Plugins, Rotation, PluginsAndRotation, None }
-public enum DeploymentCopyMode { Reflink, FullCopy }
+public enum DeploymentCopyMode { Reflink, FullCopy, SharedVpk }
 public enum DeploymentMappingKind { Link, Materialized }
 public sealed record DeploymentOptions(Guid InstanceId, DeploymentCopyMode CopyMode = DeploymentCopyMode.Reflink, long? ExpectedRevision = null);
 public sealed record DeploymentMapping(string RuntimePath, string PersistentPath,
