@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Threading;
 using HCSL.Core;
 using HCSL.Frontend;
@@ -13,6 +14,7 @@ namespace HCSL.Host.Views;
 public partial class MainWindow
 {
     private ServerLogWindow? logs;
+    public ServerLogWindow? ConsoleWindow => logs;
     private bool starting, watchingStart, handlingOutcome;
     private Guid? baselineRun;
     private Guid startTarget;
@@ -210,10 +212,16 @@ public partial class MainWindow
 
     private void ShowLogs()
     {
-        if (logs is not null) { logs.Activate(); return; }
+        if (logs is not null)
+        {
+            if (logs.WindowState == WindowState.Minimized) logs.WindowState = WindowState.Normal;
+            logs.Activate();
+            return;
+        }
         if (Servers is not { } m) return;
         logs = new ServerLogWindow(m, this);
         logs.Closed += (_, _) => logs = null;
-        logs.Show(this);
+        // A native owned window always stacks above its owner, even after the main window is activated.
+        logs.Show();
     }
 }

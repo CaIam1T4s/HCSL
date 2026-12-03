@@ -833,9 +833,9 @@ Check(!ReferenceEquals(scopeSidebar.SelectedItem, startItem) && !ReferenceEquals
 Check(!overview.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => Equals(b.Content, "启动服务器")),
     "Runtime actions must not be duplicated inside the overview page.");
 owner.InvokeInstanceScopeAction("console"); Layout();
-Check(owner.OwnedWindows.Any(w => w is HCSL.Host.Views.ServerLogWindow),
-    "The console action row must open the console window.");
-foreach (var owned in owner.OwnedWindows.ToArray()) owned.Close();
+Check(owner.ConsoleWindow is { IsVisible: true, Owner: null, Topmost: false },
+    "The console action row must open an independent, non-topmost window.");
+owner.ConsoleWindow!.Close();
 Layout();
 scopeBack.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
 Check(!scopeModel.IsInstance && !scopeBack.IsEffectivelyVisible,

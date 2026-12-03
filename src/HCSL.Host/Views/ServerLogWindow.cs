@@ -70,9 +70,14 @@ public sealed partial class ServerLogWindow : ArcWindow
         // HCSL draws its own title bar; the X11 server must not add a second one.
         if (OperatingSystem.IsWindows())
         {
-            ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 0;
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+            ExtendClientAreaToDecorationsHint = false;
+            if (TryGetPlatformHandle() is not { Handle: var handle } ||
+                !HCSL.Infrastructure.Platform.WindowsBorderlessFrame.TryAttach(handle))
+            {
+                ExtendClientAreaTitleBarHeightHint = 0;
+                ExtendClientAreaToDecorationsHint = true;
+            }
         }
         else WindowDecorations = Avalonia.Controls.WindowDecorations.None;
         owner.PromptVisibilityChanged += PromptChanged;
@@ -307,7 +312,7 @@ public sealed partial class ServerLogWindow : ArcWindow
         {
             hiddenForPrompt = false;
             model.OpenLogs();
-            Show(); // Restore the existing owner relationship after Hide().
+            Show();
         }
     }
     private void Changed(object? sender, PropertyChangedEventArgs e) { if (!closed) ScheduleUpdate(); }

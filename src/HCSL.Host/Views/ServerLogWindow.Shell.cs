@@ -128,6 +128,8 @@ public sealed partial class ServerLogWindow
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
+        if (e.NameScope.Find<Border>("PART_Root") is { } root)
+            root.BorderThickness = default;
         detachChrome?.Invoke();
         detachChrome = null;
         if (e.NameScope.Find<LShapedFrostedChrome>("PART_ShellChrome") is not { } chrome) return;
