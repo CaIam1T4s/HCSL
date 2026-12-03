@@ -98,7 +98,8 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
             initialJournal.Save(directory);
             journalWritten = true;
             Report(SteamCmdStage.Starting, "Starting a supervised SteamCMD process.");
-            var arguments = new List<string> { "+@ShutdownOnFailedCommand", "1" };
+            // Keep the supervised console protocol independent of the user's Steam/OS language.
+            var arguments = new List<string> { "-language", "english", "+@ShutdownOnFailedCommand", "1" };
             if (installation is not null) arguments.AddRange(["+force_install_dir", lease.Layout.ServerRoot]);
             arguments.AddRange(["+login", request.AccountName ?? "anonymous"]);
             if (installation is not null)
@@ -115,6 +116,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
             };
             if (OperatingSystem.IsLinux())
             {
+                start.Environment["LC_ALL"] = "C";
                 start.FileName = File.Exists("/usr/bin/setsid") ? "/usr/bin/setsid" : "/bin/setsid";
                 foreach (var arg in new[] { "--wait", "/bin/sh", "-c",
                     "printf 'HCSL_GATE:%s\\n' \"$$\"; IFS= read -r gate || exit 125; [ \"$gate\" = HCSL_START ] || exit 125; exec \"$@\"", "hcsl-gate", executable }.Concat(arguments))

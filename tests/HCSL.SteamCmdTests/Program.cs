@@ -360,7 +360,7 @@ try
         using var state = JsonDocument.Parse(File.ReadAllText(metadata));
         Check(state.RootElement.GetProperty("Status").GetString() == "Ready" && state.RootElement.GetProperty("BuildId").GetString() == "123456", "ready state missing");
         var args = JsonSerializer.Deserialize<string[]>(File.ReadAllText(Path.Combine(Path.GetDirectoryName(fixture.Executable)!, "install-args.json")))!;
-        Check(args.SequenceEqual(new[] { "+@ShutdownOnFailedCommand", "1", "+force_install_dir", Path.Combine(fixture.Workspace.LibraryRoot, "server"), "+login", "anonymous", "+app_update", "730", "-beta", "public", "+quit" }), "unexpected commands");
+        Check(args.SequenceEqual(new[] { "-language", "english", "+@ShutdownOnFailedCommand", "1", "+force_install_dir", Path.Combine(fixture.Workspace.LibraryRoot, "server"), "+login", "anonymous", "+app_update", "730", "-beta", "public", "+quit" }), "unexpected commands");
         Check(events.Values.Any(e => e.Stage == SteamCmdStage.DownloadingContent && e.Percent == 12.5), "download progress missing");
         result = await service.InstallAsync(new(new(fixture.Workspace, fixture.Executable), SteamCmdInstallMode.Validate), events);
         Check(result.Code == "HCSL-CS2-OK" && events.Values.Any(e => e.Stage == SteamCmdStage.ValidatingContent && e.Percent == 75), "validation failed");
