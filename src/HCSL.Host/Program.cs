@@ -10,8 +10,27 @@ namespace HCSL.Host;
 internal static class Program
 {
     [STAThread]
-    public static int Main(string[] args) =>
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+#if DEBUG
+        if (OperatingSystem.IsWindows() && args is ["--debug-cs2-console-probe", var executable])
+        {
+            // Retain the parent pipe before the helper attaches to the isolated game console.
+            using var result = new StreamWriter(Console.OpenStandardOutput()) { AutoFlush = true };
+            try
+            {
+                result.WriteLine(HCSL.Infrastructure.Platform.WindowsCs2ConsoleProbe.Run(executable));
+                return 0;
+            }
+            catch (Exception error)
+            {
+                result.WriteLine(error.Message);
+                return 1;
+            }
+        }
+#endif
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
         .UsePlatformDetect()

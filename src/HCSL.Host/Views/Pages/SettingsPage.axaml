@@ -55,6 +55,7 @@
           <TextBlock Classes="muted" Text="开发预览 · 仅提供界面骨架。Steam 登录、建服、插件和组网尚未接入。"/>
         </StackPanel>
       </Border>
+      <StackPanel x:Name="DeveloperActions" IsVisible="False" Spacing="8"/>
       <Border x:Name="DownloadSettingsSection" Classes="panel">
         <StackPanel Classes="instance-editor" Spacing="12">
           <TextBlock Classes="subheading" Text="下载"/>

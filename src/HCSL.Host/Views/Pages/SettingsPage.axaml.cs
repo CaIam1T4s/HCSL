@@ -6,7 +6,54 @@ namespace HCSL.Host.Views.Pages;
 
 public partial class SettingsPage : UserControl
 {
-    public SettingsPage() => InitializeComponent();
+    public SettingsPage()
+    {
+        InitializeComponent();
+#if DEBUG
+        if (OperatingSystem.IsWindows())
+        {
+            var button = new TKCode.Arc.Button { Content = "测试 CS2 开服（Debug）", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            var status = new TextBlock { Text = "选择现有 CS2 安装，隐藏控制台并自动验证启动、status 和 quit。不复制游戏文件。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            button.Click += async (_, _) => await RunDebugCs2ProbeAsync(button, status);
+            DeveloperActions.Children.Add(button);
+            DeveloperActions.Children.Add(status);
+            DeveloperActions.IsVisible = true;
+        }
+#endif
+    }
+
+#if DEBUG
+    private async Task RunDebugCs2ProbeAsync(TKCode.Arc.Button button, TextBlock status)
+    {
+        if (TopLevel.GetTopLevel(this) is not { } window || Environment.ProcessPath is not { } host) return;
+        button.IsEnabled = false;
+        try
+        {
+            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择 game/bin/win64/cs2.exe", AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("CS2 可执行文件") { Patterns = ["cs2.exe"] }]
+            });
+            if (files.Count == 0 || files[0].TryGetLocalPath() is not { } executable) return;
+            status.Text = "正在测试 CS2，完成后会自动停服…";
+            var start = new System.Diagnostics.ProcessStartInfo(host)
+            {
+                UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8
+            };
+            if (Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+                start.ArgumentList.Add(typeof(SettingsPage).Assembly.Location);
+            start.ArgumentList.Add("--debug-cs2-console-probe");
+            start.ArgumentList.Add(executable);
+            using var helper = System.Diagnostics.Process.Start(start) ?? throw new IOException("无法启动测试进程。");
+            var result = (await helper.StandardOutput.ReadToEndAsync()).Trim();
+            await helper.WaitForExitAsync();
+            status.Text = result.Length == 0 ? $"测试进程未返回结果（退出码 {helper.ExitCode}）。" : result;
+        }
+        catch (Exception error) { status.Text = $"测试失败：{error.Message}"; }
+        finally { button.IsEnabled = true; }
+    }
+#endif
 
     public void ShowDownloadSettings() => DownloadSettingsSection.BringIntoView();
     private HCSL.Host.ViewModels.ShellViewModel? Model => DataContext as HCSL.Host.ViewModels.ShellViewModel;
