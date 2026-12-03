@@ -10,6 +10,17 @@ public static class WindowsBorderlessFrame
     private const uint FrameChangedWithoutMoving = 0x0037;
     private static readonly SubclassProc FrameProc = HandleMessage;
 
+    public static double? GetTitleBarHeight(nint window)
+    {
+        if (!OperatingSystem.IsWindows() || window == 0) return null;
+        var dpi = GetDpiForWindow(window);
+        if (dpi == 0) return null;
+        const int caption = 4, sizingFrameY = 33, paddedBorder = 92;
+        var pixels = GetSystemMetricsForDpi(caption, dpi) + GetSystemMetricsForDpi(sizingFrameY, dpi)
+            + GetSystemMetricsForDpi(paddedBorder, dpi);
+        return pixels > 0 ? pixels * 96d / dpi : null;
+    }
+
     public static bool TryAttach(nint window)
     {
         if (!OperatingSystem.IsWindows() || window == 0 || !SetWindowSubclass(window, FrameProc, 1, 0))
@@ -50,6 +61,10 @@ public static class WindowsBorderlessFrame
     private static extern nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(nint window, ref Margins margins);
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint window);
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int index, uint dpi);
     [DllImport("user32.dll")]
     private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")]

@@ -80,6 +80,8 @@ public sealed partial class ServerLogWindow : ArcWindow
             }
         }
         else WindowDecorations = Avalonia.Controls.WindowDecorations.None;
+        Opened += (_, _) => UpdateTitleBarHeight();
+        ScalingChanged += (_, _) => UpdateTitleBarHeight();
         owner.PromptVisibilityChanged += PromptChanged;
         owner.Closed += OwnerClosed;
         var grid = new Grid { Margin = new Thickness(16), RowDefinitions = RowDefinitions.Parse("Auto,*,Auto") };
@@ -297,6 +299,13 @@ public sealed partial class ServerLogWindow : ArcWindow
         // Coalesce bursts: a fast log stream must not queue one full rebuild per line.
         Dispatcher.UIThread.Post(() => { updateQueued = false; if (!closed) Update(); }, DispatcherPriority.Background);
     }
+    private void UpdateTitleBarHeight()
+    {
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { Handle: var handle } &&
+            HCSL.Infrastructure.Platform.WindowsBorderlessFrame.GetTitleBarHeight(handle) is { } height)
+            ConsoleTitleBar.Height = height;
+    }
+
     private void OwnerClosed(object? sender, EventArgs e) => Close();
     private void PromptChanged(bool visible)
     {

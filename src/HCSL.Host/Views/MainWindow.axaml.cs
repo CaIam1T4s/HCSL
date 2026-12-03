@@ -40,6 +40,8 @@ public partial class MainWindow : ArcWindow
                 ExtendClientAreaToDecorationsHint = true;
             }
         }
+        Opened += (_, _) => UpdateTitleBarHeight();
+        ScalingChanged += (_, _) => UpdateTitleBarHeight();
         InitializeHomeShell();
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>
@@ -56,6 +58,13 @@ public partial class MainWindow : ArcWindow
         {
             if (e.Key == Key.Escape && prompt is not null) { prompt.TrySetResult(-1); e.Handled = true; }
         };
+    }
+
+    private void UpdateTitleBarHeight()
+    {
+        if (OperatingSystem.IsWindows() && TryGetPlatformHandle() is { Handle: var handle } &&
+            WindowsBorderlessFrame.GetTitleBarHeight(handle) is { } height)
+            ShellTitleBar.Height = height;
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
