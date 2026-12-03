@@ -26,7 +26,12 @@ public partial class MainWindow : ArcWindow
     public MainWindow()
     {
         InitializeComponent();
-        if (OperatingSystem.IsWindows()) WindowDecorations = Avalonia.Controls.WindowDecorations.BorderOnly;
+        if (OperatingSystem.IsWindows())
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 0;
+            WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+        }
         InitializeHomeShell();
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>

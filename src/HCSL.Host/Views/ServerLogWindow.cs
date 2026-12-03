@@ -68,9 +68,13 @@ public sealed partial class ServerLogWindow : ArcWindow
         this.owner = owner;
         InitializeComponent();
         // HCSL draws its own title bar; the X11 server must not add a second one.
-        WindowDecorations = OperatingSystem.IsWindows()
-            ? Avalonia.Controls.WindowDecorations.BorderOnly
-            : Avalonia.Controls.WindowDecorations.None;
+        if (OperatingSystem.IsWindows())
+        {
+            ExtendClientAreaToDecorationsHint = true;
+            ExtendClientAreaTitleBarHeightHint = 0;
+            WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+        }
+        else WindowDecorations = Avalonia.Controls.WindowDecorations.None;
         owner.PromptVisibilityChanged += PromptChanged;
         owner.Closed += OwnerClosed;
         var grid = new Grid { Margin = new Thickness(16), RowDefinitions = RowDefinitions.Parse("Auto,*,Auto") };
