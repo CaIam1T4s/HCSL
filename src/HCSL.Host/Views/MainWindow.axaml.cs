@@ -29,11 +29,16 @@ public partial class MainWindow : ArcWindow
         InitializeComponent();
         if (OperatingSystem.IsWindows())
         {
-            ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = 0;
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
-            if (TryGetPlatformHandle() is { Handle: var handle })
-                WindowsBorderlessFrame.TryAttach(handle);
+            // Let one layer own the DWM margins. Avalonia's extended-client-area mode
+            // can replace the margins that the custom Win32 frame uses for its shadow.
+            ExtendClientAreaToDecorationsHint = false;
+            if (TryGetPlatformHandle() is not { Handle: var handle } ||
+                !WindowsBorderlessFrame.TryAttach(handle))
+            {
+                ExtendClientAreaTitleBarHeightHint = 0;
+                ExtendClientAreaToDecorationsHint = true;
+            }
         }
         InitializeHomeShell();
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
