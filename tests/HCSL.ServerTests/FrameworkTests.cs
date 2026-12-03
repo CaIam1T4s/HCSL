@@ -194,7 +194,7 @@ public static class FrameworkTests
             var after = await manager.CheckAsync(workspace);
             Check(after.Frameworks.Single(f => f.Id == "counterstrikesharp").InstalledVersion == "1.0.379", "Installed version not detected.");
 
-            foreach (var stall in new[] { "headers", "body" })
+            foreach (var stall in new[] { "headers", "body", "cdn" })
             {
                 var stalled = new FrameworkManager(new FakeHandler(json, archive, stall: stall))
                 { AssetNoProgressTimeout = TimeSpan.FromMilliseconds(100) };
@@ -291,7 +291,9 @@ public static class FrameworkTests
                     text = text.Replace("\"assets\":[", "\"assets\":[] ,\"ignored\":[", StringComparison.Ordinal);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)) });
             }
-            if (stall == "headers") return StallHeadersAsync(ct);
+            if (stall == "headers" || (stall == "cdn" && url.Host == "release-assets.githubusercontent.com")) return StallHeadersAsync(ct);
+            if (stall == "cdn") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Redirect)
+            { Headers = { Location = new Uri("https://release-assets.githubusercontent.com/probe.zip") } });
             if (stall == "body") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) });
             var bytes = archive;
             if (mutateDigest) { bytes = (byte[])archive.Clone(); bytes[0] ^= 0xFF; }

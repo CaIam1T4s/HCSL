@@ -142,16 +142,12 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
     private async Task<string> Download(string url, string path, long expectedSize, CancellationToken ct,
         IProgress<TransferProgress>? progress = null)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps
-            || uri.Host is not ("github.com" or "objects.githubusercontent.com" or "api.github.com" or "raw.githubusercontent.com"))
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0 || uri.IdnHost is not ("github.com" or "objects.githubusercontent.com" or "api.github.com" or "raw.githubusercontent.com"))
             throw new InstanceException("HCSL-FRAMEWORK-NET", "Release asset URL is not an approved HTTPS host.");
-        using var client = Client();
-        using var response = await WithAssetDeadline(
-            token => client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token), ct, "等待 GitHub 下载响应");
-        var finalUri = response.RequestMessage?.RequestUri;
-        if (finalUri is not null && (finalUri.Scheme != Uri.UriSchemeHttps ||
-            finalUri.Host is not ("github.com" or "objects.githubusercontent.com" or "release-assets.githubusercontent.com")))
-            throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download redirected to an unapproved host.");
+        // Browser download URLs are public. Do not forward the API token through an asset redirect.
+        using var client = Client(assetDownload: true);
+        using var response = await OpenAssetAsync(client, uri, ct);
         if (response.StatusCode != HttpStatusCode.OK)
             throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download failed (HTTP " + (int)response.StatusCode + ").");
         var length = response.Content.Headers.ContentLength;
@@ -187,6 +183,25 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         return Convert.ToHexString(sha.GetHashAndReset());
     }
 
+    private async Task<HttpResponseMessage> OpenAssetAsync(HttpClient client, Uri uri, CancellationToken ct)
+    {
+        for (var redirects = 0; redirects <= 4; redirects++)
+        {
+            var response = await WithAssetDeadline(token => client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token),
+                ct, $"等待 {uri.IdnHost} 下载响应");
+            if ((int)response.StatusCode is not (301 or 302 or 303 or 307 or 308)) return response;
+            using (response)
+            {
+                if (response.Headers.Location is not { } location || !Uri.TryCreate(uri, location, out var target) ||
+                    target.Scheme != Uri.UriSchemeHttps || !target.IsDefaultPort || target.UserInfo.Length != 0 ||
+                    target.IdnHost is not ("github.com" or "objects.githubusercontent.com" or "release-assets.githubusercontent.com"))
+                    throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download redirected to an unapproved HTTPS host.");
+                uri = target;
+            }
+        }
+        throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download exceeded the redirect limit.");
+    }
+
     private async Task<T> WithAssetDeadline<T>(Func<CancellationToken, Task<T>> operation, CancellationToken caller, string stage)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
@@ -199,6 +214,10 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         catch (HttpRequestException error)
         {
             throw new InstanceException("HCSL-FRAMEWORK-NET", $"{stage}失败（{error.HttpRequestError}）。请检查 HCSL 后台的网络、代理或证书设置，或手动导入。");
+        }
+        catch (HttpIOException error)
+        {
+            throw new InstanceException("HCSL-FRAMEWORK-NET", $"{stage}失败（{error.HttpRequestError}）。下载连接已中断，可重试或手动导入。");
         }
     }
 
@@ -277,13 +296,14 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         return result;
     }
 
-    private HttpClient Client()
+    private HttpClient Client(bool assetDownload = false)
     {
-        var client = handler is null ? new HttpClient() : new HttpClient(handler, disposeHandler: false);
+        var client = handler is null ? new HttpClient(new HttpClientHandler { AllowAutoRedirect = !assetDownload })
+            : new HttpClient(handler, disposeHandler: false);
         client.Timeout = TimeSpan.FromMinutes(20);
         client.DefaultRequestHeaders.UserAgent.ParseAdd("HCSL/1.0 (+https://github.com/)");
         var token = Environment.GetEnvironmentVariable("HCSL_GITHUB_TOKEN");
-        if (!string.IsNullOrWhiteSpace(token)) client.DefaultRequestHeaders.Authorization = new("Bearer", token);
+        if (!assetDownload && !string.IsNullOrWhiteSpace(token)) client.DefaultRequestHeaders.Authorization = new("Bearer", token);
         return client;
     }
 
