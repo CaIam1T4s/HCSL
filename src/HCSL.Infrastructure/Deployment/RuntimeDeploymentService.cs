@@ -253,7 +253,12 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         if (!authorization.TryGetProperty("FormatVersion", out var av) || av.GetInt32() != 1 ||
             !authorization.TryGetProperty("Rules", out var rules) || rules.ValueKind != JsonValueKind.Array || rules.GetArrayLength() != 0)
             throw new DeploymentException("HCSL-DEPLOY-PLUGINS", "Access rules are not deployable yet; nonempty or unknown manifests are refused.");
-        var state = DeploymentFiles.Read<InstallState>(InRoot(l.LibraryRoot, ".hcsl/cs2-install.json"));
+        InstallState state;
+        try { state = DeploymentFiles.Read<InstallState>(InRoot(l.LibraryRoot, ".hcsl/cs2-install.json")); }
+        catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw new DeploymentException("HCSL-DEPLOY-INSTALL-STATE", "受管 CS2 服务端尚未安装或校验。请先在下载中心准备服务端内容。");
+        }
         var target = Target(l, id);
         DeploymentReceipt? retained = null;
         if (state is { FormatVersion: 1, AppId: 730, Status: "ValidationInterrupted" } && !string.IsNullOrWhiteSpace(state.BuildId))

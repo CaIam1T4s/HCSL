@@ -117,6 +117,8 @@ public sealed class ServerOperations : IAsyncDisposable
                         detail = e is ServerException or WorkspaceException or DeploymentException or InstanceException ? e.Message[..Math.Min(e.Message.Length, 512)] : "Server task failed; inspect the redacted logs.";
                         // Runtime owns cleanup once it launches; thrown errors are preflight rejection or unknown failure.
                         clean = e is ServerException or WorkspaceException or DeploymentException or InstanceException or OperationCanceledException;
+                        if (!clean)
+                            HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", $"server start failed run={current}: {e.GetType().FullName}\n{e.StackTrace}");
                         state = clean ? code == "HCSL-SERVER-STOPPED" ? ServerState.Stopped : ServerState.Failed : ServerState.RecoveryRequired;
                     }
                 }

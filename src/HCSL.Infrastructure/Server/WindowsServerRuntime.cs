@@ -105,6 +105,11 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
         IProgress<ServerRuntimeEvent> events, CancellationToken stop)
     {
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        var entry = LocalInstanceStore.Load(Path.Combine(lease.Layout.InstancesRoot, options.InstanceId.ToString("D")), options.InstanceId);
+        if (entry.Definition is not { } definition)
+            throw new ServerException("HCSL-SERVER-PRESET", "The instance definition is not available.");
+        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
+            throw new ServerException("HCSL-SERVER-NETWORK", "Windows startup currently requires loopback access.");
         var deployment = new RuntimeDeploymentService();
         var deploymentOptions = new DeploymentOptions(options.InstanceId, DeploymentCopyMode.FullCopy);
         var plan = deployment.PrepareForStart(lease, deploymentOptions, stop);
@@ -115,12 +120,9 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
             verifyRotation: false, allowLegacy: false);
         if (receipt is null || ServerPreparation.IsStale(receipt, plan) || !RuntimeDeploymentService.RotationFileMatches(receipt, plan.RuntimePath))
             throw new ServerException("HCSL-SERVER-DEPLOY", "Deploy the current preset before starting it.");
-        var entry = LocalInstanceStore.Load(Path.Combine(lease.Layout.InstancesRoot, options.InstanceId.ToString("D")), options.InstanceId);
-        if (entry.Definition is not { } definition || definition.Revision != plan.InstanceRevision ||
+        if (definition.Revision != plan.InstanceRevision ||
             entry.Presets.FirstOrDefault(p => p.Id == plan.PresetId && p.Revision == plan.PresetRevision) is not { } preset)
             throw new ServerException("HCSL-SERVER-PRESET", "The preset changed before startup.");
-        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
-            throw new ServerException("HCSL-SERVER-NETWORK", "Windows startup currently requires loopback access.");
         using var password = InstancePasswordConfig.Bind(Path.Combine(lease.Layout.InstancesRoot,
             options.InstanceId.ToString("D")), plan.PresetId.ToString("D"));
         var game = Path.Combine(plan.RuntimePath, "game");

@@ -51,6 +51,8 @@ try
     DeploymentOptions Options(InstanceEntry e) => new(e.Id, DeploymentCopyMode.FullCopy);
     if (args is ["--only", "install-state"])
     {
+        File.Delete(state);
+        Reject("HCSL-DEPLOY-INSTALL-STATE", () => service.Plan(workspace, Options(first)));
         File.WriteAllText(state, """{"FormatVersion":1,"AppId":730,"Status":"Ready"}""");
         Reject("HCSL-DEPLOY-INSTALL-STATE", () => service.Plan(workspace, Options(first)));
         File.WriteAllText(state, """{"FormatVersion":1,"AppId":730,"Status":"Ready","BuildId":"456"}""");

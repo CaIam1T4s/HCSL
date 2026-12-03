@@ -12,7 +12,7 @@ public partial class SettingsPage : UserControl
 #if DEBUG
         if (OperatingSystem.IsWindows())
         {
-            var button = new TKCode.Arc.Button { Content = "测试 CS2 开服（Debug）", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            var button = new TKCode.Arc.Button { Content = "验证 CS2 开服并自动停服（Debug）", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
             var status = new TextBlock { Text = "选择现有 CS2 安装，隐藏控制台并自动验证启动、status 和 quit。不复制游戏文件。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
             button.Click += async (_, _) => await RunDebugCs2ProbeAsync(button, status);
             DeveloperActions.Children.Add(button);

@@ -298,6 +298,14 @@ public partial class MainWindow : ArcWindow
         try
         {
             var server = model.Servers.Server;
+            if (server.Snapshot?.State == ServerState.RecoveryRequired)
+            {
+                var exit = await ChooseAsync("退出服主管理界面",
+                    "上次启动未能确认清理完成，需要恢复检查。这不表示服务器仍在运行。退出界面不会尝试停服或清除恢复状态。",
+                    "退出界面", "取消");
+                if (exit == 0) { allowExit = true; Close(); }
+                return;
+            }
             var wasActive = server.Active;
             if (!wasActive)
             {
