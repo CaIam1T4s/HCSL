@@ -63,6 +63,15 @@
   <Style Selector="arc|ArcWindow.wallpaper-shell arc|TitleBar">
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
+  <Style Selector="arc|WindowCaptionButtons /template/ arc|WindowCaptionButton">
+    <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
+  </Style>
+  <!-- Minimize and close use more inset glyph geometry than maximize. Compensate
+       without changing the caption-button hit targets or accessible names. -->
+  <Style Selector="arc|WindowCaptionButtons /template/ arc|WindowCaptionButton#PART_MinimizeButton,
+                   arc|WindowCaptionButtons /template/ arc|WindowCaptionButton#PART_CloseButton">
+    <Setter Property="controls:CaptionGlyph.Size" Value="18"/>
+  </Style>
   <Style Selector="arc|ArcWindow.wallpaper-shell .main-sidebar /template/ Border#PART_FooterSeparator">
     <Setter Property="Opacity" Value="0"/>
   </Style>
