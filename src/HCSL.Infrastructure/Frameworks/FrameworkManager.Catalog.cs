@@ -120,8 +120,9 @@ public sealed partial class FrameworkManager
         var tag = CachedRelease(workspace, framework, requested)?.Tag ?? requested;
         if (tag.Length > 256) throw new InstanceException("HCSL-FRAMEWORK-RELEASE", "Invalid release tag.");
         using var client = Client();
-        client.Timeout = TimeSpan.FromSeconds(15);
-        using var response = await client.GetAsync("https://api.github.com/repos/" + framework.Repository + "/releases/tags/" + Uri.EscapeDataString(tag), ct);
+        using var response = await WithAssetDeadline(token => client.GetAsync(
+            "https://api.github.com/repos/" + framework.Repository + "/releases/tags/" + Uri.EscapeDataString(tag), token),
+            ct, "等待 GitHub 版本信息");
         if (!response.IsSuccessStatusCode) throw new InstanceException("HCSL-FRAMEWORK-RELEASE", "The selected release could not be revalidated; it may be unavailable.");
         var text = await response.Content.ReadAsStringAsync(ct);
         if (text.Length > MaxCatalogBytes) throw new IOException("Release metadata exceeds the size limit.");

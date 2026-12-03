@@ -194,6 +194,12 @@ public static class FrameworkTests
             var after = await manager.CheckAsync(workspace);
             Check(after.Frameworks.Single(f => f.Id == "counterstrikesharp").InstalledVersion == "1.0.379", "Installed version not detected.");
 
+            foreach (var stall in new[] { "headers", "body" })
+            {
+                var stalled = new FrameworkManager(new FakeHandler(json, archive, stall: stall))
+                { AssetNoProgressTimeout = TimeSpan.FromMilliseconds(100) };
+                await Reject(stalled.InstallAsync(workspace, new("counterstrikesharp")), "HCSL-FRAMEWORK-TIMEOUT");
+            }
             var bad = new FrameworkManager(new FakeHandler(json, archive, mutateDigest: true));
             await Reject(bad.InstallAsync(workspace, new("counterstrikesharp")), "HCSL-FRAMEWORK-HASH");
             await Reject(manager.InstallAsync(workspace, new("unknown")), "HCSL-FRAMEWORK-ID");
@@ -273,7 +279,7 @@ public static class FrameworkTests
         }
     }
 
-    private sealed class FakeHandler(byte[] json, byte[] archive, bool mutateDigest = false, bool dropAssets = false) : HttpMessageHandler
+    private sealed class FakeHandler(byte[] json, byte[] archive, bool mutateDigest = false, bool dropAssets = false, string? stall = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -285,9 +291,26 @@ public static class FrameworkTests
                     text = text.Replace("\"assets\":[", "\"assets\":[] ,\"ignored\":[", StringComparison.Ordinal);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)) });
             }
+            if (stall == "headers") return StallHeadersAsync(ct);
+            if (stall == "body") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new StalledStream()) });
             var bytes = archive;
             if (mutateDigest) { bytes = (byte[])archive.Clone(); bytes[0] ^= 0xFF; }
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+        }
+    }
+
+    private static async Task<HttpResponseMessage> StallHeadersAsync(CancellationToken ct)
+    {
+        await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        throw new InvalidOperationException("The HTTP request was not cancelled.");
+    }
+
+    private sealed class StalledStream : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default)
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return 0;
         }
     }
 

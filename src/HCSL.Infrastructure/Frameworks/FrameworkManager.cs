@@ -137,6 +137,8 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         }
     }
 
+    internal TimeSpan AssetNoProgressTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
     private async Task<string> Download(string url, string path, long expectedSize, CancellationToken ct,
         IProgress<TransferProgress>? progress = null)
     {
@@ -144,17 +146,20 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
             || uri.Host is not ("github.com" or "objects.githubusercontent.com" or "api.github.com" or "raw.githubusercontent.com"))
             throw new InstanceException("HCSL-FRAMEWORK-NET", "Release asset URL is not an approved HTTPS host.");
         using var client = Client();
-        using var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        using var response = await WithAssetDeadline(
+            token => client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token), ct, "等待 GitHub 下载响应");
         var finalUri = response.RequestMessage?.RequestUri;
-        if (finalUri is not null && finalUri.Scheme == Uri.UriSchemeHttps
-            && finalUri.Host is not ("github.com" or "objects.githubusercontent.com" or "release-assets.githubusercontent.com"))
+        if (finalUri is not null && (finalUri.Scheme != Uri.UriSchemeHttps ||
+            finalUri.Host is not ("github.com" or "objects.githubusercontent.com" or "release-assets.githubusercontent.com")))
             throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download redirected to an unapproved host.");
         if (response.StatusCode != HttpStatusCode.OK)
             throw new InstanceException("HCSL-FRAMEWORK-NET", "Release download failed (HTTP " + (int)response.StatusCode + ").");
         var length = response.Content.Headers.ContentLength;
         if (length is > 0 && length > FrameworkRules.MaxDownloadBytes)
             throw new InstanceException("HCSL-FRAMEWORK-LIMIT", "Release download is too large.");
-        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        var totalBytes = length is > 0 ? length : expectedSize > 0 ? expectedSize : (long?)null;
+        progress?.Report(TransferProgress.Measure(TransferPhase.Downloading, 0, totalBytes, null));
+        await using var input = await WithAssetDeadline(response.Content.ReadAsStreamAsync, ct, "等待下载数据");
         await using var output = LocalPaths.CreateFile(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         var buffer = new byte[128 * 1024];
@@ -162,7 +167,7 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         int read;
         var meter = new TransferMeter();
         var lastReport = Stopwatch.StartNew();
-        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+        while ((read = await WithAssetDeadline(token => input.ReadAsync(buffer.AsMemory(), token).AsTask(), ct, "等待下载数据")) > 0)
         {
             total += read;
             if (total > FrameworkRules.MaxDownloadBytes) throw new InstanceException("HCSL-FRAMEWORK-LIMIT", "Release download is too large.");
@@ -172,14 +177,29 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
             if (progress is null || lastReport.ElapsedMilliseconds < 250) continue;
             lastReport.Restart();
             progress.Report(TransferProgress.Measure(TransferPhase.Downloading, total,
-                length is > 0 ? length : null, meter.Sample(total, length)));
+                totalBytes, meter.Sample(total, totalBytes)));
         }
         if (progress is not null)
-            progress.Report(TransferProgress.Measure(TransferPhase.Installing, total, length is > 0 ? length : null, null));
+            progress.Report(TransferProgress.Measure(TransferPhase.Installing, total, totalBytes, null));
         if (expectedSize > 0 && total != expectedSize)
             throw new InstanceException("HCSL-FRAMEWORK-SIZE", "Downloaded size does not match the release metadata.");
         await output.FlushAsync(ct);
         return Convert.ToHexString(sha.GetHashAndReset());
+    }
+
+    private async Task<T> WithAssetDeadline<T>(Func<CancellationToken, Task<T>> operation, CancellationToken caller, string stage)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
+        deadline.CancelAfter(AssetNoProgressTimeout);
+        try { return await operation(deadline.Token); }
+        catch (OperationCanceledException) when (!caller.IsCancellationRequested && deadline.IsCancellationRequested)
+        {
+            throw new InstanceException("HCSL-FRAMEWORK-TIMEOUT", $"{stage}超过 {AssetNoProgressTimeout.TotalSeconds:g} 秒。请检查 HCSL 后台的网络或代理设置，或从浏览器下载后手动导入。");
+        }
+        catch (HttpRequestException error)
+        {
+            throw new InstanceException("HCSL-FRAMEWORK-NET", $"{stage}失败（{error.HttpRequestError}）。请检查 HCSL 后台的网络、代理或证书设置，或手动导入。");
+        }
     }
 
     private (ReleaseInfo Release, ReleaseAsset Asset, string Version)? Select(FrameworkDefinition framework, ReleaseInfo[] releases, string? requested)
@@ -220,7 +240,7 @@ public sealed partial class FrameworkManager : IFrameworkManager, IFrameworkCata
         using var client = Client();
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + framework.Repository + "/releases?per_page=20");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        using var response = await client.SendAsync(request, ct);
+        using var response = await WithAssetDeadline(token => client.SendAsync(request, token), ct, "等待 GitHub 版本信息");
         if (response.StatusCode == HttpStatusCode.Forbidden || response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new InstanceException("HCSL-FRAMEWORK-NET", "GitHub API rate limit reached; retry later or set HCSL_GITHUB_TOKEN.");
         if (!response.IsSuccessStatusCode)
