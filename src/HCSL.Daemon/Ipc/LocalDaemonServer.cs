@@ -347,11 +347,9 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
         using var install = CancellationTokenSource.CreateLinkedTokenSource(ct);
         frameworkInstalls[request.Id] = install;
         frameworkTransfers[request.Id] = new TransferSnapshot(HCSL.Contracts.TransferPhase.Idle);
-        // Progress<TransferProgress> reports on the thread pool; the dictionary is the only shared state,
-        // so an abandoned poll simply stops reading a stale value.
-        var progress = new Progress<TransferProgress>(value =>
-            frameworkTransfers[request.Id] = new TransferSnapshot(Enum.Parse<HCSL.Contracts.TransferPhase>(value.Phase.ToString()),
-                value.DoneBytes, value.TotalBytes, value.BytesPerSecond, value.Percent));
+        // Publish on the download's own execution path: queued callbacks can reorder samples
+        // or repopulate the dictionary after the install removes its entry.
+        var progress = new FrameworkTransferSink(request.Id);
         try
         {
             var result = await Frameworks.InstallAsync(new(paths.SettingsRoot, paths.DataRoot, paths.LibraryRoot), command, install.Token, progress);
@@ -362,6 +360,13 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
             frameworkInstalls.TryRemove(request.Id, out _);
             frameworkTransfers.TryRemove(request.Id, out _);
         }
+    }
+
+    private sealed class FrameworkTransferSink(Guid requestId) : IProgress<TransferProgress>
+    {
+        public void Report(TransferProgress value) =>
+            frameworkTransfers[requestId] = new TransferSnapshot(Enum.Parse<HCSL.Contracts.TransferPhase>(value.Phase.ToString()),
+                value.DoneBytes, value.TotalBytes, value.BytesPerSecond, value.Percent);
     }
 
     /// <summary>Read-only progress for one framework install; returns nothing once it finished.</summary>

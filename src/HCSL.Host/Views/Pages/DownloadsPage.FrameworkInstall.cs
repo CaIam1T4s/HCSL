@@ -342,22 +342,30 @@ public partial class DownloadsPage
     /// <summary>Polls the host while the install runs. The host owns the measurement; this only reads it.</summary>
     private async Task TrackInstallTransferAsync(Guid request, FrameworkReleaseEntry release, CancellationToken ct)
     {
+        Type? lastPollError = null;
         try
         {
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(500, ct);
                 if (Servers is not { } servers || installRequest != request) return;
-                var transfer = await servers.FrameworkProgressAsync(request, ct);
-                if (transfer is null) continue;
-                ApplyTransfer(transfer, release);
+                try
+                {
+                    var transfer = await servers.FrameworkProgressAsync(request, ct);
+                    lastPollError = null;
+                    if (ct.IsCancellationRequested || installRequest != request) return;
+                    if (transfer is not null) ApplyTransfer(transfer, release);
+                }
+                catch (Exception e) when (e is IOException or System.Text.Json.JsonException or HCSL.Frontend.DaemonProtocolException)
+                {
+                    // A poll failure is transient; only cancellation or a different install ends tracking.
+                    if (lastPollError != e.GetType())
+                        HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", $"framework progress poll failed: {e.GetType().Name}");
+                    lastPollError = e.GetType();
+                }
             }
         }
-        catch (OperationCanceledException) { }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException)
-        {
-            // A missed poll must never fail the install; the next tick simply retries.
-        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
     }
 
     private void ApplyTransfer(HCSL.Contracts.TransferSnapshot transfer, FrameworkReleaseEntry release)
