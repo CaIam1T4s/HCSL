@@ -129,7 +129,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         IProgress<ServerRuntimeEvent> events, CancellationToken stop)
     {
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
-        var entry = LocalInstanceStore.Load(Path.Combine(lease.Layout.InstancesRoot, options.InstanceId.ToString("D")), options.InstanceId);
+        var entry = LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), options.InstanceId);
         if (entry.Definition is not { } definition)
             throw new ServerException("HCSL-SERVER-PRESET", "The instance definition is not available.");
         if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
@@ -150,8 +150,8 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         if (definition.Revision != plan.InstanceRevision ||
             entry.Presets.FirstOrDefault(p => p.Id == plan.PresetId && p.Revision == plan.PresetRevision) is not { } preset)
             throw new ServerException("HCSL-SERVER-PRESET", "The preset changed before startup.");
-        using var password = InstancePasswordConfig.Bind(Path.Combine(lease.Layout.InstancesRoot,
-            options.InstanceId.ToString("D")), plan.PresetId.ToString("D"));
+        using var password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot,
+            options.InstanceId), plan.PresetId.ToString("D"));
         var game = Path.Combine(plan.RuntimePath, "game");
         var executable = Path.Combine(game, "bin", "win64", "cs2.exe");
         LocalPaths.RejectLink(executable);

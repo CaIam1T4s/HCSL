@@ -151,6 +151,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     }
     private static string Id(Guid id) => id == Guid.Empty ? throw new DeploymentException("HCSL-DEPLOY-ID", "Instance ID is required.") : id.ToString("D");
     private static string Journal(WorkspaceLayout l, Guid id) => Path.Combine(l.LibraryRoot, ".hcsl", "deployment-" + Id(id) + ".json");
+    private static string InstanceDirectory(WorkspaceLayout layout, Guid id) => LocalInstanceStore.ResolveInstanceDirectory(layout.InstancesRoot, id);
     private static string Target(WorkspaceLayout l, Guid id) => Path.Combine(l.RuntimeRoot, Id(id));
     private static string Stage(WorkspaceLayout l, Transaction t) => Path.Combine(l.RuntimeRoot, ".staging-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
     private static string Previous(WorkspaceLayout l, Transaction t) => Path.Combine(l.RuntimeRoot, ".previous-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
@@ -178,7 +179,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         {
             var layout = lease.Layout;
             var id = options.InstanceId;
-            var entry = LocalInstanceStore.Load(InRoot(layout.InstancesRoot, Id(id)), id);
+            var entry = LocalInstanceStore.Load(InstanceDirectory(layout, id), id);
             if (entry.Definition is { ClientExecutable: { } executable } definition)
             {
                 if (options.ExpectedRevision is { } revision && revision != definition.Revision)
@@ -254,7 +255,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         if (!Enum.IsDefined(options.CopyMode)) throw new DeploymentException("HCSL-DEPLOY-MODE", "Unknown copy policy.");
         var l = lease.Layout; var id = options.InstanceId; Id(id);
         if (File.Exists(Journal(l, id))) throw new DeploymentException("HCSL-DEPLOY-RECOVERY", "An interrupted deployment must be recovered first.");
-        var entry = LocalInstanceStore.Load(InRoot(l.InstancesRoot, Id(id)), id);
+        var entry = LocalInstanceStore.Load(InstanceDirectory(l, id), id);
         var d = entry.Definition!;
         if (d.ClientExecutable is not null)
             throw new DeploymentException("HCSL-DEPLOY-CLIENT-PENDING", "客户端实例已保存，但客户端部署与启动尚未接入。不会改用 SteamCMD 内容。");
@@ -270,7 +271,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             throw new DeploymentException("HCSL-INSTANCE-LAYOUT", "Migrate this instance to the instance-level home/userdata layout before deploying.");
         if (options.ExpectedRevision is { } revision && d.Revision != revision)
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
-        var instance = InRoot(l.InstancesRoot, Id(id)); var preset = InRoot(instance, "presets/" + Id(p.Id));
+        var instance = InstanceDirectory(l, id); var preset = InRoot(instance, "presets/" + Id(p.Id));
         PresetMapPool mapPool;
         try { mapPool = LocalPresetMapPoolStore.ReadForDeployment(InRoot(preset, "maps.json")); }
         catch (InstanceException e) { throw new DeploymentException("HCSL-DEPLOY-ROTATION", e.Message); }
@@ -833,7 +834,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     {
         if (ManagedPluginRoute(plan.Framework) is not { } route || IsPersistentPluginRoot(plan.Framework, route.PluginRoot)) return false;
         var runtimeRoot = InRoot(plan.RuntimePath, "game/" + route.PluginRoot);
-        var dataRoot = InRoot(layout.InstancesRoot, Id(plan.InstanceId) + "/presets/" + Id(plan.PresetId) + "/" + route.DataRoot);
+        var dataRoot = InRoot(InstanceDirectory(layout, plan.InstanceId), "presets/" + Id(plan.PresetId) + "/" + route.DataRoot);
         var builtIn = (receipt.PluginManifest ?? []).Where(p => p.FrameworkPayload && p.Framework == plan.Framework)
             .SelectMany(p => p.Files).Where(f => PluginRules.IsPathUnder(f.Path, route.PluginRoot) && f.Path.Length > route.PluginRoot.Length)
             .Select(f => f.Path[(route.PluginRoot.Length + 1)..]).Where(p => p.Contains('/'))
@@ -1156,7 +1157,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         if (verifyRotation && receipt.RotationHash is not null && !RotationFileMatches(receipt, target))
             throw new DeploymentException("HCSL-DEPLOY-ROTATION", "The generated gamemodes_server.txt is missing or modified; redeploy the preset.");
         // Unknown files are retained in previous generations. Unknown links are not followed or silently accepted.
-        var instance = InRoot(lease.Layout.InstancesRoot, Id(id));
+        var instance = InstanceDirectory(lease.Layout, id);
         foreach (var mapping in receipt.PersistentMappings)
         {
             string allowed;
@@ -1287,7 +1288,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             var sdk = InRoot(home, ".steam/sdk64/steamclient.so");
             if (!File.Exists(sdk)) SeedFile(InRoot(l.SteamCmdRoot, "tool/linux64/steamclient.so"), sdk);
         }
-        var presetPath = Path.Combine(InRoot(l.InstancesRoot, Id(tx.InstanceId)), "presets", Id(plan.PresetId));
+        var presetPath = Path.Combine(InstanceDirectory(l, tx.InstanceId), "presets", Id(plan.PresetId));
         var currentCollection = Collection(presetPath);
         if (!string.Equals(currentCollection, plan.RotationCollection, StringComparison.Ordinal))
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "The map pool changed while deployment was prepared. Redeploy to regenerate the rotation.");
@@ -1310,7 +1311,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             var pluginChanges = PlanPlugins(stage, presetPath, currentPlugins.Packages, persistentPrefixes, plan.Framework);
             if (plan.RotationHash is not null)
             {
-                var entry = LocalInstanceStore.Load(InRoot(l.InstancesRoot, Id(tx.InstanceId)), tx.InstanceId);
+                var entry = LocalInstanceStore.Load(InstanceDirectory(l, tx.InstanceId), tx.InstanceId);
                 var preset = entry.Presets.Single(p => p.Id == plan.PresetId);
                 var current = Rotation(presetPath, preset);
                 if (current is null || !string.Equals(current.Hash, plan.RotationHash, StringComparison.Ordinal))
@@ -1378,7 +1379,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         var mapping = plan.PersistentMappings.Single(m => m.RuntimePath == "game/csgo/addons");
         if (mapping.Kind != DeploymentMappingKind.Link) return null;
         var layout = lease.Layout;
-        var preset = InRoot(layout.InstancesRoot, Id(plan.InstanceId) + "/presets/" + Id(plan.PresetId));
+        var preset = InRoot(InstanceDirectory(layout, plan.InstanceId), "presets/" + Id(plan.PresetId));
         var selection = PluginSet(preset, layout.LibraryRoot);
         if (selection.Hash != plan.PluginSetHash)
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Plugin selection changed during deployment.");
@@ -1516,7 +1517,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     {
         var target = plan.RuntimePath;
         var layout = lease.Layout;
-        var instance = InRoot(layout.InstancesRoot, Id(plan.InstanceId));
+        var instance = InstanceDirectory(layout, plan.InstanceId);
         var preset = LocalInstanceStore.Load(instance, plan.InstanceId).Presets.Single(p => p.Id == plan.PresetId);
         var presetPath = InRoot(instance, "presets/" + Id(preset.Id));
         var pool = LocalPresetMapPoolStore.ReadForDeployment(InRoot(presetPath, "maps.json"));

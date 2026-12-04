@@ -55,7 +55,7 @@ internal static class ServerPreparation
             if (IsStale(receipt, plan) || !RuntimeDeploymentService.RotationFileMatches(receipt, plan.RuntimePath))
                 throw new ServerException("HCSL-SERVER-STALE", "Deployment is stale. Redeploy after changing instance or preset settings.");
             deployment.VerifyBaseline(plan.RuntimePath, deployment.ActiveBaseline(lease.Layout, plan.BuildId), ct);
-            var entry = LocalInstanceStore.Load(Path.Combine(lease.Layout.InstancesRoot, options.InstanceId.ToString("D")), options.InstanceId);
+            var entry = LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), options.InstanceId);
             var network = InstanceRules.Resolve(entry.Definition!.Network);
             access = AccessProviders.For(network);
             var resolved = await access.PrepareAsync(network, entry.Definition.GamePort, ct);
@@ -76,7 +76,7 @@ internal static class ServerPreparation
             var startupMap = plan.RotationCollection ?? preset.Map;
             var startupKind = plan.RotationCollection is null ? preset.MapKind : ServerMapKind.WorkshopCollection;
             CheckMemory(options.AllowLowMemory);
-            password = InstancePasswordConfig.Bind(Path.Combine(lease.Layout.InstancesRoot, options.InstanceId.ToString("D")), plan.PresetId.ToString("D"));
+            password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), plan.PresetId.ToString("D"));
             var launch = new ServerLaunch(lease, plan.RuntimePath, startupMap, "/bin/bash",
                 [Path.Combine(plan.RuntimePath, "game/cs2.sh"), "-dedicated", "-console", "-insecure", "-port", entry.Definition.GamePort.ToString(),
                  "+sv_lan", "1", "+game_type", preset.GameType.ToString(), "+game_mode", preset.GameMode.ToString(), "+servercfgfile", InstancePasswordConfig.ExecName, .. mapArgs], ports, access, password) { Preset = new(preset.Id, preset.Revision, preset.Name, startupMap, startupKind), ReadinessProfile = plan.FrameworkReadiness, GamePort = entry.Definition.GamePort };

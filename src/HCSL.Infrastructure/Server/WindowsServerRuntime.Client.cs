@@ -16,13 +16,13 @@ public sealed partial class WindowsServerRuntime
     private readonly ConcurrentDictionary<Guid, ConsoleSession> clientSessions = new();
 
     private static InstanceEntry ReadClient(IWorkspaceLease lease, Guid id) =>
-        LocalInstanceStore.Load(Path.Combine(lease.Layout.InstancesRoot, id.ToString("D")), id);
+        LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, id), id);
 
     private static PresetDefinition ClientPreset(IWorkspaceLease lease, InstanceEntry entry)
     {
         var definition = entry.Definition!;
         var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
-        var path = Path.Combine(lease.Layout.InstancesRoot, entry.Id.ToString("D"), "presets", preset.Id.ToString("D"));
+        var path = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "presets", preset.Id.ToString("D"));
         if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback || entry.HasPassword ||
             preset.MapKind != ServerMapKind.Standard || !ServerMapRules.TryValidateStandard(preset.Map) ||
             preset.GameType != 0 || preset.GameMode != 1 ||
