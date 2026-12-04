@@ -191,7 +191,12 @@ public sealed partial class MapsPage : UserControl
             }
         }
         if (version != reloadVersion) return;
-        UndeployedCatalogNotice.IsVisible = catalog.Detail == "managed-content-not-deployed";
+        CollectionTree.EmptyMessage = catalog.Entries.Length == 0 ? catalog.Detail switch
+        {
+            "managed-content-not-installed" => "服务端未安装",
+            "managed-content-not-deployed" => "尚未部署 · 受管服务端安装中没有可显示的地图",
+            _ => "没有可显示的地图"
+        } : "没有匹配的地图";
         runningCollection = ctx.Model.Server.Snapshot?.RunId == running?.RunId ? activeCollection : null;
         library = snapshot;
         var pools = snapshot?.Library.Pools ?? [];

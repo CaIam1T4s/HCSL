@@ -17,7 +17,7 @@
         <Setter Property="Padding" Value="0"/>
       </Style>
     </Border.Styles>
-  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
+  <Grid RowDefinitions="Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
     <arc:FilterToolbar x:Name="Filters" IsSearchVisible="True"
                        SearchPlaceholder="搜索地图名或工坊 ID" Label="地图筛选"
                        EmptyText="没有已应用的筛选" AddFilterLabel="筛选" ClearAllLabel="清除筛选"
@@ -56,16 +56,14 @@
       </arc:FilterToolbar.Fields>
     </arc:FilterToolbar>
 
-    <TextBlock Grid.Row="1" x:Name="UndeployedCatalogNotice" Classes="muted" IsVisible="False"
-               Text="尚未部署 · 当前显示受管服务端安装中的地图"/>
-    <arc:SelectionToolbar Grid.Row="2" x:Name="Selection" Classes="selection-actions" HorizontalAlignment="Stretch"
+    <arc:SelectionToolbar Grid.Row="1" x:Name="Selection" Classes="selection-actions" HorizontalAlignment="Stretch"
                           SelectAllRequested="SelectAll" Cleared="ClearSelection" ActionInvoked="Invoked">
       <arc:SelectionToolbar.Actions>
         <arc:SelectionToolbarAction Key="switch" Label="切换到该图"/>
       </arc:SelectionToolbar.Actions>
       <arc:TreeTable x:Name="CollectionTree" Caption="地图目录"/>
     </arc:SelectionToolbar>
-    <arc:Popover x:Name="RemoveWorkshopPopover" Grid.Row="2" Placement="Top" Offset="0" TriggerMode="Manual" HasShadow="False">
+    <arc:Popover x:Name="RemoveWorkshopPopover" Grid.Row="1" Placement="Top" Offset="0" TriggerMode="Manual" HasShadow="False">
       <arc:Popover.Styles>
         <Style Selector="arc|PopoverSurface">
           <Setter Property="Background" Value="Transparent"/>

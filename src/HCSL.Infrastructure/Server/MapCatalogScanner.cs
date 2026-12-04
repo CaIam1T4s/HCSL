@@ -74,6 +74,7 @@ public static class MapCatalogScanner
         {
             var runtime = Path.Combine(libraryRoot, "runtime", id, "game");
             if (entry.Definition is null || Directory.Exists(runtime)) return Scan(runtime);
+            if (!Steam.Cs2ContentStatusReader.Read(libraryRoot).Installed) return new([], "managed-content-not-installed");
             var managed = Scan(Path.Combine(libraryRoot, "server", "game"));
             return managed with { Detail = "managed-content-not-deployed" };
         }
