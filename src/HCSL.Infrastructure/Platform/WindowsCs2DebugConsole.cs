@@ -12,23 +12,12 @@ internal static class WindowsCs2DebugConsole
     private const uint GenericReadWrite = 0xC0000000;
     private static readonly nint InvalidHandle = new(-1);
 
-    internal static string ResolveGameDirectory(string executable)
-    {
-        executable = Path.GetFullPath(executable);
-        var win64 = Directory.GetParent(executable);
-        var game = win64?.Parent?.Parent;
-        if (!File.Exists(executable) || !Path.GetFileName(executable).Equals("cs2.exe", StringComparison.OrdinalIgnoreCase) ||
-            win64?.Name != "win64" || win64.Parent?.Name != "bin" || game?.Name != "game")
-            throw new IOException("请选择 Steam 安装中的 game/bin/win64/cs2.exe。");
-        return game.FullName;
-    }
-
     internal static string Run(string executable, int port, string map,
         Func<Task<string?>> nextCommand, Action<string> report, string logPath)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         executable = Path.GetFullPath(executable);
-        var game = ResolveGameDirectory(executable);
+        var game = WindowsCs2ClientSource.ResolveGameDirectory(executable);
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == port))
             throw new IOException($"测试端口 UDP {port} 已被占用。");
 

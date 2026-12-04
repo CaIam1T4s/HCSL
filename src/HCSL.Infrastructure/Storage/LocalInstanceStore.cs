@@ -273,10 +273,8 @@ public sealed class LocalInstanceStore : IInstanceStore
                 throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
             try
             {
-                if (!Path.IsPathFullyQualified(executable)) throw new ArgumentException();
-                var path = Path.GetFullPath(executable);
-                HCSL.Infrastructure.Platform.WindowsCs2DebugConsole.ResolveGameDirectory(path);
-                return path;
+                var game = HCSL.Infrastructure.Platform.WindowsCs2ClientSource.ResolveGameDirectory(executable);
+                return Path.Combine(game, "bin", "win64", "cs2.exe");
             }
             catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
             {
