@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using HCSL.Core;
 using HCSL.Frontend;
 using HCSL.Host.ViewModels;
+using HCSL.Infrastructure.Storage;
 using TKCode.Arc.Icons.Lucide;
 
 namespace HCSL.Host.Views;
@@ -111,7 +112,7 @@ public partial class MainWindow
         starting = true;
         try
         {
-            if (d.ClientExecutable is not null)
+            if (d.ClientExecutable is not null && !ClientStartupNoticePreference.IsAcknowledged())
             {
                 var notice = new StackPanel { Spacing = 12, MaxWidth = 420 };
                 notice.Classes.Add("client-start-notice");
@@ -130,7 +131,20 @@ public partial class MainWindow
                 var instruction = new TextBlock { Text = "请阅读至末尾，确定按钮将在 3 秒后解锁。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 instruction.Classes.Add("muted");
                 notice.Children.Add(instruction);
+                var remember = new TKCode.Arc.Checkbox { Content = "后续不再显示" };
+                notice.Children.Add(remember);
                 if (await ShowOverlayAsync(notice, ["取消", "确定"]) != 1 || m.Selected?.Entry.Id != d.Id) return;
+                if (remember.IsChecked == true)
+                {
+                    try { ClientStartupNoticePreference.Acknowledge(); }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        InstanceNotifications.Show(new TKCode.Arc.ToastOptions
+                        {
+                            Title = "无法保存提示偏好", Description = "下次启动仍会显示限制说明。", Kind = TKCode.Arc.ToastKind.Warning
+                        });
+                    }
+                }
             }
             var text = m.SelectionText + "\n\n" + m.ConnectionEndpoints(d.GamePort);
             var confirmation = await ConfirmStartAsync(text);
