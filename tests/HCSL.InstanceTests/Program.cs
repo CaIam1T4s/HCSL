@@ -6,6 +6,7 @@ var root = Path.Combine(Path.GetTempPath(), "hcsl-instances-" + Guid.NewGuid().T
 var workspace = new WorkspaceRequest(Path.Combine(root, "settings"), Path.Combine(root, "data"), Path.Combine(root, "library"));
 var store = new LocalInstanceStore(); int count = 0;
 InstanceCatalog Run(InstanceCommand c) => store.Execute(workspace, c);
+string eDirectory(Guid id) => LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(workspace.DataRoot, "instances"), id);
 InstanceEntry Entry() => Run(new(InstanceAction.List)).Instances.Single();
 void Check(bool value, string message) { if (!value) throw new Exception(message); }
 void Test(string name, Action action) { action(); Console.WriteLine("PASS " + name); count++; }
@@ -22,7 +23,10 @@ try
         var instances = Path.Combine(workspace.DataRoot, "instances");
         var legacy = Path.Combine(instances, first.Id.ToString("D"));
         var named = Path.Combine(instances, "Practice");
-        Directory.Move(legacy, named);
+        Check(Directory.Exists(named) && !Directory.Exists(legacy), "new instance should use its name on disk");
+        Run(new(InstanceAction.Update, first.Id, Revision: first.Definition!.Revision, Name: "Scrim"));
+        Check(!Directory.Exists(named), "rename should move the instance directory");
+        named = Path.Combine(instances, "Scrim");
         Check(Entry().Id == first.Id && LocalInstanceStore.ResolveInstanceDirectory(instances, first.Id) == named,
             "named directory must retain the stable instance identity");
         Check(LocalInstanceStore.ResolveRuntimeDirectory(instances, Path.Combine(workspace.LibraryRoot, "runtime"), first.Id) ==
@@ -96,7 +100,7 @@ try
     {
         var d = Entry().Definition!;
         Run(new(InstanceAction.Update, d.Id, Revision: d.Revision, Name: "Renamed", GamePort: 27016));
-        Check(Directory.Exists(Path.Combine(workspace.DataRoot, "instances", d.Id.ToString())), "directory moved");
+        Check(Directory.Exists(Path.Combine(workspace.DataRoot, "instances", "Renamed")), "named directory did not follow rename");
         Reject("HCSL-INSTANCE-CONFLICT", () => Run(new(InstanceAction.Update, d.Id, Revision: 1, Name: "stale")));
         Reject("HCSL-INSTANCE-PORT", () => Run(new(InstanceAction.Create, Name: "Second", GamePort: 27016)));
     });
@@ -133,7 +137,7 @@ try
     Test("preset copy isolates CFG and excludes plugin business data", () =>
     {
         var e = Entry(); var p = e.Presets.Single();
-        var dir = Path.Combine(workspace.DataRoot, "instances", e.Id.ToString(), "presets", p.Id.ToString());
+        var dir = Path.Combine(eDirectory(e.Id), "presets", p.Id.ToString());
         File.WriteAllText(Path.Combine(dir, "cfg", "server.cfg"), "hostname original");
         File.WriteAllText(Path.Combine(dir, "addons", "database.db"), "private data");
         Run(new(InstanceAction.CopyPreset, e.Id, p.Id, e.Definition!.Revision, "Copy"));
@@ -158,7 +162,7 @@ try
     });
     Test("interrupted staging ignored and malformed metadata visible without overwrite", () =>
     {
-        var e = Entry(); var dir = Path.Combine(workspace.DataRoot, "instances", e.Id.ToString());
+        var e = Entry(); var dir = eDirectory(e.Id);
         Directory.CreateDirectory(Path.Combine(workspace.DataRoot, "instances", ".creating-abandoned"));
         var file = Path.Combine(dir, "instance.json"); var original = File.ReadAllText(file);
         File.WriteAllText(file, "{broken"); Check(Entry().Error == "HCSL-INSTANCE-CORRUPT", "corruption hidden");
@@ -173,7 +177,7 @@ try
     });
     if (OperatingSystem.IsLinux()) Test("linked metadata and copied CFG rejected", () =>
     {
-        var e = Entry(); var dir = Path.Combine(workspace.DataRoot, "instances", e.Id.ToString(), "presets", e.Presets[0].Id.ToString(), "cfg");
+        var e = Entry(); var dir = Path.Combine(eDirectory(e.Id), "presets", e.Presets[0].Id.ToString(), "cfg");
         var external = Path.Combine(root, "external"); File.WriteAllText(external, "outside");
         File.CreateSymbolicLink(Path.Combine(dir, "linked.cfg"), external);
         Reject("HCSL-INSTANCE-PATH", () => Run(new(InstanceAction.CopyPreset, e.Id, e.Presets[0].Id, e.Definition!.Revision, "unsafe")));
@@ -182,7 +186,7 @@ try
     Test("layout v1 migration moves home and userdata to the instance", () =>
     {
         var e = Entry(); var d = e.Definition!; var p = e.Presets.Single(x => x.Id == d.SelectedPresetId);
-        var instance = Path.Combine(workspace.DataRoot, "instances", e.Id.ToString());
+        var instance = eDirectory(e.Id);
         var sourceHome = Path.Combine(instance, "presets", p.Id.ToString(), "home");
         var sourceUserdata = Path.Combine(instance, "presets", p.Id.ToString(), "userdata");
         Directory.CreateDirectory(sourceHome); Directory.CreateDirectory(sourceUserdata);

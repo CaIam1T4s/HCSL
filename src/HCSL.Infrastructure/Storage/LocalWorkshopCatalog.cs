@@ -18,9 +18,9 @@ public static class LocalWorkshopCatalog
         if (library.Pools.Any(p => p.Maps.Any(m => m.Kind == ServerMapKind.Workshop && ids.Contains(m.Value)) ||
             p.CollectionMembers?.Any(m => ids.Contains(m.Id)) == true))
             throw new InstanceException("HCSL-WORKSHOP-REFERENCED", "请先解除地图的图池或合集引用。");
-        var instance = Path.Combine(lease.Layout.InstancesRoot, instanceId.ToString("D"));
+        var instance = LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, instanceId);
         var path = Path.Combine(instance, "workshop-maps.json");
-        var root = Path.Combine(lease.Layout.LibraryRoot, "runtime", instanceId.ToString("D"), "game", "csgo", "maps", "workshop");
+        var root = Path.Combine(LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, instanceId), "game", "csgo", "maps", "workshop");
         var targets = ids.Distinct().Select(id => Path.Combine(root, id)).ToArray();
         foreach (var target in targets.Append(path))
             for (var part = target; part is not null; part = Path.GetDirectoryName(part))

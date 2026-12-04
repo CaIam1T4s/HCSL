@@ -65,7 +65,10 @@ public sealed partial class WindowsServerRuntime
             receipt.InstanceId != entry.Id || receipt.InstanceRevision != definition.Revision || receipt.PresetId != preset.Id || receipt.PresetRevision != preset.Revision)
             throw new ServerException("HCSL-SERVER-DEPLOY", "客户端部署与当前实例或预设不匹配，请重新准备实例。");
         var exe = Path.Combine(target, "game", "bin", "win64", "cs2.exe");
-        var log = Path.Combine(target, "client-console.log");
+        var logs = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "logs");
+        LocalPaths.RejectLink(logs);
+        Directory.CreateDirectory(logs);
+        var log = Path.Combine(logs, "client-" + runId.ToString("N") + ".log");
         for (var part = new FileInfo(exe).Directory; part is not null && part.FullName != target; part = part.Parent)
             LocalPaths.RejectLink(part.FullName);
         LocalPaths.RejectLink(exe);

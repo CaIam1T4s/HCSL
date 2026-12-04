@@ -119,7 +119,8 @@ public sealed class InstanceClient(IDaemonClient client)
         if (subdirectory is not ("cfg" or "addons")) throw new IOException("HCSL-PRESET-DIR: Unknown preset directory.");
         var hello = await client.SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.Hello), ct);
         if (!hello.Success || hello.Defaults is null) throw new IOException(hello.Code + ": " + hello.Message);
-        return Path.Combine(hello.Defaults.DataRoot, "instances", instanceId.ToString("D"), "presets", presetId.ToString("D"), subdirectory);
+        var name = await InstanceDirectoryNameAsync(instanceId, ct);
+        return Path.Combine(hello.Defaults.DataRoot, "instances", name, "presets", presetId.ToString("D"), subdirectory);
     }
 
     /// <summary>Resolves the deployed runtime directory for an instance (no contents are read).</summary>
@@ -128,7 +129,16 @@ public sealed class InstanceClient(IDaemonClient client)
         if (instanceId == Guid.Empty) throw new IOException("HCSL-RUNTIME-DIR: Instance ID is required.");
         var hello = await client.SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.Hello), ct);
         if (!hello.Success || hello.Defaults is null) throw new IOException(hello.Code + ": " + hello.Message);
-        return Path.Combine(hello.Defaults.LibraryRoot, "runtime", instanceId.ToString("D"));
+        var name = await InstanceDirectoryNameAsync(instanceId, ct);
+        return name == instanceId.ToString("D")
+            ? Path.Combine(hello.Defaults.LibraryRoot, "runtime", name)
+            : Path.Combine(hello.Defaults.DataRoot, "instances", name, "runtime");
+    }
+    private async Task<string> InstanceDirectoryNameAsync(Guid id, CancellationToken ct)
+    {
+        var entry = (await ExecuteAsync(new(InstanceAction.List), ct)).Instances.FirstOrDefault(x => x.Id == id);
+        var name = entry?.DirectoryName;
+        return !string.IsNullOrEmpty(name) && Path.GetFileName(name) == name && name is not ("." or "..") ? name : id.ToString("D");
     }
     /// <summary>Resolved workspace roots reported by the daemon; used for read-only plans.</summary>
     public async Task<Contracts.WorkspacePaths> WorkspaceAsync(CancellationToken ct = default)

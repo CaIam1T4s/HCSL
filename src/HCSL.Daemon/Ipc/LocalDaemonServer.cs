@@ -573,7 +573,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
         else
         {
             var scanned = MapCatalogScanner.ScanInstance(p.DataRoot, p.LibraryRoot, command.InstanceId);
-            var registered = LocalWorkshopCatalog.Read(Path.Combine(p.DataRoot, "instances", command.InstanceId.ToString("D")), command.Register);
+            var registered = LocalWorkshopCatalog.Read(LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(p.DataRoot, "instances"), command.InstanceId), command.Register);
             var titles = registered.ToDictionary(x => x.Id, x => x.Title, StringComparer.Ordinal);
             result = command.Register is not null ? new([], "workshop-registered") : scanned with
             {

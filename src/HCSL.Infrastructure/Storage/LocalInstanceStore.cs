@@ -103,7 +103,7 @@ public sealed class LocalInstanceStore : IInstanceStore
             InstanceRules.Preset(p); list.Add(p);
         }
         if (!list.Any(p => p.Id == d.SelectedPresetId)) throw new IOException("Selected preset is missing.");
-        return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0);
+        return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0, DirectoryName: Path.GetFileName(path));
     }
     // Legacy directories are addressed by GUID. Named directories carry their stable identity in instance.json.
     public static string ResolveInstanceDirectory(string root, Guid id)
@@ -168,6 +168,17 @@ public sealed class LocalInstanceStore : IInstanceStore
     {
         if (actual != expected) throw new InstanceException("HCSL-INSTANCE-CONFLICT", "Configuration changed. Refresh before saving.");
     }
+    private static string NamedPath(string root, string name)
+    {
+        name = name.Trim();
+        var stem = name.Split('.')[0];
+        if (name.StartsWith('.') || name.EndsWith('.') || Guid.TryParseExact(name, "D", out _) ||
+            name.Any(c => char.IsControl(c) || "<>:\"/\\|?*".Contains(c)) ||
+            System.Text.RegularExpressions.Regex.IsMatch(stem, @"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]|CONIN\$|CONOUT\$)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            throw new InstanceException("HCSL-INSTANCE-NAME", "实例名称不能用作文件夹名，请更换名称。");
+        return Path.Combine(root, name);
+    }
+
     private static void UniqueName(string root, string name, Guid except = default)
     {
         if (Catalog(root).Instances.Any(entry => entry.Id != except &&
@@ -345,14 +356,16 @@ public sealed class LocalInstanceStore : IInstanceStore
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!); Port(root, c.GamePort); InstanceRules.Network(c.Network);
             var clientExecutable = ValidateClientSource(c.ClientExecutable, c.Network);
+            var destination = NamedPath(root, c.Name!);
+            if (Path.Exists(destination)) throw new InstanceException("HCSL-INSTANCE-NAME-TAKEN", "同名目录已存在。");
             var id = Guid.NewGuid(); var pid = Guid.NewGuid();
             var stage = Path.Combine(root, ".creating-" + id); Directory.CreateDirectory(stage);
             foreach (var dir in new[] { "presets", "recordings", "logs", "backups", "home", "userdata" }) Directory.CreateDirectory(Path.Combine(stage, dir));
             CreatePreset(Path.Combine(stage, "presets", Id(pid)), new(1, pid, 1, "Default"));
             Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable));
-            Directory.Move(stage, Path.Combine(root, Id(id))); return;
+            Directory.Move(stage, destination); return;
         }
-        var path = Path.Combine(root, Id(c.InstanceId));
+        var path = ResolveInstanceDirectory(root, c.InstanceId);
         InstanceEntry entry;
         try { entry = Load(path, c.InstanceId); }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
@@ -376,7 +389,32 @@ public sealed class LocalInstanceStore : IInstanceStore
                 throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
             // A command that omits Network leaves the stored address alone, so older callers cannot reset
             // an instance to loopback by accident.
-            Write(file, d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, Revision = d.Revision + 1 }); return;
+            var updated = d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, Revision = d.Revision + 1 };
+            if (Guid.TryParseExact(Path.GetFileName(path), "D", out _) || updated.Name == d.Name)
+            {
+                Write(file, updated);
+                return;
+            }
+            if (Directory.Exists(Path.Combine(path, "runtime")))
+                throw new InstanceException("HCSL-INSTANCE-NAME-DEPLOYED", "实例存在已部署的运行目录，暂不能重命名。");
+            var destination = NamedPath(root, updated.Name);
+            if (!string.Equals(path, destination, LocalPaths.Comparison) && Path.Exists(destination))
+                throw new InstanceException("HCSL-INSTANCE-NAME-TAKEN", "同名目录已存在。");
+            var temporary = Path.Combine(root, ".renaming-" + Guid.NewGuid().ToString("N"));
+            Directory.Move(path, temporary);
+            var metadata = Path.Combine(temporary, "instance.json");
+            try
+            {
+                Write(metadata, updated);
+                Directory.Move(temporary, destination);
+            }
+            catch
+            {
+                Write(metadata, d);
+                Directory.Move(temporary, path);
+                throw;
+            }
+            return;
         }
         if (c.Action == InstanceAction.MigrateLayout)
         {

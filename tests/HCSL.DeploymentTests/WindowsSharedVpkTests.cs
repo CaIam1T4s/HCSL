@@ -97,7 +97,7 @@ internal static class WindowsSharedVpkTests
         Console.WriteLine("PASS Windows SharedVpk deployment previews reuse, restores A on interruption, and switches A without mutating B");
 
         DeploymentOptions Options(InstanceEntry instance) => new(instance.Id, DeploymentCopyMode.SharedVpk);
-        string Runtime(InstanceEntry instance) => Path.Combine(workspace.LibraryRoot, "runtime", instance.Id.ToString("D"), map);
+        string Runtime(InstanceEntry instance) => Path.Combine(HCSL.Infrastructure.Storage.LocalInstanceStore.ResolveRuntimeDirectory(Path.Combine(workspace.DataRoot, "instances"), Path.Combine(workspace.LibraryRoot, "runtime"), instance.Id), map);
         RuntimeDeploymentService Service(string build, Action<string>? checkpoint = null) => new(new(build,
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(entry))), [], ["game/csgo/gameinfo.gi", "game/csgo/steam.inf"]), checkpoint);
         string Source(string relative, string content)

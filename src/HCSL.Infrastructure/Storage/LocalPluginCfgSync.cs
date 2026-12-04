@@ -182,7 +182,7 @@ public sealed partial class LocalPluginCfgSync : IPluginCfgSync
     private static (string Preset, string Cfg) PresetCfg(WorkspaceLayout layout, PluginCfgCommand command)
     {
         Safe(layout.InstancesRoot);
-        var instance = Path.Combine(layout.InstancesRoot, command.InstanceId.ToString("D"));
+        var instance = LocalInstanceStore.ResolveInstanceDirectory(layout.InstancesRoot, command.InstanceId);
         Safe(instance);
         var entry = LocalInstanceStore.Load(instance, command.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != command.PresetId))
