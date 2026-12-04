@@ -372,9 +372,21 @@ public partial class MainWindow : ArcWindow
         DialogContent.Content = content; DialogOverlay.IsVisible = true; ShellContent.IsEnabled = false;
         DialogPresence.IsPresent = true;
         var delay = delayedConfirm is null ? null : new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        var noticeScroll = isClientNotice ? content.Children.OfType<ScrollViewer>().Single() : null;
+        var delayElapsed = false;
+        var readToEnd = false;
+        void UpdateNoticeGate()
+        {
+            if (noticeScroll is { } scroll && scroll.Viewport.Height > 0 &&
+                scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1)
+                readToEnd = true;
+            if (delayedConfirm is not null) delayedConfirm.IsEnabled = delayElapsed && readToEnd;
+        }
+        void NoticeScrolled(object? sender, ScrollChangedEventArgs e) => UpdateNoticeGate();
         if (delay is not null)
         {
-            delay.Tick += (_, _) => { delay.Stop(); delayedConfirm!.IsEnabled = true; };
+            noticeScroll!.ScrollChanged += NoticeScrolled;
+            delay.Tick += (_, _) => { delay.Stop(); delayElapsed = true; UpdateNoticeGate(); };
             delay.Start();
         }
         // Owned tool windows stay above their owner on many window managers. Hide
@@ -390,6 +402,7 @@ public partial class MainWindow : ArcWindow
         finally
         {
             delay?.Stop();
+            if (noticeScroll is not null) noticeScroll.ScrollChanged -= NoticeScrolled;
             if (!windowClosed) await HCSL.UI.Shared.Services.PresenceLifecycle.HideAsync(DialogPresence);
             else DialogPresence.IsPresent = false;
             content.Children.Remove(buttons);

@@ -116,11 +116,20 @@ public partial class MainWindow
                 var notice = new StackPanel { Spacing = 12, MaxWidth = 420 };
                 notice.Classes.Add("client-start-notice");
                 notice.Children.Add(new TextBlock { Text = "CS2 客户端模式限制", FontSize = 20 });
-                notice.Children.Add(new TextBlock
+                notice.Children.Add(new ScrollViewer
                 {
-                    Text = "此模式目前仅在 Windows 调试版提供，只支持本机回环连接。\n\nSwiftly2 不支持客户端模式。SteamCMD 安装、更新、校验及专用服务端部署入口不适用于客户端实例。\n\n客户端部署与运行链尚未接通，确认后仍无法启动。",
-                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                    MaxHeight = 96,
+                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                    Content = new TextBlock
+                    {
+                        Text = "此模式目前仅在 Windows 调试版提供，只支持本机回环连接。\n\nSwiftly2 不支持客户端模式。SteamCMD 安装、更新、校验及专用服务端部署入口不适用于客户端实例。\n\n客户端部署与运行链尚未接通，确认后仍无法启动。",
+                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                    }
                 });
+                var instruction = new TextBlock { Text = "请阅读至末尾，确定按钮将在 3 秒后解锁。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+                instruction.Classes.Add("muted");
+                notice.Children.Add(instruction);
                 if (await ShowOverlayAsync(notice, ["取消", "确定"]) != 1 || m.Selected?.Entry.Id != d.Id) return;
             }
             var text = m.SelectionText + "\n\n" + m.ConnectionEndpoints(d.GamePort);
