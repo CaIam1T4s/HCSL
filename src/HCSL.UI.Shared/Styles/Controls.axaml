@@ -68,6 +68,9 @@
     <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
     <Setter Property="controls:CaptionGlyph.SuppressToolTip" Value="True"/>
   </Style>
+  <Style Selector="arc|ArcWindow.windows-caption arc|TitleBar">
+    <Setter Property="Padding" Value="6,0,0,0"/>
+  </Style>
   <Style Selector="arc|ArcWindow.windows-caption arc|WindowCaptionButtons /template/ arc|WindowCaptionButton">
     <Setter Property="Template">
       <ControlTemplate>
