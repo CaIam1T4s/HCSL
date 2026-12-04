@@ -173,6 +173,33 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
 
     internal DeploymentPlan Plan(IWorkspaceLease lease, DeploymentOptions options, CancellationToken cancellationToken = default)
     {
+#if DEBUG
+        if (OperatingSystem.IsWindows())
+        {
+            var layout = lease.Layout;
+            var id = options.InstanceId;
+            var entry = LocalInstanceStore.Load(InRoot(layout.InstancesRoot, Id(id)), id);
+            if (entry.Definition is { ClientExecutable: { } executable } definition)
+            {
+                if (options.ExpectedRevision is { } revision && revision != definition.Revision)
+                    throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
+                var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
+                var target = InRoot(layout.RuntimeRoot, Id(id));
+                try
+                {
+                    var preview = WindowsClientRuntimeStage.Inspect(executable, target, cancellationToken);
+                    return new(id, definition.Revision, preset.Id, preset.Revision, "", target, DeploymentCopyMode.SharedVpk,
+                        preview.Files.Length, preview.Files.Sum(file => file.Length),
+                        checked(preview.CopyBytes + HCSL.Infrastructure.Platform.WindowsSharedVpkFiles.FreeSpaceReserve), 0, [],
+                        [$"预计独立复制 {preview.CopyBytes / 1048576d:F1} MiB，共享 {preview.SharedArchives} 个 VPK。", "仅预检，不部署或启动。"]);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    throw new DeploymentException("HCSL-DEPLOY-CLIENT-PREFLIGHT", error.Message);
+                }
+            }
+        }
+#endif
         var (plan, retainedOnly) = PrepareManualDeployment(lease, options, cancellationToken);
         if (UnchangedDeployment(lease, plan, cancellationToken) is not null)
             return plan with { Scope = DeploymentScope.None };

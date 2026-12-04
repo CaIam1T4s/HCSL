@@ -36,9 +36,13 @@ try
             var catalog = HCSL.Infrastructure.Server.MapCatalogScanner.ScanInstance(workspace.DataRoot!, workspace.LibraryRoot!, id);
             Check(catalog.Entries.Any(map => map.Name == "de_dust2" && map.Source == MapCatalogSource.Standard),
                 "client catalog did not read the Steam map without a runtime deployment");
+            var service = new HCSL.Infrastructure.Deployment.RuntimeDeploymentService();
+            var plan = service.Plan(workspace, new(id, DeploymentCopyMode.FullCopy));
+            Check(plan.CopyMode == DeploymentCopyMode.SharedVpk && !Directory.Exists(plan.RuntimePath),
+                "client deployment preview must use shared archives without publishing a runtime");
             try
             {
-                new HCSL.Infrastructure.Deployment.RuntimeDeploymentService().Plan(workspace, new(id, DeploymentCopyMode.FullCopy));
+                service.Deploy(workspace, new(id, DeploymentCopyMode.FullCopy));
                 throw new Exception("client instance was treated as a managed server");
             }
             catch (DeploymentException error) when (error.Code == "HCSL-DEPLOY-CLIENT-PENDING") { }

@@ -7,7 +7,7 @@ namespace HCSL.Infrastructure.Platform;
 /// <summary>Copies private runtime files and shares immutable-for-the-test VPK data on NTFS.</summary>
 internal static class WindowsSharedVpkFiles
 {
-    private const long FreeSpaceReserve = 5L * 1024 * 1024 * 1024;
+    internal const long FreeSpaceReserve = 5L * 1024 * 1024 * 1024;
     private static readonly HashSet<string> ExcludedDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
         "workshop", "logs", "recordings", "addons"

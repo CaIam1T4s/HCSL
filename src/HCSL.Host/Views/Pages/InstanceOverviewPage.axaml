@@ -26,6 +26,9 @@
                             VerticalAlignment="Center"/>
           </arc:SettingsRow>
 
+          <arc:SettingsRow x:Name="ClientPreflightRow" Header="客户端部署预检" IsVisible="False">
+            <arc:Button x:Name="ClientPreflightButton" Content="检查" Variant="Secondary" Size="Small" Click="ClientPreflight"/>
+          </arc:SettingsRow>
           <arc:SettingsRow x:Name="DeployRow" Header="部署">
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Button x:Name="DeployHelpButton" Variant="Ghost" Size="Small"

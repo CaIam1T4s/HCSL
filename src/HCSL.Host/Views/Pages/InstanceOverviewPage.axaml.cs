@@ -139,6 +139,8 @@ public partial class InstanceOverviewPage : UserControl
         var idle = !operating;
         PortInput.IsEnabled = PasswordInput.IsEnabled = idle && m.CanMutate && definition is not null;
         var clientBacked = definition?.ClientExecutable is not null;
+        ClientPreflightRow.IsVisible = clientBacked;
+        ClientPreflightButton.IsEnabled = clientBacked && idle && m.CanDeploy;
         DeployRow.IsVisible = RecoverDeployRow.IsVisible = !clientBacked;
         DeployButton.IsEnabled = !clientBacked && idle && m.CanDeploy;
         RecoverDeployButton.IsEnabled = !clientBacked && idle && m.CanRecoverDeployment;
@@ -146,6 +148,25 @@ public partial class InstanceOverviewPage : UserControl
         MigrateButton.IsEnabled = idle && m.CanMutate && m.Selected is not null;
         OpenRuntimeButton.IsEnabled = !operating && !m.Busy && m.Server.Connected;
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
+    }
+
+    private async void ClientPreflight(object? sender, RoutedEventArgs e)
+    {
+        if (operating || Model is not { CanDeploy: true } model || Owner is not { } owner ||
+            model.Selected?.Entry.Definition is not { ClientExecutable: not null } instance) return;
+        operating = true;
+        Update();
+        try
+        {
+            var plan = await GetDeployPreviewAsync(model, instance.Id, instance.SelectedPresetId);
+            if (plan is null || model.Selected?.Entry.Id != instance.Id) return;
+            await owner.ChooseAsync("客户端部署预检", string.Join("\n", plan.Notes.Append(plan.RuntimePath)), "关闭");
+        }
+        catch (Exception error) when (error is IOException or DeploymentException or InstanceException or InvalidOperationException)
+        {
+            if (model.Selected?.Entry.Id == instance.Id) owner.ShowInstanceNotification("客户端部署预检失败", error.Message);
+        }
+        finally { operating = false; Update(); }
     }
 
     /// <summary>Enter commits the field, Escape puts the stored value back and clears the validation message.</summary>
