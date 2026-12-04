@@ -230,24 +230,27 @@ public partial class MainWindow : ArcWindow
             var pathButton = new TKCode.Arc.Button
             {
                 Content = selected, Variant = ButtonVariant.Ghost, IsEnabled = false,
-                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = default, MinWidth = 0
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 0), MinWidth = 0, ClipToBounds = true
             };
             Avalonia.Automation.AutomationProperties.SetName(pathButton, "查看完整客户端路径");
-            var fullPath = new TextBlock { MaxWidth = 360, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-            var copyPath = new TKCode.Arc.Button { Content = "复制路径", Variant = ButtonVariant.Secondary };
-            var pathDetails = new StackPanel { Spacing = 8, Children = { fullPath, copyPath } };
-            var pathPopover = new TKCode.Arc.Popover { Trigger = pathButton, Content = pathDetails };
+            var fullPath = new SelectableTextBlock { MaxWidth = 272, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            var copyPath = new TKCode.Arc.Button { Content = "复制路径", Variant = ButtonVariant.Secondary, HorizontalAlignment = HorizontalAlignment.Left };
+            var pathDetails = new StackPanel { Spacing = 8, IsVisible = false, Children = { fullPath, copyPath } };
+            pathButton.Click += (_, _) => pathDetails.IsVisible = !pathDetails.IsVisible;
             copyPath.Click += async (_, _) =>
             {
                 if (Clipboard is not { } clipboard || clientExecutable is not { } path) return;
                 await clipboard.SetTextAsync(path);
-                pathPopover.IsOpen = false;
+                pathDetails.IsVisible = false;
+                pathButton.Focus();
             };
             void ShowClientPath(string path)
             {
                 clientExecutable = path;
                 var root = System.IO.Path.GetPathRoot(path) ?? "";
-                selected.Text = path.Length <= 28 ? path : $"{root}…\\{System.IO.Path.GetFileName(path)}";
+                var file = System.IO.Path.GetFileName(path);
+                var prefixLength = Math.Min(path.Length - file.Length, 18);
+                selected.Text = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
                 fullPath.Text = path;
                 pathButton.IsEnabled = true;
             }
@@ -258,14 +261,16 @@ public partial class MainWindow : ArcWindow
             };
             Avalonia.Automation.AutomationProperties.SetName(choose, "选择 CS2 可执行文件");
             Grid.SetColumn(choose, 1);
-            source.Children.Add(pathPopover);
+            source.Children.Add(pathButton);
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
+            content.Children.Add(pathDetails);
             var discoveryAttempted = false;
             useClient.IsCheckedChanged += async (_, _) =>
             {
                 source.IsVisible = useClient.IsChecked == true;
+                if (!source.IsVisible) pathDetails.IsVisible = false;
                 if (!source.IsVisible || discoveryAttempted) return;
                 discoveryAttempted = true;
                 var detected = await Task.Run(WindowsCs2ClientLocator.Find);
