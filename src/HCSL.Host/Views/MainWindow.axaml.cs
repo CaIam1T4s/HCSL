@@ -185,7 +185,9 @@ public partial class MainWindow : ArcWindow
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var heading = new StackPanel { Spacing = 4 };
         heading.Children.Add(new TextBlock { Text = original is null ? "创建实例" : nameOnly ? "重命名实例" : "编辑实例", FontSize = 20 });
-        heading.Children.Add(new TextBlock { Text = nameOnly ? "设置新的实例名称。" : "设置实例名称和游戏端口。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        var subtitle = new TextBlock { Text = nameOnly ? "设置新的实例名称。" : "设置实例名称和游戏端口。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        subtitle.Classes.Add("muted");
+        heading.Children.Add(subtitle);
         header.Children.Add(heading);
         var close = new TKCode.Arc.Button { Content = "×", Variant = ButtonVariant.Ghost, Width = 32, Height = 32,
             MinWidth = 0, MinHeight = 0, Padding = default, FontSize = 20 };
