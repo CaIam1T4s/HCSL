@@ -7,12 +7,17 @@ using System.Text;
 namespace HCSL.Infrastructure.Platform;
 
 /// <summary>Runs only in the isolated debug helper process, never on the GUI's console.</summary>
-internal static class WindowsCs2DebugConsole
+public static class WindowsCs2DebugConsole
 {
+    public sealed class ClientExitException(int exitCode) : IOException($"CS2 退出码：0x{unchecked((uint)exitCode):X8}")
+    {
+        public int ExitCode { get; } = exitCode;
+    }
+
     private const uint GenericReadWrite = 0xC0000000;
     private static readonly nint InvalidHandle = new(-1);
 
-    internal static string Run(string executable, int port, string map,
+    public static string Run(string executable, int port, string map,
         Func<Task<string?>> nextCommand, Action<string> report, string logPath)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -21,7 +26,7 @@ internal static class WindowsCs2DebugConsole
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == port))
             throw new IOException($"测试端口 UDP {port} 已被占用。");
 
-        var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +map {map}");
+        var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +game_type 0 +game_mode 1 +map {map}");
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
         if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
@@ -53,7 +58,7 @@ internal static class WindowsCs2DebugConsole
             {
                 var pending = nextCommand();
                 while (!pending.Wait(150))
-                    if (process.HasExited) throw new IOException("测试服务器已意外退出。");
+                    if (process.HasExited) throw new ClientExitException(process.ExitCode == 0 ? 1 : process.ExitCode);
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
                 if (request != "status") continue;
@@ -61,8 +66,9 @@ internal static class WindowsCs2DebugConsole
                 report($"status 已响应 · {map} · 127.0.0.1:{port}");
             }
             Send(input, "quit");
-            if (!process.WaitForExit(12000) || !GetExitCodeProcess(child.Process, out var exit) || exit != 0)
-                throw new IOException("CS2 未正常退出；测试进程将被清理。");
+            if (!process.WaitForExit(12000)) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
+            if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
+            if (exit != 0) throw new ClientExitException(unchecked((int)exit));
             return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
 
             void CheckStatus()

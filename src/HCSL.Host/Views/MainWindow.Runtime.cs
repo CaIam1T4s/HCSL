@@ -124,7 +124,7 @@ public partial class MainWindow
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                     Content = new TextBlock
                     {
-                        Text = "此模式目前仅在 Windows 调试版提供，只支持本机回环连接。\n\nSwiftly2 不支持客户端模式。SteamCMD 安装、更新、校验及专用服务端部署入口不适用于客户端实例。\n\n客户端部署与运行链尚未接通，确认后仍无法启动。",
+                        Text = "此模式目前仅在 Windows 调试版提供，只支持本机回环连接。\n\nSwiftly2 不支持客户端模式。SteamCMD 安装、更新、校验及专用服务端部署入口不适用于客户端实例。\n\n当前只支持默认竞技模式、无密码、单张普通地图；插件和图池暂不可用。请先部署客户端实例。",
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap
                     }
                 });

@@ -46,6 +46,9 @@ try
                 throw new Exception("client instance was treated as a managed server");
             }
             catch (DeploymentException error) when (error.Code == "HCSL-DEPLOY-CLIENT-PENDING") { }
+            var deployed = await new HCSL.Infrastructure.Server.WindowsServerRuntime().DeployAsync(workspace, id);
+            Check(deployed.Status == "DeployedClient" && File.Exists(Path.Combine(plan.RuntimePath, "game", "bin", "win64", "cs2.exe")),
+                "Windows runtime deployment did not publish the client replica");
             Console.WriteLine("PASS client source persists through the normal instance store and cannot fall back to SteamCMD");
             return 0;
         }

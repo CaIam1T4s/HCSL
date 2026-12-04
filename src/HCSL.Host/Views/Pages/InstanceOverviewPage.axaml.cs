@@ -141,8 +141,9 @@ public partial class InstanceOverviewPage : UserControl
         var clientBacked = definition?.ClientExecutable is not null;
         ClientPreflightRow.IsVisible = clientBacked;
         ClientPreflightButton.IsEnabled = clientBacked && idle && m.CanDeploy;
-        DeployRow.IsVisible = RecoverDeployRow.IsVisible = !clientBacked;
-        DeployButton.IsEnabled = !clientBacked && idle && m.CanDeploy;
+        DeployRow.IsVisible = true;
+        RecoverDeployRow.IsVisible = !clientBacked;
+        DeployButton.IsEnabled = idle && m.CanDeploy;
         RecoverDeployButton.IsEnabled = !clientBacked && idle && m.CanRecoverDeployment;
         MigrateButton.IsVisible = definition is { LayoutVersion: var version } && version < InstanceRules.CurrentLayoutVersion;
         MigrateButton.IsEnabled = idle && m.CanMutate && m.Selected is not null;

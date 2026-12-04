@@ -8,7 +8,7 @@ using HCSL.Infrastructure.Storage;
 namespace HCSL.Infrastructure.Server;
 
 /// <summary>Windows x64 local dedicated server backend. External networking is not enabled here.</summary>
-public sealed class WindowsServerRuntime : IServerRuntimeService
+public sealed partial class WindowsServerRuntime : IServerRuntimeService
 {
     private sealed class ConsoleSession(Process process, CancellationToken stop)
     {
@@ -24,6 +24,10 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
     public async Task<ServerConsoleReceipt> SendConsoleAsync(ServerConsoleCommand command, CancellationToken ct = default)
     {
         var query = ServerConsoleRules.ValidateConfirmed(command);
+#if DEBUG
+        if (clientSessions.TryGetValue(command.RunId, out var client))
+            return await SendClientCommandAsync(client, command, query, ct);
+#endif
         if (!sessions.TryGetValue(command.RunId, out var session))
             return new(command.RunId, command.CommandId, ConsoleDelivery.Rejected, "HCSL-CONSOLE-STALE");
         if (!await session.Admission.WaitAsync(0, ct))
@@ -110,6 +114,10 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
         Task.Run(() =>
         {
             using var lease = new LocalWorkspaceManager().Acquire(workspace);
+#if DEBUG
+            if (ReadClient(lease, instanceId) is { Definition: { ClientExecutable: not null } } client)
+                return DeployClient(lease, client, ct);
+#endif
             return new RuntimeDeploymentService().Deploy(lease, ExistingDeploymentOptions(lease, instanceId), null, ct);
         }, ct);
 
@@ -126,6 +134,9 @@ public sealed class WindowsServerRuntime : IServerRuntimeService
             throw new ServerException("HCSL-SERVER-PRESET", "The instance definition is not available.");
         if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
             throw new ServerException("HCSL-SERVER-NETWORK", "Windows startup currently requires loopback access.");
+#if DEBUG
+        if (definition.ClientExecutable is not null) return await RunClientAsync(lease, entry, runId, options, events, stop);
+#endif
         var deployment = new RuntimeDeploymentService();
         var deploymentOptions = ExistingDeploymentOptions(lease, options.InstanceId);
         var plan = deployment.PrepareForStart(lease, deploymentOptions, stop);

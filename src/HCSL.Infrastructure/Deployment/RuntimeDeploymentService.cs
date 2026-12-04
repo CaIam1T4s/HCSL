@@ -460,6 +460,10 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     private static bool Overlaps(string left, string right) =>
         PluginRules.IsPathUnder(left, right) || PluginRules.IsPathUnder(right, left);
 
+#if DEBUG
+    internal static bool HasClientPluginSelection(string presetPath, string libraryRoot) => PluginSet(presetPath, libraryRoot).Packages.Length != 0;
+#endif
+
     private static (string? Hash, LocalPluginStore.Package[] Packages) PluginSet(string presetPath, string libraryRoot)
     {
         try
