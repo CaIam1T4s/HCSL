@@ -45,12 +45,10 @@
           </Border>
           </controls:EdgeExtendedBlur>
           <!-- The modal plane is outside the layer manager: its scrim covers title chrome, menus, popovers and toasts. -->
-          <VisualLayerManager ZIndex="1" EnableOverlayLayer="True"
-                              IsVisible="{CompiledBinding (controls:WindowModalLayer.IsOpen), RelativeSource={RelativeSource TemplatedParent}}">
-            <ContentPresenter Name="PART_ModalPresenter"
-                              Content="{CompiledBinding (controls:WindowModalLayer.Content), RelativeSource={RelativeSource TemplatedParent}}"
-                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
-          </VisualLayerManager>
+          <ContentPresenter Name="PART_ModalPresenter" ZIndex="1"
+                            IsVisible="{CompiledBinding (controls:WindowModalLayer.IsOpen), RelativeSource={RelativeSource TemplatedParent}}"
+                            Content="{CompiledBinding (controls:WindowModalLayer.Content), RelativeSource={RelativeSource TemplatedParent}}"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
         </Panel>
       </ControlTemplate>
     </Setter>

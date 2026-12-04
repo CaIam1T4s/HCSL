@@ -225,12 +225,12 @@ public partial class MainWindow : ArcWindow
             var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
             var selected = new TextBlock
             {
-                Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis
+                Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
             };
             var pathButton = new TKCode.Arc.Button
             {
                 Content = selected, Variant = ButtonVariant.Ghost, IsEnabled = false,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 0), MinWidth = 0
+                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = default, MinWidth = 0
             };
             Avalonia.Automation.AutomationProperties.SetName(pathButton, "查看完整客户端路径");
             var fullPath = new TextBlock { MaxWidth = 360, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -246,7 +246,8 @@ public partial class MainWindow : ArcWindow
             void ShowClientPath(string path)
             {
                 clientExecutable = path;
-                selected.Text = path;
+                var root = System.IO.Path.GetPathRoot(path) ?? "";
+                selected.Text = path.Length <= 28 ? path : $"{root}…\\{System.IO.Path.GetFileName(path)}";
                 fullPath.Text = path;
                 pathButton.IsEnabled = true;
             }
