@@ -235,7 +235,17 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
-            useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
+            var discoveryAttempted = false;
+            useClient.IsCheckedChanged += async (_, _) =>
+            {
+                source.IsVisible = useClient.IsChecked == true;
+                if (!source.IsVisible || discoveryAttempted) return;
+                discoveryAttempted = true;
+                var detected = await Task.Run(WindowsCs2ClientLocator.Find);
+                if (clientExecutable is not null || detected is null) return;
+                clientExecutable = detected;
+                selected.Text = detected;
+            };
             choose.Click += async (_, _) =>
             {
                 try
