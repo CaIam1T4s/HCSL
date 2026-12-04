@@ -554,7 +554,6 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
         var command = JsonSerializer.Deserialize(request.MapCatalogJson ?? "null", InstancePayloadJsonContext.Default.MapCatalogCommand)
             ?? throw new InstanceException("HCSL-MAPCATALOG-REQUEST", "Map catalog request is required.");
         if (command.InstanceId == Guid.Empty) throw new InstanceException("HCSL-MAPCATALOG-REQUEST", "An instance id is required.");
-        var game = Path.Combine(p.LibraryRoot, "runtime", command.InstanceId.ToString("D"), "game");
         MapCatalogResult result;
         if (command.Remove is { } remove)
         {
@@ -573,7 +572,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
         }
         else
         {
-            var scanned = MapCatalogScanner.Scan(game);
+            var scanned = MapCatalogScanner.ScanInstance(p.DataRoot, p.LibraryRoot, command.InstanceId);
             var registered = LocalWorkshopCatalog.Read(Path.Combine(p.DataRoot, "instances", command.InstanceId.ToString("D")), command.Register);
             var titles = registered.ToDictionary(x => x.Id, x => x.Title, StringComparer.Ordinal);
             result = command.Register is not null ? new([], "workshop-registered") : scanned with

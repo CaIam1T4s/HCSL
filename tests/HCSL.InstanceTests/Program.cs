@@ -30,6 +30,12 @@ try
             Check(Entry().Definition?.ClientExecutable == exe, "client source was not persisted");
             Run(new(InstanceAction.Update, id, Revision: client.Definition!.Revision, Name: "Renamed client"));
             Check(Entry().Definition?.ClientExecutable == exe, "editing the instance cleared the source");
+            var maps = Path.Combine(root, "steam", "game", "csgo", "maps");
+            Directory.CreateDirectory(maps);
+            File.WriteAllText(Path.Combine(maps, "de_dust2.vpk"), "fixture");
+            var catalog = HCSL.Infrastructure.Server.MapCatalogScanner.ScanInstance(workspace.DataRoot!, workspace.LibraryRoot!, id);
+            Check(catalog.Entries.Any(map => map.Name == "de_dust2" && map.Source == MapCatalogSource.Standard),
+                "client catalog did not read the Steam map without a runtime deployment");
             try
             {
                 new HCSL.Infrastructure.Deployment.RuntimeDeploymentService().Plan(workspace, new(id, DeploymentCopyMode.FullCopy));

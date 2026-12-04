@@ -66,6 +66,23 @@ public static class MapCatalogScanner
         return new(ordered, detail);
     }
 
+    public static MapCatalogResult ScanInstance(string dataRoot, string libraryRoot, Guid instanceId)
+    {
+        var id = instanceId.ToString("D");
+        var entry = Storage.LocalInstanceStore.Load(Path.Combine(dataRoot, "instances", id), instanceId);
+        if (entry.Definition?.ClientExecutable is not { } executable)
+            return Scan(Path.Combine(libraryRoot, "runtime", id, "game"));
+        if (!OperatingSystem.IsWindows()) return new([], "客户端地图目录仅支持 Windows。");
+        try
+        {
+            return Scan(Platform.WindowsCs2ClientSource.ResolveGameDirectory(executable));
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return new([], "无法读取 CS2 客户端地图目录，请检查客户端路径。");
+        }
+    }
+
     /// <summary>Scans a deployed game directory; a missing directory is an empty catalog, not an error.</summary>
     public static MapCatalogResult Scan(string gameRoot, int maxEntries = MapCatalogRules.MaxEntries)
     {
