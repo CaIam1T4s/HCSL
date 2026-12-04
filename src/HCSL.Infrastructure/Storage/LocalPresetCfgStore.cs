@@ -38,7 +38,7 @@ public sealed class LocalPresetCfgStore : IPresetCfgStore
     private static PresetCfgResult ExecuteRoot(string root, PresetCfgCommand c)
     {
         Safe(root);
-        var instance = Path.Combine(root, c.InstanceId.ToString("D"));
+        var instance = LocalInstanceStore.ResolveInstanceDirectory(root, c.InstanceId);
         Safe(instance);
         var entry = LocalInstanceStore.Load(instance, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))

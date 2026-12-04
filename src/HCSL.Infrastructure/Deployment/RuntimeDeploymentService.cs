@@ -152,9 +152,9 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     private static string Id(Guid id) => id == Guid.Empty ? throw new DeploymentException("HCSL-DEPLOY-ID", "Instance ID is required.") : id.ToString("D");
     private static string Journal(WorkspaceLayout l, Guid id) => Path.Combine(l.LibraryRoot, ".hcsl", "deployment-" + Id(id) + ".json");
     private static string InstanceDirectory(WorkspaceLayout layout, Guid id) => LocalInstanceStore.ResolveInstanceDirectory(layout.InstancesRoot, id);
-    private static string Target(WorkspaceLayout l, Guid id) => Path.Combine(l.RuntimeRoot, Id(id));
-    private static string Stage(WorkspaceLayout l, Transaction t) => Path.Combine(l.RuntimeRoot, ".staging-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
-    private static string Previous(WorkspaceLayout l, Transaction t) => Path.Combine(l.RuntimeRoot, ".previous-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
+    private static string Target(WorkspaceLayout l, Guid id) => LocalInstanceStore.ResolveRuntimeDirectory(l.InstancesRoot, l.RuntimeRoot, id);
+    private static string Stage(WorkspaceLayout l, Transaction t) => Path.Combine(Path.GetDirectoryName(Target(l, t.InstanceId))!, ".staging-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
+    private static string Previous(WorkspaceLayout l, Transaction t) => Path.Combine(Path.GetDirectoryName(Target(l, t.InstanceId))!, ".previous-" + Id(t.InstanceId) + "-" + t.OperationId.ToString("N"));
     private static string InRoot(string root, string relative)
     {
         var path = root;
@@ -185,7 +185,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                 if (options.ExpectedRevision is { } revision && revision != definition.Revision)
                     throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
                 var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
-                var target = InRoot(layout.RuntimeRoot, Id(id));
+                var target = Target(layout, id);
                 try
                 {
                     var preview = WindowsClientRuntimeStage.Inspect(executable, target, cancellationToken);

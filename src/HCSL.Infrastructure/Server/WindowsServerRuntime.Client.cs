@@ -36,7 +36,7 @@ public sealed partial class WindowsServerRuntime
     {
         var definition = entry.Definition!;
         var preset = ClientPreset(lease, entry);
-        var target = Path.Combine(lease.Layout.RuntimeRoot, entry.Id.ToString("D"));
+        var target = LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, entry.Id);
         var receipt = new DeploymentReceipt(2, Guid.NewGuid(), "DeployedClient", lease.Identity.DataId, lease.Identity.LibraryId,
             entry.Id, preset.Id, definition.Revision, preset.Revision, "", DeploymentCopyMode.SharedVpk, DateTimeOffset.UtcNow, []);
         try
@@ -54,7 +54,7 @@ public sealed partial class WindowsServerRuntime
     {
         var definition = entry.Definition!;
         var preset = ClientPreset(lease, entry);
-        var target = Path.Combine(lease.Layout.RuntimeRoot, entry.Id.ToString("D"));
+        var target = LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, entry.Id);
         var marker = Path.Combine(target, ClientReceiptName);
         LocalPaths.RejectLink(target);
         LocalPaths.RejectLink(marker);

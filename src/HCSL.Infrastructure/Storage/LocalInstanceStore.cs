@@ -122,6 +122,13 @@ public sealed class LocalInstanceStore : IInstanceStore
         return found ?? legacy;
     }
 
+    public static string ResolveRuntimeDirectory(string instancesRoot, string runtimeRoot, Guid id)
+    {
+        var instance = ResolveInstanceDirectory(instancesRoot, id);
+        return Guid.TryParseExact(Path.GetFileName(instance), "D", out _)
+            ? Path.Combine(runtimeRoot, Id(id)) : Path.Combine(instance, "runtime");
+    }
+
     private static Guid? NamedDirectoryId(string directory)
     {
         var name = Path.GetFileName(directory);

@@ -96,7 +96,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
 
     private static DeploymentOptions ExistingDeploymentOptions(IWorkspaceLease lease, Guid instanceId)
     {
-        var target = Path.Combine(lease.Layout.RuntimeRoot, instanceId.ToString("D"));
+        var target = LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, instanceId);
         var receipt = RuntimeDeploymentService.ValidateExisting(lease, instanceId, target, verifyRotation: false, allowLegacy: true);
         var mode = receipt?.CopyMode == DeploymentCopyMode.SharedVpk ? DeploymentCopyMode.SharedVpk : DeploymentCopyMode.FullCopy;
         return new(instanceId, mode);

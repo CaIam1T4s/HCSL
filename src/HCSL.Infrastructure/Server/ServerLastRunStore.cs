@@ -18,7 +18,7 @@ public static class ServerLastRunStore
     private const int LogScanBytes = 512 * 1024;
 
     public static string PathFor(string instancesRoot, Guid instanceId) =>
-        Path.Combine(instancesRoot, instanceId.ToString("D"), "last-run.json");
+        Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(instancesRoot, instanceId), "last-run.json");
 
     public static void Write(string instancesRoot, Guid instanceId, Guid runId, string map)
     {
@@ -68,7 +68,7 @@ public static class ServerLastRunStore
 
     private static FileInfo? NewestLog(string instancesRoot, Guid instanceId)
     {
-        var directory = Path.Combine(instancesRoot, instanceId.ToString("D"), "logs");
+        var directory = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(instancesRoot, instanceId), "logs");
         try
         {
             if (!Directory.Exists(directory)) return null;

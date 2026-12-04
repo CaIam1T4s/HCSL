@@ -68,11 +68,11 @@ public static class MapCatalogScanner
 
     public static MapCatalogResult ScanInstance(string dataRoot, string libraryRoot, Guid instanceId)
     {
-        var id = instanceId.ToString("D");
-        var entry = Storage.LocalInstanceStore.Load(Storage.LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(dataRoot, "instances"), instanceId), instanceId);
+        var instances = Path.Combine(dataRoot, "instances");
+        var entry = Storage.LocalInstanceStore.Load(Storage.LocalInstanceStore.ResolveInstanceDirectory(instances, instanceId), instanceId);
         if (entry.Definition?.ClientExecutable is not { } executable)
         {
-            var runtime = Path.Combine(libraryRoot, "runtime", id, "game");
+            var runtime = Path.Combine(Storage.LocalInstanceStore.ResolveRuntimeDirectory(instances, Path.Combine(libraryRoot, "runtime"), instanceId), "game");
             if (entry.Definition is null || Directory.Exists(runtime)) return Scan(runtime);
             if (!Steam.Cs2ContentStatusReader.Read(libraryRoot).Installed) return new([], "managed-content-not-installed");
             var managed = Scan(Path.Combine(libraryRoot, "server", "game"));

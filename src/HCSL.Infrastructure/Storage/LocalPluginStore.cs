@@ -138,7 +138,7 @@ public sealed partial class LocalPluginStore : IPluginStore
     private static PluginResult ExecuteRoot(string instancesRoot, string packagesRoot, PluginCommand c)
     {
         SafePath(instancesRoot);
-        var instance = SafePath(Path.Combine(instancesRoot, c.InstanceId.ToString("D")));
+        var instance = SafePath(LocalInstanceStore.ResolveInstanceDirectory(instancesRoot, c.InstanceId));
         var entry = LocalInstanceStore.Load(instance, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))
             throw new InstanceException("HCSL-PLUGIN-PRESET", "The instance or preset no longer exists.");

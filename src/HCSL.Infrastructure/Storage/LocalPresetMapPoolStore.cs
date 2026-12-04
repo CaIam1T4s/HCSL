@@ -37,7 +37,7 @@ public sealed class LocalPresetMapPoolStore : IPresetMapPoolStore
     private static MapPoolResult ExecuteRoot(string root, MapPoolCommand c)
     {
         Safe(root);
-        var directory = Path.Combine(root, c.InstanceId.ToString("D")); Safe(directory);
+        var directory = LocalInstanceStore.ResolveInstanceDirectory(root, c.InstanceId); Safe(directory);
         var entry = LocalInstanceStore.Load(directory, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))
             throw new InstanceException("HCSL-MAPPOOL-PRESET", "Instance or preset missing; refresh catalog.");

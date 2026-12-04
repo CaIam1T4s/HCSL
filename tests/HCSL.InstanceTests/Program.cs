@@ -25,6 +25,8 @@ try
         Directory.Move(legacy, named);
         Check(Entry().Id == first.Id && LocalInstanceStore.ResolveInstanceDirectory(instances, first.Id) == named,
             "named directory must retain the stable instance identity");
+        Check(LocalInstanceStore.ResolveRuntimeDirectory(instances, Path.Combine(workspace.LibraryRoot, "runtime"), first.Id) ==
+            Path.Combine(named, "runtime"), "named instance runtime must be inside the instance directory");
         Directory.CreateDirectory(legacy);
         Check(Entry().Error == "HCSL-INSTANCE-ID-CONFLICT", "duplicate identity must not select an arbitrary directory");
         Reject("HCSL-INSTANCE-ID-CONFLICT", () => LocalInstanceStore.ResolveInstanceDirectory(instances, first.Id));

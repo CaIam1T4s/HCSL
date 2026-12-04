@@ -44,7 +44,7 @@ public sealed class LocalMapPoolLibraryStore
     private static MapPoolLibraryResult ExecuteRoot(string root, MapPoolLibraryCommand c)
     {
         Safe(root);
-        var directory = Path.Combine(root, c.InstanceId.ToString("D")); Safe(directory);
+        var directory = LocalInstanceStore.ResolveInstanceDirectory(root, c.InstanceId); Safe(directory);
         var entry = LocalInstanceStore.Load(directory, c.InstanceId);
         if (entry.Definition is null) throw new InstanceException("HCSL-MAPPOOL-INSTANCE", "Instance missing; refresh catalog.");
         var file = Path.Combine(directory, "map-pools.json"); Safe(file);
