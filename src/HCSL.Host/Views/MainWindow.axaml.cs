@@ -240,11 +240,11 @@ public partial class MainWindow : ArcWindow
                 {
                     var clipboard = Clipboard ?? throw new InvalidOperationException("剪贴板不可用。");
                     await clipboard.SetTextAsync(path);
-                    DialogNotifications.Show(new ToastOptions { Title = "已复制客户端路径", Kind = ToastKind.Success });
+                    InstanceNotifications.Show(new ToastOptions { Title = "已复制客户端路径", Kind = ToastKind.Success });
                 }
                 catch (Exception)
                 {
-                    DialogNotifications.Show(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
+                    InstanceNotifications.Show(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
                 }
             };
             void ShowClientPath(string path)
