@@ -7,8 +7,10 @@ namespace HCSL.Infrastructure.Deployment;
 /// <summary>Prepares a fresh client-backed runtime; never replaces an existing runtime.</summary>
 internal static class WindowsClientRuntimeStage
 {
-    internal static void Prepare(string executable, string target)
+    internal static void Prepare(string executable, string target,
+        Action<string, CancellationToken>? configure = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         var game = WindowsCs2ClientSource.ResolveGameDirectory(executable);
         var installation = Directory.GetParent(game)!.FullName;
@@ -29,7 +31,10 @@ internal static class WindowsClientRuntimeStage
         Directory.CreateDirectory(stage);
         try
         {
-            WindowsSharedVpkFiles.Populate(game, stage);
+            WindowsSharedVpkFiles.Populate(game, stage, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            configure?.Invoke(stage, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.Move(stage, target);
         }
         catch

@@ -13,12 +13,18 @@ internal static class WindowsSharedVpkFiles
         "workshop", "logs", "recordings", "addons"
     };
 
-    internal static string Populate(string game, string stage)
+    internal static string Populate(string game, string stage, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var drive = new DriveInfo(Path.GetPathRoot(stage)!);
         if (!drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
             throw new IOException("共享 VPK 测试要求源目录和临时目录位于同一个 NTFS 卷。");
-        var files = SourceFiles(game).ToArray();
+        var files = new List<FileInfo>();
+        foreach (var file in SourceFiles(game))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            files.Add(file);
+        }
         long copyBytes = 0;
         foreach (var file in files)
         {
@@ -33,6 +39,7 @@ internal static class WindowsSharedVpkFiles
 
         foreach (var file in files)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var destination = Path.Combine(stage, "game", Path.GetRelativePath(game, file.FullName));
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
             if (IsVpk(file))

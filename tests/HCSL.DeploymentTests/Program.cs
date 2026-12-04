@@ -28,7 +28,18 @@ if (args is ["--only", "client-runtime-stage"])
         if (Directory.Exists(target) || Directory.EnumerateDirectories(fixture, ".client-staging-*").Any())
             throw new InvalidOperationException("Failed deployment leaked staging files.");
         File.WriteAllText(Path.Combine(game, "pak01.vpk"), "archive");
-        WindowsClientRuntimeStage.Prepare(exe, target);
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            WindowsClientRuntimeStage.Prepare(exe, target, (_, _) => cancellation.Cancel(), cancellation.Token);
+            throw new InvalidOperationException("Cancelled staging must not publish.");
+        }
+        catch (OperationCanceledException) { }
+        if (Directory.Exists(target) || Directory.EnumerateDirectories(fixture, ".client-staging-*").Any())
+            throw new InvalidOperationException("Cancelled deployment leaked staging files.");
+        WindowsClientRuntimeStage.Prepare(exe, target, (stage, _) => File.WriteAllText(Path.Combine(stage, "private.cfg"), "configured"));
+        if (File.ReadAllText(Path.Combine(target, "private.cfg")) != "configured")
+            throw new InvalidOperationException("Private configuration was not published with the runtime.");
         File.WriteAllText(Path.Combine(target, "game", "bin", "win64", "cs2.exe"), "private");
         if (File.ReadAllText(exe) != "original" || File.ReadAllText(Path.Combine(target, "game", "pak01.vpk")) != "archive")
             throw new InvalidOperationException("Staging did not preserve the Steam source and runtime payload.");
