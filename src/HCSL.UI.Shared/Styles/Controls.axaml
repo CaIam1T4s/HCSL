@@ -72,6 +72,7 @@
     <Setter Property="Padding" Value="6,0,0,0"/>
   </Style>
   <Style Selector="arc|ArcWindow.windows-caption arc|WindowCaptionButtons /template/ arc|WindowCaptionButton">
+    <Setter Property="Width" Value="46"/>
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="CaptionHover" Background="Transparent" CornerRadius="0">
