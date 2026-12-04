@@ -224,6 +224,18 @@ public partial class MainWindow : ArcWindow
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
             };
+            void ShowClientPath(string path)
+            {
+                clientExecutable = path;
+                selected.Text = path;
+                Avalonia.Automation.AutomationProperties.SetName(selected, path);
+                TKCode.Arc.Tooltip.SetTip(selected, new TextBlock
+                {
+                    Text = path,
+                    MaxWidth = 360,
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                });
+            }
             var choose = new TKCode.Arc.Button
             {
                 Content = new LucideIcon { Kind = LucideIconKind.FolderOpen, Size = 16 },
@@ -243,8 +255,7 @@ public partial class MainWindow : ArcWindow
                 discoveryAttempted = true;
                 var detected = await Task.Run(WindowsCs2ClientLocator.Find);
                 if (clientExecutable is not null || detected is null) return;
-                clientExecutable = detected;
-                selected.Text = detected;
+                ShowClientPath(detected);
             };
             choose.Click += async (_, _) =>
             {
@@ -256,8 +267,7 @@ public partial class MainWindow : ArcWindow
                         FileTypeFilter = [new FilePickerFileType("CS2 可执行文件") { Patterns = ["cs2.exe"] }]
                     });
                     if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
-                    clientExecutable = path;
-                    selected.Text = path;
+                    ShowClientPath(path);
                     error.IsVisible = false;
                 }
                 catch (Exception e) { error.Text = $"无法选择客户端：{e.Message}"; error.IsVisible = true; }
