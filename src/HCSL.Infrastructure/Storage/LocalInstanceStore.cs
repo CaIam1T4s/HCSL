@@ -121,6 +121,13 @@ public sealed class LocalInstanceStore : IInstanceStore
     {
         if (actual != expected) throw new InstanceException("HCSL-INSTANCE-CONFLICT", "Configuration changed. Refresh before saving.");
     }
+    private static void UniqueName(string root, string name, Guid except = default)
+    {
+        if (Catalog(root).Instances.Any(entry => entry.Id != except &&
+            string.Equals(entry.Definition?.Name, name.Trim(), StringComparison.OrdinalIgnoreCase)))
+            throw new InstanceException("HCSL-INSTANCE-NAME-TAKEN", "已存在同名实例，请使用其他名称。");
+    }
+
     private static void Port(string root, int port, Guid except = default)
     {
         if (port is < 1 or > 65535) throw new InstanceException("HCSL-INSTANCE-PORT", "Port must be between 1 and 65535.");
@@ -289,7 +296,7 @@ public sealed class LocalInstanceStore : IInstanceStore
     {
         if (c.Action == InstanceAction.Create)
         {
-            InstanceRules.Name(c.Name); Port(root, c.GamePort); InstanceRules.Network(c.Network);
+            InstanceRules.Name(c.Name); UniqueName(root, c.Name!); Port(root, c.GamePort); InstanceRules.Network(c.Network);
             var clientExecutable = ValidateClientSource(c.ClientExecutable, c.Network);
             var id = Guid.NewGuid(); var pid = Guid.NewGuid();
             var stage = Path.Combine(root, ".creating-" + id); Directory.CreateDirectory(stage);
@@ -317,7 +324,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Delete) { Recycle(root, path); return; }
         if (c.Action == InstanceAction.Update)
         {
-            InstanceRules.Name(c.Name); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);
+            InstanceRules.Name(c.Name); UniqueName(root, c.Name!, d.Id); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);
             if (d.ClientExecutable is not null && InstanceRules.Resolve(c.Network ?? d.Network).Mode != NetworkAccessMode.Loopback)
                 throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
             // A command that omits Network leaves the stored address alone, so older callers cannot reset

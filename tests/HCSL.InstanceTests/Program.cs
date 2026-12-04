@@ -16,6 +16,17 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "unique-instance-name"])
+    {
+        var first = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
+        Reject("HCSL-INSTANCE-NAME-TAKEN", () => Run(new(InstanceAction.Create, Name: " practice ", GamePort: 27016)));
+        var second = Run(new(InstanceAction.Create, Name: "Scrim", GamePort: 27016)).Instances.Single(item => item.Id != first.Id);
+        Reject("HCSL-INSTANCE-NAME-TAKEN", () => Run(new(InstanceAction.Update, second.Id, Revision: second.Definition!.Revision,
+            Name: "PRACTICE", GamePort: 27016)));
+        Run(new(InstanceAction.Update, first.Id, Revision: first.Definition!.Revision, Name: "PRACTICE", GamePort: 27015));
+        Console.WriteLine("PASS create and rename reject duplicate instance names, except for the current instance");
+        return 0;
+    }
     if (args is ["--only", "client-source"])
     {
         var exe = Path.Combine(root, "steam", "game", "bin", "win64", "cs2.exe");
