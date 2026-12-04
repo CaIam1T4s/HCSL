@@ -47,7 +47,7 @@ public partial class MainWindow
             return;
         }
         var idle = !starting && m.Server.Connected && !m.Busy;
-        start.IsEnabled = idle && m.Selected?.Entry.Definition is not null && m.Server.CanStart;
+        start.IsEnabled = idle && HomeLaunchPage.CanLaunchSelected;
         console.IsEnabled = idle;
         start.IsVisible = !m.Server.Active;
         console.IsVisible = m.Server.Connected;
@@ -108,7 +108,7 @@ public partial class MainWindow
 
     private async Task RunStartAsync()
     {
-        if (starting || Servers is not { } m || m.Selected?.Entry.Definition is not { } d) return;
+        if (starting || !HomeLaunchPage.CanLaunchSelected || Servers is not { } m || m.Selected?.Entry.Definition is not { } d) return;
         starting = true;
         try
         {
@@ -128,9 +128,6 @@ public partial class MainWindow
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap
                     }
                 });
-                var instruction = new TextBlock { Text = "请阅读至末尾，确定按钮将在 3 秒后解锁。", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-                instruction.Classes.Add("muted");
-                notice.Children.Add(instruction);
                 var remember = new TKCode.Arc.Checkbox { Content = "后续不再显示" };
                 notice.Children.Add(remember);
                 if (await ShowOverlayAsync(notice, ["取消", "确定"]) != 1 || m.Selected?.Entry.Id != d.Id) return;

@@ -31,6 +31,7 @@ public partial class MainWindow : ArcWindow
     public MainWindow()
     {
         InitializeComponent();
+        HomeLaunchPage.LaunchAvailabilityChanged += UpdateScopeFooter;
         // Size the client title bar before installing the native frame.
         UpdateTitleBarHeight();
         if (OperatingSystem.IsWindows())
@@ -368,7 +369,20 @@ public partial class MainWindow : ArcWindow
                 Margin = new Thickness(i == 0 ? 0 : 8, 8, 0, 0) });
             else buttons.Children.Add(button);
         }
-        content.Children.Add(buttons);
+        Control footer = buttons;
+        if (isClientNotice)
+        {
+            var remember = content.Children.OfType<TKCode.Arc.Checkbox>().Single();
+            content.Children.Remove(remember);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(0, 8, 0, 0) };
+            remember.VerticalAlignment = VerticalAlignment.Center;
+            buttons.Margin = new Thickness(0, -8, 0, 0);
+            Grid.SetColumn(buttons, 1);
+            row.Children.Add(remember);
+            row.Children.Add(buttons);
+            footer = row;
+        }
+        content.Children.Add(footer);
         DialogContent.Content = content; DialogOverlay.IsVisible = true; ShellContent.IsEnabled = false;
         DialogPresence.IsPresent = true;
         var delay = delayedConfirm is null ? null : new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -379,7 +393,10 @@ public partial class MainWindow : ArcWindow
         {
             if (noticeScroll is { } scroll && scroll.Viewport.Height > 0 &&
                 scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 1)
+            {
+                if (!readToEnd) delay?.Start();
                 readToEnd = true;
+            }
             if (delayedConfirm is not null) delayedConfirm.IsEnabled = delayElapsed && readToEnd;
         }
         void NoticeScrolled(object? sender, ScrollChangedEventArgs e) => UpdateNoticeGate();
@@ -387,7 +404,10 @@ public partial class MainWindow : ArcWindow
         {
             noticeScroll!.ScrollChanged += NoticeScrolled;
             delay.Tick += (_, _) => { delay.Stop(); delayElapsed = true; UpdateNoticeGate(); };
-            delay.Start();
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (ReferenceEquals(prompt, completion)) UpdateNoticeGate();
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
         }
         // Owned tool windows stay above their owner on many window managers. Hide
         // them while an in-window confirmation is active so it cannot be obscured.
@@ -405,7 +425,7 @@ public partial class MainWindow : ArcWindow
             if (noticeScroll is not null) noticeScroll.ScrollChanged -= NoticeScrolled;
             if (!windowClosed) await HCSL.UI.Shared.Services.PresenceLifecycle.HideAsync(DialogPresence);
             else DialogPresence.IsPresent = false;
-            content.Children.Remove(buttons);
+            content.Children.Remove(footer);
             DialogContent.Content = null; DialogOverlay.IsVisible = false; ShellContent.IsEnabled = true; prompt = null;
             if (hideConsole) PromptVisibilityChanged?.Invoke(false);
         }

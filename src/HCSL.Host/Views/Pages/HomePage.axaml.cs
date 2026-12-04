@@ -24,6 +24,9 @@ public partial class HomePage : UserControl
     private PresetDefinition? CurrentPreset => model?.Selected?.Entry.Presets
         .FirstOrDefault(p => p.Id == model.Selected.Entry.Definition?.SelectedPresetId);
 
+    internal bool CanLaunchSelected { get; private set; }
+    internal event Action? LaunchAvailabilityChanged;
+
     public HomePage()
     {
         InitializeComponent();
@@ -121,15 +124,22 @@ public partial class HomePage : UserControl
             RetryButton.IsVisible = hasInstance && failure is not null;
             PoolNotice.IsVisible = hasInstance && hasCollection;
             RetryButton.IsEnabled = !m.Busy && !reading;
-            LaunchButton.IsDisabled = hasInstance && !(writable && preset is not null && maps.Any(x => x.Kind == preset.MapKind && x.Value == preset.Map)
-                && m.Server.CanStart);
+            var canLaunch = instance is not null && writable && !m.DownloadsInProgress && preset is not null &&
+                loaded == (instance.Id, preset.Id, preset.Revision) && failure is null && maps.Any(x => x.Kind == preset.MapKind && x.Value == preset.Map) && m.Server.CanStart;
+            LaunchButton.IsDisabled = hasInstance && !canLaunch;
+            if (CanLaunchSelected != canLaunch)
+            {
+                CanLaunchSelected = canLaunch;
+                LaunchAvailabilityChanged?.Invoke();
+            }
             LaunchButton.Label = !hasInstance ? "实例列表" : m.Server.Active ? "服务器运行中" : reading ? "读取地图池…" : "启动服务器";
             LaunchButton.Icon = hasInstance ? TKCode.Arc.ArcIcons.Play : TKCode.Arc.ArcIcons.List;
             Feedback.Content = failure ?? configurationFailure ?? (m.Error.Length > 0 ? m.Error : null);
             Feedback.IsVisible = Feedback.Content is not null;
         }
         finally { updating = false; }
-        if (IsVisible && instance is not null && preset is not null && m.Server.Connected && !m.Busy && !reading && !editing)
+        if ((IsVisible || DataContext is ShellViewModel { IsInstance: true }) && instance is not null && preset is not null &&
+            m.Server.Connected && !m.Busy && !reading && !editing)
         {
             var key = (instance.Id, preset.Id, preset.Revision);
             if (loaded != key) _ = ReadPoolAsync();
