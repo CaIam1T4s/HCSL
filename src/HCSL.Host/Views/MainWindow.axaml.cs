@@ -51,7 +51,7 @@ public partial class MainWindow : ArcWindow
         Opened += (_, _) => ScalingChanged += (_, _) => UpdateTitleBarHeight();
         InitializeHomeShell();
 #if DEBUG
-        if (OperatingSystem.IsWindows()) AddWindowsClientDeploymentSwitch();
+        AddDebugToolsEntry();
 #endif
         // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>
@@ -71,13 +71,68 @@ public partial class MainWindow : ArcWindow
     }
 
 #if DEBUG
-    private TKCode.Arc.Switch? windowsClientDeploymentSwitch;
+    private bool windowsClientDeploymentEnabled;
+    private Window? debugToolsWindow;
 
-    private void AddWindowsClientDeploymentSwitch()
+    private void AddDebugToolsEntry()
     {
-        windowsClientDeploymentSwitch = new TKCode.Arc.Switch
-        { Name = "WindowsClientDeploymentSwitch", Content = "Windows 客户端部署", Margin = new Thickness(12, 0, 0, 0) };
-        MainSidebarFooter.Children.Add(windowsClientDeploymentSwitch);
+        var entry = new TKCode.Arc.Button { Content = "调试工具", Variant = ButtonVariant.Ghost, Margin = new Thickness(12, 0, 0, 0) };
+        entry.Click += (_, _) => OpenDebugTools();
+        MainSidebarFooter.Children.Add(entry);
+    }
+
+    private void OpenDebugTools()
+    {
+        if (debugToolsWindow is { } existing) { existing.Activate(); return; }
+        var tools = new StackPanel { Spacing = 12, Margin = new Thickness(24) };
+        var window = new Window
+        {
+            Title = "HCSL · 调试工具", Width = 420, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = tools
+        };
+        if (OperatingSystem.IsWindows())
+        {
+            var sourceSwitch = new TKCode.Arc.Switch { Content = "Windows 客户端部署", IsChecked = windowsClientDeploymentEnabled };
+            sourceSwitch.IsCheckedChanged += (_, _) => windowsClientDeploymentEnabled = sourceSwitch.IsChecked == true;
+            tools.Children.Add(sourceSwitch);
+        }
+        var migration = new TKCode.Arc.Button { Variant = ButtonVariant.Secondary };
+        var detail = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        detail.Classes.Add("muted");
+        tools.Children.Add(detail);
+        tools.Children.Add(migration);
+        var model = Servers;
+        void Refresh()
+        {
+            var selected = model?.Selected?.Entry.Definition;
+            detail.Text = selected is null ? "未选择实例" : $"当前实例：{selected.Name} · 布局 v{selected.LayoutVersion}";
+            migration.Content = "迁移旧布局";
+            migration.IsEnabled = model?.CanMigrateLayout == true;
+        }
+        void ModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+        if (model is not null) model.PropertyChanged += ModelChanged;
+        migration.Click += async (_, _) =>
+        {
+            if (model?.CanMigrateLayout != true || model.Selected?.Entry.Definition is not { } instance) return;
+            window.Hide();
+            try
+            {
+                if (await ChooseAsync("迁移实例布局", $"迁移“{instance.Name}”的旧目录布局；旧目录归档，共用安装不变。", "取消", "迁移") != 1 ||
+                    model.Selected?.Entry.Definition is not { } current || current.Id != instance.Id || current.Revision != instance.Revision) return;
+                if (await model.MigrateLayoutAsync()) ShowInstanceNotification("布局已迁移", null, ToastKind.Success);
+                else ShowInstanceNotification("迁移失败", model.Error);
+            }
+            finally { if (!windowClosed && ReferenceEquals(debugToolsWindow, window)) window.Show(this); }
+        };
+        window.Closed += (_, _) =>
+        {
+            if (model is not null) model.PropertyChanged -= ModelChanged;
+            debugToolsWindow = null;
+        };
+        debugToolsWindow = window;
+        Refresh();
+        window.Show(this);
     }
 #endif
 
@@ -224,7 +279,7 @@ public partial class MainWindow : ArcWindow
 #if DEBUG
         TKCode.Arc.Checkbox? useClient = null;
         string? clientExecutable = null;
-        if (original is null && windowsClientDeploymentSwitch?.IsChecked == true)
+        if (original is null && windowsClientDeploymentEnabled)
         {
             useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端" };
             var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
