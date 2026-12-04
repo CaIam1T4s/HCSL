@@ -347,23 +347,24 @@ public partial class MainWindow : ArcWindow
         var isInstanceEditor = content.Classes.Contains("instance-editor");
         var isCollectionPreview = content.Classes.Contains("workshop-collection-preview");
         var isClientNotice = content.Classes.Contains("client-start-notice");
+        var elevatedFooter = isInstanceEditor || isClientNotice;
         DialogSurface.Width = isCollectionPreview ? 560 : isInstanceEditor ? 320 : double.NaN;
         DialogSurface.MaxWidth = isCollectionPreview ? 560 : isInstanceEditor ? 320 : 640;
         var buttons = new WrapPanel { Orientation = Orientation.Horizontal,
-            HorizontalAlignment = isInstanceEditor || isClientNotice ? HorizontalAlignment.Right : HorizontalAlignment.Left };
+            HorizontalAlignment = elevatedFooter ? HorizontalAlignment.Right : HorizontalAlignment.Left };
         TKCode.Arc.Button? firstButton = null;
         TKCode.Arc.Button? delayedConfirm = null;
         for (var i = 0; i < choices.Length; i++)
         {
             var index = i;
-            var isSave = (isInstanceEditor || isClientNotice) && i == choices.Length - 1;
+            var isSave = elevatedFooter && i == choices.Length - 1;
             var button = new TKCode.Arc.Button { Content = choices[i], Variant = isSave ? ButtonVariant.Primary : ButtonVariant.Secondary,
-                IsDefault = isSave, Margin = isInstanceEditor ? default : new Thickness(0, 0, 8, 8) };
+                IsDefault = isSave, Margin = elevatedFooter ? default : new Thickness(0, 0, 8, 8) };
             if (isSave) button.Classes.Add("instance-save");
             if (isClientNotice && isSave) { button.IsEnabled = false; delayedConfirm = button; }
             firstButton ??= button;
             button.Click += (_, _) => completion.TrySetResult(index);
-            if (isInstanceEditor) buttons.Children.Add(new ElevatedSurface(button) { Height = 32, VerticalAlignment = VerticalAlignment.Center,
+            if (elevatedFooter) buttons.Children.Add(new ElevatedSurface(button) { Height = 32, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(i == 0 ? 0 : 8, 8, 0, 0) });
             else buttons.Children.Add(button);
         }
