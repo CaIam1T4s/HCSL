@@ -47,9 +47,9 @@ public partial class MainWindow
             return;
         }
         var idle = !starting && m.Server.Connected && !m.Busy;
-        start.IsEnabled = idle && HomeLaunchPage.CanLaunchSelected;
+        start.IsEnabled = idle && !m.Server.Active && HomeLaunchPage.CanLaunchSelected;
         console.IsEnabled = idle;
-        start.IsVisible = !m.Server.Active;
+        start.IsVisible = true;
         console.IsVisible = m.Server.Connected;
     }
 

@@ -161,6 +161,9 @@ public partial class HomePage : UserControl
             {
                 hasCollection = poolMaps.Any(x => x.Kind == ServerMapKind.WorkshopCollection);
                 maps = poolMaps.Where(x => x.Kind != ServerMapKind.WorkshopCollection).ToArray();
+                // A client install is not a managed map catalog. An empty pool can still display the preset's startup map.
+                if (poolMaps.Length == 0 && instance.ClientExecutable is not null && preset.MapKind == ServerMapKind.Standard)
+                    maps = [new(ServerMapKind.Standard, preset.Map)];
             }
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
