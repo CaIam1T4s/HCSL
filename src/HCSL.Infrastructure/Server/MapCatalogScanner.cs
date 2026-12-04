@@ -71,7 +71,12 @@ public static class MapCatalogScanner
         var id = instanceId.ToString("D");
         var entry = Storage.LocalInstanceStore.Load(Path.Combine(dataRoot, "instances", id), instanceId);
         if (entry.Definition?.ClientExecutable is not { } executable)
-            return Scan(Path.Combine(libraryRoot, "runtime", id, "game"));
+        {
+            var runtime = Path.Combine(libraryRoot, "runtime", id, "game");
+            if (entry.Definition is null || Directory.Exists(runtime)) return Scan(runtime);
+            var managed = Scan(Path.Combine(libraryRoot, "server", "game"));
+            return managed with { Detail = "managed-content-not-deployed" };
+        }
         if (!OperatingSystem.IsWindows()) return new([], "客户端地图目录仅支持 Windows。");
         try
         {

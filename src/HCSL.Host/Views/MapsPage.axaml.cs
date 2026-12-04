@@ -191,6 +191,7 @@ public sealed partial class MapsPage : UserControl
             }
         }
         if (version != reloadVersion) return;
+        UndeployedCatalogNotice.IsVisible = catalog.Detail == "managed-content-not-deployed";
         runningCollection = ctx.Model.Server.Snapshot?.RunId == running?.RunId ? activeCollection : null;
         library = snapshot;
         var pools = snapshot?.Library.Pools ?? [];
@@ -247,7 +248,7 @@ public sealed partial class MapsPage : UserControl
     {
         var query = Filters.SearchText ?? "";
         var chips = Filters.ActiveFilters ?? [];
-        // A chip may carry the option value ("standard") or its label ("内置"); accept either.
+        // A chip may carry the option value ("standard") or its label ("本地地图"); accept either.
         var sources = chips.Where(c => c.Id == "source")
             .SelectMany(c => new[] { c.Value, c.Label })
             .Where(v => v is { Length: > 0 })

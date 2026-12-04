@@ -56,7 +56,7 @@ public sealed class MapRow : INotifyPropertyChanged
     {
         MapCatalogSource.Preview => "预览",
         MapCatalogSource.Workshop => Entry.Incomplete ? "未下载" : "工坊",
-        _ => "内置"
+        _ => "本地地图"
     };
 
     /// <summary>Both spellings a source chip may carry: the option value and its label.</summary>
