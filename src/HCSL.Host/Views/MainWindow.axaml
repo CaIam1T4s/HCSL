@@ -123,6 +123,7 @@
   <controls:WindowModalLayer.Content>
     <Border x:Name="DialogOverlay" IsVisible="False" Background="{arc:ArcDesignTokenResource Scrim}"
             KeyboardNavigation.TabNavigation="Cycle">
+      <Grid>
       <arc:PresenceHost x:Name="DialogPresence" IsPresent="False" Mode="Scale" EnterScale="0.97">
       <Border x:Name="DialogSurface" Classes="panel dialog-surface" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" MaxWidth="640" MaxHeight="620">
         <!-- ScrollViewer.Padding shrinks its clipped presenter. Put the gutter INSIDE the scroll content instead.
@@ -132,6 +133,8 @@
         </ScrollViewer>
       </Border>
       </arc:PresenceHost>
+      <arc:ToastStack x:Name="DialogNotifications" Position="BottomRight" Duration="0:0:3"/>
+      </Grid>
     </Border>
   </controls:WindowModalLayer.Content>
 </arc:ArcWindow>

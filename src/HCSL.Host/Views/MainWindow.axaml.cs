@@ -232,17 +232,20 @@ public partial class MainWindow : ArcWindow
                 Content = selected, Variant = ButtonVariant.Ghost, IsEnabled = false,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 0), MinWidth = 0, ClipToBounds = true
             };
-            Avalonia.Automation.AutomationProperties.SetName(pathButton, "查看完整客户端路径");
-            var fullPath = new SelectableTextBlock { MaxWidth = 272, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-            var copyPath = new TKCode.Arc.Button { Content = "复制路径", Variant = ButtonVariant.Secondary, HorizontalAlignment = HorizontalAlignment.Left };
-            var pathDetails = new StackPanel { Spacing = 8, IsVisible = false, Children = { fullPath, copyPath } };
-            pathButton.Click += (_, _) => pathDetails.IsVisible = !pathDetails.IsVisible;
-            copyPath.Click += async (_, _) =>
+            Avalonia.Automation.AutomationProperties.SetName(pathButton, "复制完整客户端路径");
+            pathButton.Click += async (_, _) =>
             {
-                if (Clipboard is not { } clipboard || clientExecutable is not { } path) return;
-                await clipboard.SetTextAsync(path);
-                pathDetails.IsVisible = false;
-                pathButton.Focus();
+                if (clientExecutable is not { } path) return;
+                try
+                {
+                    var clipboard = Clipboard ?? throw new InvalidOperationException("剪贴板不可用。");
+                    await clipboard.SetTextAsync(path);
+                    DialogNotifications.Show(new ToastOptions { Title = "已复制客户端路径", Kind = ToastKind.Success });
+                }
+                catch (Exception)
+                {
+                    DialogNotifications.Show(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
+                }
             };
             void ShowClientPath(string path)
             {
@@ -251,7 +254,6 @@ public partial class MainWindow : ArcWindow
                 var file = System.IO.Path.GetFileName(path);
                 var prefixLength = Math.Min(path.Length - file.Length, 18);
                 selected.Text = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
-                fullPath.Text = path;
                 pathButton.IsEnabled = true;
             }
             var choose = new TKCode.Arc.Button
@@ -265,12 +267,10 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
-            content.Children.Add(pathDetails);
             var discoveryAttempted = false;
             useClient.IsCheckedChanged += async (_, _) =>
             {
                 source.IsVisible = useClient.IsChecked == true;
-                if (!source.IsVisible) pathDetails.IsVisible = false;
                 if (!source.IsVisible || discoveryAttempted) return;
                 discoveryAttempted = true;
                 var detected = await Task.Run(WindowsCs2ClientLocator.Find);
