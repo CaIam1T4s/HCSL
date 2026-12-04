@@ -7,6 +7,37 @@ using HCSL.Infrastructure.Deployment;
 using HCSL.Infrastructure.Storage;
 
 if (args is ["--only", "shared-vpk-generation"]) { WindowsSharedVpkTests.Run(); return 0; }
+#if DEBUG
+if (args is ["--only", "client-runtime-stage"])
+{
+    if (!OperatingSystem.IsWindows()) return 0;
+    var fixture = Path.Combine(Path.GetTempPath(), "hcsl-client-stage-" + Guid.NewGuid().ToString("N"));
+    var game = Path.Combine(fixture, "steam", "game");
+    var exe = Path.Combine(game, "bin", "win64", "cs2.exe");
+    var target = Path.Combine(fixture, "runtime");
+    Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+    try
+    {
+        File.WriteAllText(exe, "original");
+        try
+        {
+            WindowsClientRuntimeStage.Prepare(exe, target);
+            throw new InvalidOperationException("Staging without VPKs must fail.");
+        }
+        catch (IOException) { }
+        if (Directory.Exists(target) || Directory.EnumerateDirectories(fixture, ".client-staging-*").Any())
+            throw new InvalidOperationException("Failed deployment leaked staging files.");
+        File.WriteAllText(Path.Combine(game, "pak01.vpk"), "archive");
+        WindowsClientRuntimeStage.Prepare(exe, target);
+        File.WriteAllText(Path.Combine(target, "game", "bin", "win64", "cs2.exe"), "private");
+        if (File.ReadAllText(exe) != "original" || File.ReadAllText(Path.Combine(target, "game", "pak01.vpk")) != "archive")
+            throw new InvalidOperationException("Staging did not preserve the Steam source and runtime payload.");
+        Console.WriteLine("PASS Windows client runtime stages privately and rolls back failed staging");
+    }
+    finally { Directory.Delete(fixture, recursive: true); }
+    return 0;
+}
+#endif
 if (!OperatingSystem.IsLinux()) { Console.WriteLine("SKIP: deployment baseline is Linux-only."); return 0; }
 var previewBinary = args is ["--only", "preview-native", var binary] ? Path.GetFullPath(binary) : null;
 var previewOnly = previewBinary is not null || args is ["--only", "preview-json"];
