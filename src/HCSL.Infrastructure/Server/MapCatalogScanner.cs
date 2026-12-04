@@ -69,7 +69,7 @@ public static class MapCatalogScanner
     public static MapCatalogResult ScanInstance(string dataRoot, string libraryRoot, Guid instanceId)
     {
         var id = instanceId.ToString("D");
-        var entry = Storage.LocalInstanceStore.Load(Path.Combine(dataRoot, "instances", id), instanceId);
+        var entry = Storage.LocalInstanceStore.Load(Storage.LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(dataRoot, "instances"), instanceId), instanceId);
         if (entry.Definition?.ClientExecutable is not { } executable)
         {
             var runtime = Path.Combine(libraryRoot, "runtime", id, "game");

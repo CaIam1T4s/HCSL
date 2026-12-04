@@ -27,7 +27,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         {
             // Like catalog reads, this owner-only read must not acquire the live server's write lease.
             var listRoot = ListRoot(workspace);
-            var target = Path.Combine(listRoot, command.InstanceId.ToString("D"));
+            var target = ResolveInstanceDirectory(listRoot, command.InstanceId);
             Safe(target);
             if (!Directory.Exists(target)) throw new InstanceException("HCSL-INSTANCE-MISSING", "Unknown instance.");
             return Catalog(listRoot) with
@@ -50,7 +50,7 @@ public sealed class LocalInstanceStore : IInstanceStore
     public static ServerNetwork NetworkOf(WorkspaceRequest workspace, Guid id)
     {
         var root = ListRoot(workspace);
-        return InstanceRules.Resolve(Load(Path.Combine(root, id.ToString("D")), id).Definition?.Network);
+        return InstanceRules.Resolve(Load(ResolveInstanceDirectory(root, id), id).Definition?.Network);
     }
     // Metadata writes are temp-file renames, so a lock-free reader sees either the old or the new
     // complete file. Roots and markers are still validated before reading.
@@ -105,17 +105,57 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (!list.Any(p => p.Id == d.SelectedPresetId)) throw new IOException("Selected preset is missing.");
         return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0);
     }
+    // Legacy directories are addressed by GUID. Named directories carry their stable identity in instance.json.
+    public static string ResolveInstanceDirectory(string root, Guid id)
+    {
+        var legacy = Path.Combine(root, Id(id));
+        if (!Directory.Exists(root)) return legacy;
+        Safe(root);
+        string? found = Directory.Exists(legacy) ? legacy : null;
+        foreach (var directory in Directory.EnumerateDirectories(root))
+        {
+            if (NamedDirectoryId(directory) != id) continue;
+            if (found is not null)
+                throw new InstanceException("HCSL-INSTANCE-ID-CONFLICT", "多个目录声明了同一个实例 ID，未修改任何文件。");
+            found = directory;
+        }
+        return found ?? legacy;
+    }
+
+    private static Guid? NamedDirectoryId(string directory)
+    {
+        var name = Path.GetFileName(directory);
+        if (name.StartsWith('.') || Guid.TryParseExact(name, "D", out _)) return null;
+        try
+        {
+            Safe(directory);
+            var metadata = Path.Combine(directory, "instance.json");
+            if (!File.Exists(metadata)) return null;
+            var definition = Read<InstanceDefinition>(metadata);
+            return definition.Id != Guid.Empty && string.Equals(name, definition.Name, LocalPaths.Comparison)
+                ? definition.Id : null;
+        }
+        catch (Exception error) when (error is IOException or JsonException or InstanceException or UnauthorizedAccessException)
+        { return null; }
+    }
+
     private static InstanceCatalog Catalog(string root)
     {
         var entries = new List<InstanceEntry>();
         foreach (var dir in Directory.GetDirectories(root))
         {
-            if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out var id)) continue;
+            if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out var id))
+            {
+                if (NamedDirectoryId(dir) is not { } named) continue;
+                id = named;
+            }
             try { entries.Add(Load(dir, id)); }
             catch (Exception e) when (e is IOException or JsonException or InstanceException or UnauthorizedAccessException)
             { entries.Add(new(id, null, [], "HCSL-INSTANCE-CORRUPT")); }
         }
-        return new(entries.OrderBy(e => e.Definition?.Name ?? e.Id.ToString()).ToArray());
+        return new(entries.GroupBy(entry => entry.Id)
+            .Select(group => group.Count() == 1 ? group.Single() : new InstanceEntry(group.Key, null, [], "HCSL-INSTANCE-ID-CONFLICT"))
+            .OrderBy(e => e.Definition?.Name ?? e.Id.ToString()).ToArray());
     }
     private static void CheckRevision(long actual, long expected)
     {

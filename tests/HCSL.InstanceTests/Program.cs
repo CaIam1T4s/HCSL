@@ -16,6 +16,21 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "named-directory"])
+    {
+        var first = Run(new(InstanceAction.Create, Name: "Practice")).Instances.Single();
+        var instances = Path.Combine(workspace.DataRoot, "instances");
+        var legacy = Path.Combine(instances, first.Id.ToString("D"));
+        var named = Path.Combine(instances, "Practice");
+        Directory.Move(legacy, named);
+        Check(Entry().Id == first.Id && LocalInstanceStore.ResolveInstanceDirectory(instances, first.Id) == named,
+            "named directory must retain the stable instance identity");
+        Directory.CreateDirectory(legacy);
+        Check(Entry().Error == "HCSL-INSTANCE-ID-CONFLICT", "duplicate identity must not select an arbitrary directory");
+        Reject("HCSL-INSTANCE-ID-CONFLICT", () => LocalInstanceStore.ResolveInstanceDirectory(instances, first.Id));
+        Console.WriteLine("PASS named directory lookup and duplicate identity protection");
+        return 0;
+    }
     if (args is ["--only", "unique-instance-name"])
     {
         var first = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
