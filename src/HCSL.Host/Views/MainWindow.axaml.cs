@@ -219,7 +219,7 @@ public partial class MainWindow : ArcWindow
         if (original is null && windowsClientDeploymentSwitch?.IsChecked == true)
         {
             useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端" };
-            var source = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
+            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
             var selected = new TextBlock
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -229,13 +229,18 @@ public partial class MainWindow : ArcWindow
                 clientExecutable = path;
                 selected.Text = path;
                 Avalonia.Automation.AutomationProperties.SetName(selected, path);
-                TKCode.Arc.Tooltip.SetTip(selected, new TextBlock
-                {
-                    Text = path,
-                    MaxWidth = 360,
-                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                });
             }
+            var pathArea = new Border { Child = selected, Background = Avalonia.Media.Brushes.Transparent };
+            pathArea.PointerEntered += (_, _) =>
+            {
+                selected.TextTrimming = Avalonia.Media.TextTrimming.None;
+                selected.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            };
+            pathArea.PointerExited += (_, _) =>
+            {
+                selected.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+                selected.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+            };
             var choose = new TKCode.Arc.Button
             {
                 Content = new LucideIcon { Kind = LucideIconKind.FolderOpen, Size = 16 },
@@ -243,7 +248,7 @@ public partial class MainWindow : ArcWindow
             };
             Avalonia.Automation.AutomationProperties.SetName(choose, "选择 CS2 可执行文件");
             Grid.SetColumn(choose, 1);
-            source.Children.Add(selected);
+            source.Children.Add(pathArea);
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
