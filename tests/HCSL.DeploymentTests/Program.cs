@@ -28,6 +28,10 @@ if (args is ["--only", "client-runtime-stage"])
         if (Directory.Exists(target) || Directory.EnumerateDirectories(fixture, ".client-staging-*").Any())
             throw new InvalidOperationException("Failed deployment leaked staging files.");
         File.WriteAllText(Path.Combine(game, "pak01.vpk"), "archive");
+        var preview = WindowsClientRuntimeStage.Inspect(exe, target);
+        if (preview.SharedArchives != 1 || preview.CopyBytes != new FileInfo(exe).Length ||
+            Path.Exists(target) || Directory.EnumerateDirectories(fixture, ".client-staging-*").Any())
+            throw new InvalidOperationException("Client preflight returned incorrect estimates or modified the workspace.");
         using var cancellation = new CancellationTokenSource();
         try
         {

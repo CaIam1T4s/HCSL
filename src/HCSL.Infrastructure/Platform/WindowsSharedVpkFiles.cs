@@ -13,10 +13,12 @@ internal static class WindowsSharedVpkFiles
         "workshop", "logs", "recordings", "addons"
     };
 
-    internal static string Populate(string game, string stage, CancellationToken cancellationToken = default)
+    internal sealed record CopyPlan(FileInfo[] Files, long CopyBytes, int SharedArchives, long FreeBytes);
+
+    internal static CopyPlan Inspect(string game, string target, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var drive = new DriveInfo(Path.GetPathRoot(stage)!);
+        var drive = new DriveInfo(Path.GetPathRoot(target)!);
         if (!drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
             throw new IOException("共享 VPK 测试要求源目录和临时目录位于同一个 NTFS 卷。");
         var files = new List<FileInfo>();
@@ -37,7 +39,13 @@ internal static class WindowsSharedVpkFiles
         if (freeBefore < checked(copyBytes + FreeSpaceReserve))
             throw new IOException($"测试需复制约 {Size(copyBytes)}，并预留至少 5 GiB；当前可用 {Size(freeBefore)}。");
 
-        foreach (var file in files)
+        return new(files.ToArray(), copyBytes, linkCount, freeBefore);
+    }
+
+    internal static string Populate(string game, string stage, CancellationToken cancellationToken = default)
+    {
+        var plan = Inspect(game, stage, cancellationToken);
+        foreach (var file in plan.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var destination = Path.Combine(stage, "game", Path.GetRelativePath(game, file.FullName));
@@ -54,8 +62,8 @@ internal static class WindowsSharedVpkFiles
                 if (copy.IsReadOnly) copy.IsReadOnly = false;
             }
         }
-        var diskDelta = Math.Max(0, freeBefore - drive.AvailableFreeSpace);
-        return $"共享 {linkCount} 个 VPK，独立复制 {Size(copyBytes)}，实测新增占用约 {Size(diskDelta)}。";
+        var diskDelta = Math.Max(0, plan.FreeBytes - new DriveInfo(Path.GetPathRoot(stage)!).AvailableFreeSpace);
+        return $"共享 {plan.SharedArchives} 个 VPK，独立复制 {Size(plan.CopyBytes)}，实测新增占用约 {Size(diskDelta)}。";
     }
 
     internal static void DeleteOwnedTree(string stage)

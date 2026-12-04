@@ -7,8 +7,13 @@ namespace HCSL.Infrastructure.Deployment;
 /// <summary>Prepares a fresh client-backed runtime; never replaces an existing runtime.</summary>
 internal static class WindowsClientRuntimeStage
 {
-    internal static void Prepare(string executable, string target,
-        Action<string, CancellationToken>? configure = null, CancellationToken cancellationToken = default)
+    internal static WindowsSharedVpkFiles.CopyPlan Inspect(string executable, string target, CancellationToken cancellationToken = default)
+    {
+        var source = Resolve(executable, target, cancellationToken);
+        return WindowsSharedVpkFiles.Inspect(source.Game, source.Target, cancellationToken);
+    }
+
+    private static (string Game, string Target, DirectoryInfo Parent) Resolve(string executable, string target, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
@@ -27,6 +32,13 @@ internal static class WindowsClientRuntimeStage
             LocalPaths.RejectLink(directory.FullName);
         if (!parent.Exists || Path.Exists(target)) throw new IOException("运行目录必须是现有父目录下尚未使用的路径。");
 
+        return (game, target, parent);
+    }
+
+    internal static void Prepare(string executable, string target,
+        Action<string, CancellationToken>? configure = null, CancellationToken cancellationToken = default)
+    {
+        var (game, destination, parent) = Resolve(executable, target, cancellationToken);
         var stage = Path.Combine(parent.FullName, ".client-staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         try
@@ -35,7 +47,7 @@ internal static class WindowsClientRuntimeStage
             cancellationToken.ThrowIfCancellationRequested();
             configure?.Invoke(stage, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            Directory.Move(stage, target);
+            Directory.Move(stage, destination);
         }
         catch
         {
