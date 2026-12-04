@@ -72,6 +72,7 @@ public sealed partial class ServerLogWindow : ArcWindow
         // HCSL draws its own title bar; the X11 server must not add a second one.
         if (OperatingSystem.IsWindows())
         {
+            Classes.Add("windows-caption");
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
             ExtendClientAreaToDecorationsHint = false;
             if (TryGetPlatformHandle() is not { Handle: var handle } ||

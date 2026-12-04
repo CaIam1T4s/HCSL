@@ -68,6 +68,23 @@
     <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
     <Setter Property="controls:CaptionGlyph.SuppressToolTip" Value="True"/>
   </Style>
+  <Style Selector="arc|ArcWindow.windows-caption arc|WindowCaptionButtons /template/ arc|WindowCaptionButton">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="CaptionHover" Background="Transparent" CornerRadius="0">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="arc|ArcWindow.windows-caption arc|WindowCaptionButtons /template/ arc|WindowCaptionButton:pointerover:not(:disabled) /template/ Border#CaptionHover">
+    <Setter Property="Background" Value="{arc:ArcDesignTokenResource SurfaceMuted}"/>
+  </Style>
+  <Style Selector="arc|ArcWindow.windows-caption arc|WindowCaptionButtons /template/ arc|WindowCaptionButton#PART_CloseButton:pointerover:not(:disabled) /template/ Border#CaptionHover">
+    <Setter Property="Background" Value="#E81123"/>
+    <Setter Property="TextElement.Foreground" Value="White"/>
+  </Style>
   <!-- Minimize and close use more inset glyph geometry than maximize. Compensate
        without changing the caption-button hit targets or accessible names. -->
   <Style Selector="arc|WindowCaptionButtons /template/ arc|WindowCaptionButton#PART_MinimizeButton,

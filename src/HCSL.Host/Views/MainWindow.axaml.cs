@@ -35,6 +35,7 @@ public partial class MainWindow : ArcWindow
         UpdateTitleBarHeight();
         if (OperatingSystem.IsWindows())
         {
+            Classes.Add("windows-caption");
             WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
             // Let one layer own the DWM margins. Avalonia's extended-client-area mode
             // can replace the margins that the custom Win32 frame uses for its shadow.
