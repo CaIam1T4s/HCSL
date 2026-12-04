@@ -366,7 +366,7 @@
   <Style Selector="StackPanel.instance-editor arc|Button[Variant=Secondary]">
     <Setter Property="Background" Value="{CompiledBinding $parent[Window].Background, Converter={x:Static ui:SurfaceBrushConverter.Instance}, ConverterParameter=0.72}"/>
   </Style>
-  <Style Selector="StackPanel.instance-editor arc|Button.instance-save">
+  <Style Selector="StackPanel.instance-editor arc|Button.instance-save, StackPanel.client-start-notice arc|Button.instance-save">
     <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}"/>
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentForeground}"/>
   </Style>

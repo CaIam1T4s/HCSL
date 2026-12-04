@@ -26,10 +26,6 @@
                             VerticalAlignment="Center"/>
           </arc:SettingsRow>
 
-          <arc:SettingsRow x:Name="ClientLimitsRow" Header="CS2 客户端模式" IsVisible="False">
-            <arc:Button Content="查看限制" Variant="Secondary" Size="Small" Click="ShowClientLimits"/>
-          </arc:SettingsRow>
-
           <arc:SettingsRow x:Name="DeployRow" Header="部署">
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Button x:Name="DeployHelpButton" Variant="Ghost" Size="Small"

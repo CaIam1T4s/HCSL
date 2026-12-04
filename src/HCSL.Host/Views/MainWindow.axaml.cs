@@ -206,8 +206,11 @@ public partial class MainWindow : ArcWindow
         divider.Classes.Add("instance-editor-divider");
         content.Children.Add(divider);
         var name = new Input { Text = original?.Name ?? "", Label = "实例名称（1–80 字符）", IsLabelVisible = false, MaxLength = 80, PlaceholderText = "实例名称（1–80 字符）" };
-        var port = new Input { Text = original?.GamePort.ToString() ?? "", Label = "端口", IsLabelVisible = false, PlaceholderText = "端口" };
-        var error = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
+        var port = new Input { Text = (original?.GamePort ?? 27015).ToString(), Label = "端口", IsLabelVisible = false, PlaceholderText = "端口" };
+        void ShowEditorError(string detail) => InstanceNotifications.Show(new ToastOptions
+        {
+            Title = original is null ? "无法创建实例" : "无法保存实例", Description = detail, Kind = ToastKind.Error
+        });
         void Field(string label, Control field) { content.Children.Add(new TextBlock { Text = label }); content.Children.Add(field); }
         content.Children.Add(new ElevatedSurface(name));
         if (!nameOnly) content.Children.Add(new ElevatedSurface(port));
@@ -289,13 +292,11 @@ public partial class MainWindow : ArcWindow
                     });
                     if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
                     ShowClientPath(path);
-                    error.IsVisible = false;
                 }
-                catch (Exception e) { error.Text = $"无法选择客户端：{e.Message}"; error.IsVisible = true; }
+                catch (Exception e) { ShowEditorError($"无法选择客户端：{e.Message}"); }
             };
         }
 #endif
-        content.Children.Add(error);
         while (await ShowOverlayAsync(content, ["取消", "保存"]) == 1)
         {
             try
@@ -310,10 +311,9 @@ public partial class MainWindow : ArcWindow
                 HCSL.Frontend.HostServerController.ValidateDraft(draft);
                 var failure = await save(draft);
                 if (failure is null) return true;
-                error.Text = failure;
-                error.IsVisible = true;
+                ShowEditorError(failure);
             }
-            catch (InstanceException e) { error.Text = e.Code + ": " + e.Message; error.IsVisible = true; }
+            catch (InstanceException e) { ShowEditorError(e.Code + ": " + e.Message); }
         }
         return false;
     }
@@ -346,18 +346,21 @@ public partial class MainWindow : ArcWindow
         prompt = completion;
         var isInstanceEditor = content.Classes.Contains("instance-editor");
         var isCollectionPreview = content.Classes.Contains("workshop-collection-preview");
+        var isClientNotice = content.Classes.Contains("client-start-notice");
         DialogSurface.Width = isCollectionPreview ? 560 : isInstanceEditor ? 320 : double.NaN;
         DialogSurface.MaxWidth = isCollectionPreview ? 560 : isInstanceEditor ? 320 : 640;
         var buttons = new WrapPanel { Orientation = Orientation.Horizontal,
-            HorizontalAlignment = isInstanceEditor ? HorizontalAlignment.Right : HorizontalAlignment.Left };
+            HorizontalAlignment = isInstanceEditor || isClientNotice ? HorizontalAlignment.Right : HorizontalAlignment.Left };
         TKCode.Arc.Button? firstButton = null;
+        TKCode.Arc.Button? delayedConfirm = null;
         for (var i = 0; i < choices.Length; i++)
         {
             var index = i;
-            var isSave = isInstanceEditor && i == choices.Length - 1;
+            var isSave = (isInstanceEditor || isClientNotice) && i == choices.Length - 1;
             var button = new TKCode.Arc.Button { Content = choices[i], Variant = isSave ? ButtonVariant.Primary : ButtonVariant.Secondary,
                 IsDefault = isSave, Margin = isInstanceEditor ? default : new Thickness(0, 0, 8, 8) };
             if (isSave) button.Classes.Add("instance-save");
+            if (isClientNotice && isSave) { button.IsEnabled = false; delayedConfirm = button; }
             firstButton ??= button;
             button.Click += (_, _) => completion.TrySetResult(index);
             if (isInstanceEditor) buttons.Children.Add(new ElevatedSurface(button) { Height = 32, VerticalAlignment = VerticalAlignment.Center,
@@ -367,6 +370,12 @@ public partial class MainWindow : ArcWindow
         content.Children.Add(buttons);
         DialogContent.Content = content; DialogOverlay.IsVisible = true; ShellContent.IsEnabled = false;
         DialogPresence.IsPresent = true;
+        var delay = delayedConfirm is null ? null : new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        if (delay is not null)
+        {
+            delay.Tick += (_, _) => { delay.Stop(); delayedConfirm!.IsEnabled = true; };
+            delay.Start();
+        }
         // Owned tool windows stay above their owner on many window managers. Hide
         // them while an in-window confirmation is active so it cannot be obscured.
         if (hideConsole) PromptVisibilityChanged?.Invoke(true);
@@ -379,6 +388,7 @@ public partial class MainWindow : ArcWindow
         try { return await completion.Task; }
         finally
         {
+            delay?.Stop();
             if (!windowClosed) await HCSL.UI.Shared.Services.PresenceLifecycle.HideAsync(DialogPresence);
             else DialogPresence.IsPresent = false;
             content.Children.Remove(buttons);

@@ -139,7 +139,6 @@ public partial class InstanceOverviewPage : UserControl
         var idle = !operating;
         PortInput.IsEnabled = PasswordInput.IsEnabled = idle && m.CanMutate && definition is not null;
         var clientBacked = definition?.ClientExecutable is not null;
-        ClientLimitsRow.IsVisible = clientBacked;
         DeployRow.IsVisible = RecoverDeployRow.IsVisible = !clientBacked;
         DeployButton.IsEnabled = !clientBacked && idle && m.CanDeploy;
         RecoverDeployButton.IsEnabled = !clientBacked && idle && m.CanRecoverDeployment;
@@ -147,15 +146,6 @@ public partial class InstanceOverviewPage : UserControl
         MigrateButton.IsEnabled = idle && m.CanMutate && m.Selected is not null;
         OpenRuntimeButton.IsEnabled = !operating && !m.Busy && m.Server.Connected;
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
-    }
-
-    private async void ShowClientLimits(object? sender, RoutedEventArgs e)
-    {
-        if (Owner is not { } owner) return;
-        await owner.ChooseAsync("CS2 客户端模式限制",
-            "此模式目前仅在 Windows 调试版提供，并且只支持本机回环连接。\n\n" +
-            "Swiftly2 不支持客户端模式。SteamCMD 安装、更新和校验只用于专用服务端，不会管理你的 Steam 客户端。\n\n" +
-            "客户端部署和启动尚未接入，概览中的部署与清理仅适用于专用服务端。", "关闭");
     }
 
     /// <summary>Enter commits the field, Escape puts the stored value back and clears the validation message.</summary>
