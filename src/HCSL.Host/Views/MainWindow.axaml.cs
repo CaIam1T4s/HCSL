@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using HCSL.UI.Shared.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
@@ -226,23 +227,30 @@ public partial class MainWindow : ArcWindow
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
             };
+            var pathButton = new TKCode.Arc.Button
+            {
+                Content = selected, Variant = ButtonVariant.Ghost, IsEnabled = false,
+                HorizontalContentAlignment = HorizontalAlignment.Left, Padding = default, MinWidth = 0
+            };
+            Avalonia.Automation.AutomationProperties.SetName(pathButton, "查看完整客户端路径");
+            var fullPath = new TextBlock { MaxWidth = 360, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            var copyPath = new TKCode.Arc.Button { Content = "复制路径", Variant = ButtonVariant.Secondary };
+            var pathDetails = new StackPanel { Spacing = 8, Children = { fullPath, copyPath } };
+            var pathPopover = new TKCode.Arc.Popover { Trigger = pathButton, Content = pathDetails };
+            copyPath.Click += async (_, _) =>
+            {
+                if (Clipboard is not { } clipboard || clientExecutable is not { } path) return;
+                await clipboard.SetTextAsync(path);
+                pathPopover.IsOpen = false;
+            };
             void ShowClientPath(string path)
             {
                 clientExecutable = path;
-                selected.Text = path;
-                Avalonia.Automation.AutomationProperties.SetName(selected, path);
+                var root = System.IO.Path.GetPathRoot(path) ?? "";
+                selected.Text = path.Length <= 28 ? path : $"{root}…\\{System.IO.Path.GetFileName(path)}";
+                fullPath.Text = path;
+                pathButton.IsEnabled = true;
             }
-            var pathArea = new Border { Child = selected, Background = Avalonia.Media.Brushes.Transparent };
-            pathArea.PointerEntered += (_, _) =>
-            {
-                selected.TextTrimming = Avalonia.Media.TextTrimming.None;
-                selected.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-            };
-            pathArea.PointerExited += (_, _) =>
-            {
-                selected.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
-                selected.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            };
             var choose = new TKCode.Arc.Button
             {
                 Content = new LucideIcon { Kind = LucideIconKind.FolderOpen, Size = 16 },
@@ -250,7 +258,7 @@ public partial class MainWindow : ArcWindow
             };
             Avalonia.Automation.AutomationProperties.SetName(choose, "选择 CS2 可执行文件");
             Grid.SetColumn(choose, 1);
-            source.Children.Add(pathArea);
+            source.Children.Add(pathPopover);
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
