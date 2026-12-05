@@ -13,6 +13,7 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
     internal sealed record State(int FormatVersion, int AppId, string Status, string? BuildId = null);
     private string Metadata => Path.Combine(layout.LibraryRoot, ".hcsl", "cs2-install.json");
     private bool begun, completed;
+    private State? previousState;
     private string? previousVerifiedBuild;
 
     internal void Begin(bool validation = false)
@@ -28,6 +29,7 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
             catch (JsonException) { throw new SteamCmdException("HCSL-CS2-STATE", "Installation metadata needs inspection."); }
             if (state is not { FormatVersion: 1, AppId: 730 } || state.Status is not ("Installing" or "Incomplete" or "Ready" or "ValidationInterrupted"))
                 throw new SteamCmdException("HCSL-CS2-STATE", "Unknown installation metadata; nothing was overwritten.");
+            previousState = state;
             if (validation && state.Status is ("Ready" or "ValidationInterrupted") &&
                 long.TryParse(state.BuildId, out var build) && build > 0)
                 previousVerifiedBuild = state.BuildId;
@@ -75,12 +77,18 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
         return path;
     }
 
-    internal void Finish(bool cancelled = false)
+    internal void Finish(bool cancelled, bool commandMayHaveRun)
     {
         if (!begun || completed) return;
         // If this write itself fails, Installing remains a conservative non-ready state.
         try
         {
+            if (!commandMayHaveRun)
+            {
+                if (previousState is not null) Write(previousState);
+                else { LocalPaths.RejectLink(Metadata); File.Delete(Metadata); }
+                return;
+            }
             Write(cancelled && previousVerifiedBuild is not null
                 ? new(1, 730, "ValidationInterrupted", previousVerifiedBuild)
                 : new(1, 730, "Incomplete"));

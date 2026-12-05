@@ -7,6 +7,37 @@ using System.Text.Json;
 using System.Threading.Channels;
 using HCSL.Application.Abstractions;
 using HCSL.Infrastructure.Steam;
+using HCSL.Infrastructure.Storage;
+
+if (args is ["--only", "install-cancel-before-command"])
+{
+    var fixtureRoot = Path.Combine(Path.GetTempPath(), "hcsl-install-state-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        using var lease = new LocalWorkspaceManager().Acquire(new(Path.Combine(fixtureRoot, "settings"),
+            Path.Combine(fixtureRoot, "data"), Path.Combine(fixtureRoot, "library")));
+        var metadata = Path.Combine(lease.Layout.LibraryRoot, ".hcsl", "cs2-install.json");
+        var type = SteamCmdJsonContext.Default.State;
+        var ready = new Cs2Installation.State(1, 730, "Ready", "27045800");
+        var fresh = new Cs2Installation(lease.Layout);
+        fresh.Begin();
+        fresh.Finish(cancelled: true, commandMayHaveRun: false);
+        if (File.Exists(metadata)) throw new Exception("An unstarted install left a state record.");
+        File.WriteAllText(metadata, JsonSerializer.Serialize(ready, type));
+        foreach (var commandMayHaveRun in new[] { false, true })
+        {
+            var validation = new Cs2Installation(lease.Layout);
+            validation.Begin(validation: true);
+            validation.Finish(cancelled: true, commandMayHaveRun: commandMayHaveRun);
+            var expected = commandMayHaveRun ? ready with { Status = "ValidationInterrupted" } : ready;
+            if (JsonSerializer.Deserialize(File.ReadAllText(metadata), type) != expected)
+                throw new Exception("Cancellation did not preserve the correct installation state.");
+        }
+        Console.WriteLine("PASS SteamCMD cancellation preserves prior install state before command delivery");
+    }
+    finally { Directory.Delete(fixtureRoot, recursive: true); }
+    return 0;
+}
 
 if (args is ["--only", "wire-json"])
 {

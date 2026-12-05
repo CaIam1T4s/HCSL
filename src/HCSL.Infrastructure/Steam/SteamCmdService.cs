@@ -70,6 +70,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
         var parser = new SteamCmdOutput(id, (stage, message) => Report(stage, message), challenges.Writer,
             (stage, message, percent, transfer) => Report(stage, message, percent, transfer));
         Cs2Installation? installation = null;
+        var commandMayHaveRun = false;
         SteamCmdResult Result(SteamCmdStage stage, string code, int? exit = null)
         {
             Report(stage, code);
@@ -150,6 +151,9 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
             }
             ct.ThrowIfCancellationRequested();
             installation?.Begin(installMode == SteamCmdInstallMode.Validate);
+            ct.ThrowIfCancellationRequested();
+            // Once writing to the gate begins, a failed or cancelled write is not proof it received nothing.
+            commandMayHaveRun = true;
             if (OperatingSystem.IsLinux())
                 await process.StandardInput.WriteLineAsync("HCSL_START".AsMemory(), ct);
             else
@@ -219,7 +223,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
         }
         finally
         {
-            installation?.Finish(cancellationToken.IsCancellationRequested);
+            installation?.Finish(cancellationToken.IsCancellationRequested, commandMayHaveRun);
             inputStop.Cancel();
             job?.Dispose();
             process?.Dispose();
