@@ -41,7 +41,7 @@ public sealed class LocalPresetMapPoolStore : IPresetMapPoolStore
         var entry = LocalInstanceStore.Load(directory, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))
             throw new InstanceException("HCSL-MAPPOOL-PRESET", "Instance or preset missing; refresh catalog.");
-        var file = Path.Combine(directory, "presets", c.PresetId.ToString("D"), "maps.json"); Safe(file);
+        var file = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(directory, c.PresetId), "maps.json"); Safe(file);
         var current = Read(file);
         if (c.Action == MapPoolAction.Read) return current;
         if (entry.Definition.Revision != c.InstanceRevision) throw new InstanceException("HCSL-INSTANCE-STALE", "Instance revision changed; refresh catalog.");

@@ -66,6 +66,21 @@ try
         Console.WriteLine("PASS create and rename reject duplicate instance names, except for the current instance");
         return 0;
     }
+    if (args is ["--only", "preset-directory-resolution"])
+    {
+        var entry = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
+        var preset = entry.Presets.Single();
+        var instance = eDirectory(entry.Id);
+        var legacy = Path.Combine(instance, "presets", preset.Id.ToString("D"));
+        var named = Path.Combine(instance, "presets", preset.Name);
+        Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == legacy, "legacy preset not resolved");
+        Directory.Move(legacy, named);
+        Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == named, "named preset not resolved");
+        Directory.CreateDirectory(legacy);
+        Reject("HCSL-PRESET-ID-CONFLICT", () => LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id));
+        Console.WriteLine("PASS legacy and named preset paths and duplicate identity protection");
+        return 0;
+    }
     if (args is ["--only", "unique-preset-name"])
     {
         var entry = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();

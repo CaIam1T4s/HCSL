@@ -142,7 +142,7 @@ public sealed partial class LocalPluginStore : IPluginStore
         var entry = LocalInstanceStore.Load(instance, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))
             throw new InstanceException("HCSL-PLUGIN-PRESET", "The instance or preset no longer exists.");
-        var preset = SafePath(Path.Combine(instance, "presets", c.PresetId.ToString("D")));
+        var preset = SafePath(LocalInstanceStore.ResolvePresetDirectory(instance, c.PresetId));
         var file = SafePath(Path.Combine(preset, "plugins.json"));
         var (manifest, hash) = ReadManifest(file);
         if (c.Action == PluginAction.List && c.FrameworkOverviewOnly)

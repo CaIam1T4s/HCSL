@@ -189,7 +189,7 @@ public sealed partial class LocalPluginCfgSync : IPluginCfgSync
             throw new InstanceException("HCSL-CFG-PRESET", "The instance or preset no longer exists.");
         if (command.InstanceRevision != 0 && entry.Definition.Revision != command.InstanceRevision)
             throw new InstanceException("HCSL-INSTANCE-STALE", "Instance revision changed. Refresh before syncing cfg files.");
-        var preset = Path.Combine(instance, "presets", command.PresetId.ToString("D"));
+        var preset = LocalInstanceStore.ResolvePresetDirectory(instance, command.PresetId);
         Safe(preset);
         var cfg = Path.Combine(preset, "cfg");
         Safe(cfg);

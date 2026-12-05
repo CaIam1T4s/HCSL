@@ -347,7 +347,7 @@ public sealed class LocalAdminStore : IAdminStore
 
     private static string PresetPath(string instancesRoot, Guid instanceId, Guid presetId)
     {
-        var preset = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(instancesRoot, instanceId), "presets", presetId.ToString("D"));
+        var preset = LocalInstanceStore.ResolvePresetDirectory(LocalInstanceStore.ResolveInstanceDirectory(instancesRoot, instanceId), presetId);
         Safe(preset);
         if (!Directory.Exists(preset)) throw new InstanceException("HCSL-ADMIN-SOURCE", "The instance or preset no longer exists.");
         return preset;

@@ -105,6 +105,38 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (!list.Any(p => p.Id == d.SelectedPresetId)) throw new IOException("Selected preset is missing.");
         return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0, DirectoryName: Path.GetFileName(path));
     }
+    // Keep the stable preset ID in metadata; the legacy GUID path remains readable until explicitly migrated.
+    public static string ResolvePresetDirectory(string instanceDirectory, Guid presetId)
+    {
+        var parent = Path.Combine(instanceDirectory, "presets");
+        var legacy = Path.Combine(parent, Id(presetId));
+        Safe(parent);
+        if (!Directory.Exists(parent)) return legacy;
+        string? found = null;
+        foreach (var directory in Directory.EnumerateDirectories(parent))
+        {
+            var name = Path.GetFileName(directory);
+            if (name.StartsWith('.')) continue;
+            var isLegacy = Guid.TryParseExact(name, "D", out var directoryId);
+            if (isLegacy && directoryId != presetId) continue;
+            Safe(directory);
+            var manifest = Path.Combine(directory, "preset.json");
+            if (!isLegacy)
+            {
+                if (!File.Exists(manifest)) continue;
+                var preset = Read<PresetDefinition>(manifest);
+                if (preset.Id != presetId) continue;
+                if (preset.FormatVersion != 1 || preset.Revision < 1 ||
+                    !string.Equals(name, preset.Name, LocalPaths.Comparison))
+                    throw new InstanceException("HCSL-PRESET-DIRECTORY", "预设目录名称与预设元数据不匹配。");
+            }
+            if (found is not null)
+                throw new InstanceException("HCSL-PRESET-ID-CONFLICT", "多个目录声明了同一个预设 ID。");
+            found = directory;
+        }
+        return found ?? legacy;
+    }
+
     // Legacy directories are addressed by GUID. Named directories carry their stable identity in instance.json.
     public static string ResolveInstanceDirectory(string root, Guid id)
     {

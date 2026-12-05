@@ -46,7 +46,7 @@ public sealed class LocalPresetCfgStore : IPresetCfgStore
         var write = c.Action is not (PresetCfgAction.List or PresetCfgAction.Read);
         if (write && entry.Definition.Revision != c.InstanceRevision)
             throw new InstanceException("HCSL-INSTANCE-STALE", "Instance revision changed. Refresh before editing CFG.");
-        var preset = Path.Combine(instance, "presets", c.PresetId.ToString("D"));
+        var preset = LocalInstanceStore.ResolvePresetDirectory(instance, c.PresetId);
         var directory = Path.Combine(preset, "cfg"); Safe(directory);
         if (!Directory.Exists(directory)) throw new InstanceException("HCSL-CFG-DIRECTORY", "Preset CFG directory is missing.");
         if (c.Action == PresetCfgAction.List) return List(directory, c.Path);
