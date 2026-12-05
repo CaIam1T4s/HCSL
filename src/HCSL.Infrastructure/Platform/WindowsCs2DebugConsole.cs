@@ -85,7 +85,7 @@ public static class WindowsCs2DebugConsole
                 while (overlap > 0 && !previousRows.AsSpan(previousRows.Length - overlap).SequenceEqual(rows.AsSpan(0, overlap)))
                     overlap--;
                 foreach (var line in rows.Skip(overlap))
-                    if (line.Length != 0) report(line);
+                    if (line.Length != 0 && !string.Equals(line.TrimStart(), "status", StringComparison.Ordinal)) report(line);
                 previousRows = rows;
             }
 
@@ -104,8 +104,8 @@ public static class WindowsCs2DebugConsole
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
                 if (request != "status") continue;
-                CheckStatus();
-                report($"status 已响应 · {map} · 127.0.0.1:{port}");
+                Send(input, request);
+                report(request);
             }
             Send(input, "quit");
             var shutdown = Stopwatch.StartNew();
