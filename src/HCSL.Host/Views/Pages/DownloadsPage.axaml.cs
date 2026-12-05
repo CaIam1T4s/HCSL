@@ -87,8 +87,8 @@ public partial class DownloadsPage : UserControl
         TaskSteps.Steps.Clear();
         TaskSteps.Steps.Add(new StepperStep { Label = "准备下载工具" });
         TaskSteps.Steps.Add(new StepperStep { Label = "验证下载条件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = "更新服务端文件" });
         TaskSteps.Steps.Add(new StepperStep { Label = "校验服务端文件" });
+        TaskSteps.Steps.Add(new StepperStep { Label = "更新服务端文件" });
         TaskSteps.Steps.Add(new StepperStep { Label = "检查部署校验记录" });
         TaskSteps.CurrentIndex = 0;
         ProgressRegion.IsVisible = true;
@@ -172,8 +172,8 @@ public partial class DownloadsPage : UserControl
         {
             ProbeStage.Authenticating or ProbeStage.Authenticated or ProbeStage.WaitingForPassword or
                 ProbeStage.WaitingForGuardCode or ProbeStage.WaitingForMobileApproval => 1,
-            ProbeStage.DownloadingContent or ProbeStage.InstallingContent => 2,
-            ProbeStage.ValidatingContent => 3,
+            ProbeStage.ValidatingContent => 2,
+            ProbeStage.DownloadingContent or ProbeStage.InstallingContent => 3,
             ProbeStage.CheckingBaseline => TaskSteps.Steps.Count - 1,
             _ => TaskSteps.CurrentIndex
         };
