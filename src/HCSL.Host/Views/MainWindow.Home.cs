@@ -102,26 +102,32 @@ public partial class MainWindow
         shell.ExitInstanceScope();
     }
 
+    private GlassMenu? directoryMenu;
+
     private void BrowseDirectoriesInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
-        if (Servers is not { Busy: false, Server.Connected: true } model || model.Selected?.Entry.Definition is null) return;
-        if (BrowseDirectories.IsOpen) BrowseDirectories.IsOpen = false;
-        else BrowseDirectories.ShowAt(BrowseDirectoryAction);
-    }
+        if (Servers is not { Busy: false, Server.Connected: true } model || model.Selected?.Entry.Definition is not { } instance) return;
+        if (directoryMenu is { IsOpen: true } open) { open.Close(); return; }
+        var menu = directoryMenu = new GlassMenu { Placement = Avalonia.Controls.PlacementMode.RightEdgeAlignedBottom };
+        Avalonia.Automation.AutomationProperties.SetName(menu, "浏览实例目录");
+        Add("实例目录", LucideIconKind.FolderOpen, () => model.OpenInstanceDirectoryAsync(instance.Id));
+        Add("运行目录", LucideIconKind.Play, () => model.OpenRuntimeDirectoryAsync(instance.Id));
+        Add("当前预设 CFG", LucideIconKind.Settings, () => model.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"));
+        Add("日志目录", LucideIconKind.ScrollText, () => model.OpenInstanceDirectoryAsync(instance.Id, logs: true));
+        menu.Open(BrowseDirectoryAction, focusFirstItem: true);
 
-    private async void OpenInstanceFolderInvoked(object? sender, SidebarItemInvokedEventArgs e)
-    {
-        BrowseDirectories.IsOpen = false;
-        if (Servers is not { } model || model.Selected?.Entry.Definition is not { } instance) return;
-        var opened = e.Item.Key switch
+        void Add(string label, LucideIconKind icon, Func<Task<bool>> action)
         {
-            "instance" => await model.OpenInstanceDirectoryAsync(instance.Id),
-            "runtime" => await model.OpenRuntimeDirectoryAsync(instance.Id),
-            "cfg" => await model.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"),
-            "logs" => await model.OpenInstanceDirectoryAsync(instance.Id, logs: true),
-            _ => true
-        };
-        if (!opened) ShowInstanceNotification("无法打开目录", model.Error);
+            var item = new GlassMenuItem { Content = label, Icon = Lucide.Geometry(icon) };
+            item.Click += async (_, _) =>
+            {
+                menu.Close();
+                if (model.Selected?.Entry.Definition is not { } selected || selected.Id != instance.Id ||
+                    selected.SelectedPresetId != instance.SelectedPresetId) return;
+                if (!await action()) ShowInstanceNotification("无法打开目录", model.Error);
+            };
+            menu.Items.Add(item);
+        }
     }
 
     public void ShowInstanceNotification(string title, string? detail = null, ToastKind kind = ToastKind.Error) =>
