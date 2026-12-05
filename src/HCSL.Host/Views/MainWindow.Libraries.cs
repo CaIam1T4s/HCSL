@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using Avalonia.Controls.Documents;
 using HCSL.Infrastructure.Storage;
 using TKCode.Arc;
 
@@ -17,13 +19,13 @@ public partial class MainWindow
     {
         LibrarySidebar.IsVisible = visible;
         MainSidebar.IsVisible = !visible && !instanceScope;
-        DefaultInstancesPage.IsVisible = visible && selectedLibrary is null;
-        ExternalLibraryPage.IsVisible = visible && selectedLibrary is not null;
+        DefaultInstancesPage.IsVisible = visible;
         if (visible && !libraryButtonsReady) RebuildLibraryButtons();
     }
 
     private void RebuildLibraryButtons()
     {
+        if (!libraryButtonsReady) LibrarySidebar.LayoutUpdated += (_, _) => StyleLibraryPaths();
         libraryButtonsReady = true;
         LibrarySidebar.Resources[TKCode.Arc.DesignTokens.SidebarTokens.Key(TKCode.Arc.DesignTokens.SidebarTokenKind.RowHeight)] = 48d;
         var items = LibrarySidebar.Sections[0].Items;
@@ -49,6 +51,18 @@ public partial class MainWindow
         }, Avalonia.Threading.DispatcherPriority.Loaded);
 
         static string Format(string name, string? path) => path is null ? name : name + "\n" + path;
+    }
+
+    private void StyleLibraryPaths()
+    {
+        foreach (var label in LibrarySidebar.GetVisualDescendants().OfType<TextBlock>())
+        {
+            if (label.Text is not { } text || text.IndexOf('\n') is not (> 0 and var split)) continue;
+            if (!LibrarySidebar.Sections[0].Items.Any(item => item.Label == text)) continue;
+            label.Text = null;
+            var path = new Run(text[(split + 1)..]) { FontSize = Math.Max(9, label.FontSize - 2) };
+            label.Inlines = new InlineCollection { new Run(text[..split]), new LineBreak(), path };
+        }
     }
 
     private async void LibraryItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
@@ -88,20 +102,7 @@ public partial class MainWindow
             inspectedLibraries.Add(path);
             if (name is not null) libraryNames[path] = name;
         }
-        ExternalLibraryEntries.Children.Clear();
-        if (snapshot is not null)
-        {
-            ExternalLibraryEntries.Children.Add(new TextBlock { Text = "实例库预览（只读）", FontSize = 20 });
-            ExternalLibraryEntries.Children.Add(new TextBlock { Text = path, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-            if (snapshot.Instances.Length == 0)
-                ExternalLibraryEntries.Children.Add(new TextBlock { Text = "没有找到 HCSL 实例" });
-            foreach (var entry in snapshot.Instances)
-                ExternalLibraryEntries.Children.Add(new TextBlock
-                {
-                    Text = entry.Definition is { } definition ? $"{definition.Name} · {definition.GamePort}" : $"无法读取实例 · {entry.Error}",
-                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                });
-        }
+        DefaultInstancesPage.SetLibraryEntries(snapshot?.Instances);
         RebuildLibraryButtons();
         UpdateShellStatus();
     }

@@ -101,32 +101,41 @@ public partial class InstancesPage : UserControl
         CloseOverlays();
         Update();
     }
+    private HostInstanceItem[]? externalInstances;
+
+    internal void SetLibraryEntries(InstanceEntry[]? entries)
+    {
+        externalInstances = entries?.Select(entry => new HostInstanceItem(entry)).ToArray();
+        Update();
+    }
+
     private void Update()
     {
         if (Model is not { } model || shell is null) return;
+        var items = externalInstances is null ? model.Instances.ToArray() : externalInstances;
         updating = true;
         try
         {
             // Keep the toolbar's containers, focus and current expansion while its own list request is pending.
             if (!refreshing)
             {
-                CreateButton.IsVisible = !operating && model.CanCreate;
-                RefreshButton.IsVisible = !operating && !model.Busy;
-                SortButton.IsVisible = !operating && !model.Busy && model.Instances.Count > 0;
+                CreateButton.IsVisible = externalInstances is null && !operating && model.CanCreate;
+                RefreshButton.IsVisible = externalInstances is null && !operating && !model.Busy;
+                SortButton.IsVisible = !operating && !model.Busy && items.Length > 0;
                 ToolbarActions.IsVisible = RefreshButton.IsVisible || CreateButton.IsVisible || SortButton.IsVisible;
                 ToolbarActions.DefaultExpandedItem = SortButton.IsVisible ? SortButton : CreateButton.IsVisible ? CreateButton : RefreshButton;
             }
             // IsDisabled blocks duplicate activation but, unlike IsEnabled/IsVisible, does not discard focus.
             RefreshButton.IsDisabled = CreateButton.IsDisabled = SortButton.IsDisabled = refreshing;
             LoadingRegion.IsLoading = refreshing;
-            foreach (var item in model.Instances)
+            foreach (var item in items)
             {
                 if (!rows.TryGetValue(item.Entry.Id, out var row)) rows[item.Entry.Id] = row = new(item);
-                row.Update(item, model, shell.StartupInstanceId, operating);
+                row.Update(item, model, externalInstances is null ? shell.StartupInstanceId : null, operating || externalInstances is not null);
             }
-            foreach (var id in rows.Keys.Where(id => model.Instances.All(i => i.Entry.Id != id) && visibleRows.All(r => r.Id != id)).ToArray()) rows.Remove(id);
+            foreach (var id in rows.Keys.Where(id => items.All(i => i.Entry.Id != id) && visibleRows.All(r => r.Id != id)).ToArray()) rows.Remove(id);
             var query = (Search.Text ?? "").Trim();
-            var filtered = model.Instances.Select(i => rows[i.Entry.Id])
+            var filtered = items.Select(i => rows[i.Entry.Id])
                 .Where(r => (r.Name + " " + r.Subtitle).Contains(query, StringComparison.CurrentCultureIgnoreCase));
             var ordered = sortMode switch
             {
@@ -185,8 +194,8 @@ public partial class InstancesPage : UserControl
             InstanceChoices.SelectedItem = visibleRows.FirstOrDefault(r => r.IsPresent && r.Id == shell.StartupInstanceId);
             InstanceChoices.IsVisible = visibleRows.Count > 0;
             Empty.IsVisible = visibleRows.Count == 0;
-            Empty.Title = model.Instances.Count == 0 ? "暂无实例" : "没有匹配的实例";
-            Empty.Description = model.Instances.Count == 0 ? "创建一个实例以开始使用。" : "尝试其他名称、预设或端口，或清除搜索。";
+            Empty.Title = items.Length == 0 ? "暂无实例" : "没有匹配的实例";
+            Empty.Description = items.Length == 0 ? externalInstances is null ? "创建一个实例以开始使用。" : "此库中没有可显示的实例。" : "尝试其他名称、预设或端口，或清除搜索。";
             if (pendingDelete is { } target && Current(target.Id)?.Revision != target.Revision)
             {
                 DeletePopover.IsOpen = false;

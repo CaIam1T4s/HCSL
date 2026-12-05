@@ -116,9 +116,6 @@
             <pages:InstanceAdminsPage x:Name="PresetAdmins" IsVisible="{Binding IsPresetAdmins}"/>
           </Grid>
           <pages:InstancesPage x:Name="DefaultInstancesPage" IsVisible="{Binding IsInstances}"/>
-          <ScrollViewer x:Name="ExternalLibraryPage" IsVisible="False" Padding="24">
-            <StackPanel x:Name="ExternalLibraryEntries" Spacing="12"/>
-          </ScrollViewer>
           <pages:DownloadsPage x:Name="Downloads" IsVisible="{Binding IsDownloadWorkspace}"/>
           <pages:SettingsPage x:Name="SettingsPageView" IsVisible="{Binding IsSettings}"/>
           </Grid>
