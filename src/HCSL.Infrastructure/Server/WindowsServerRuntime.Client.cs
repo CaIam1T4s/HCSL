@@ -24,16 +24,27 @@ public sealed partial class WindowsServerRuntime
         var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
         var path = LocalInstanceStore.ResolvePresetDirectory(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
         var pool = LocalPresetMapPoolStore.ReadForDeployment(Path.Combine(path, "maps.json")).Maps;
-        var singleStartupMap = pool is [{ Kind: ServerMapKind.Standard } map] &&
-            string.Equals(map.Value, preset.Map, StringComparison.OrdinalIgnoreCase);
-        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback || entry.HasPassword ||
-            preset.MapKind != ServerMapKind.Standard || !ServerMapRules.TryValidateStandard(preset.Map) ||
-            preset.GameType != 0 || preset.GameMode != 1 ||
-            RuntimeDeploymentService.HasClientPluginSelection(path, lease.Layout.LibraryRoot) ||
-            (pool.Length != 0 && !singleStartupMap))
-            throw new DeploymentException("HCSL-DEPLOY-CLIENT-CONFIG", "客户端实例仅支持回环、无密码、默认竞技模式、无插件；图池可留空或只包含当前普通启动地图，不支持轮换。");
+        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
+            throw ClientConfigError("网络访问：请将客户端实例的网络访问改为本机回环。");
+        if (entry.HasPassword)
+            throw ClientConfigError("入服密码：客户端实例不支持入服密码，请清除密码后重试。");
+        if (preset.MapKind != ServerMapKind.Standard)
+            throw ClientConfigError("启动地图：客户端实例不支持 Workshop 启动地图，请选择普通地图。");
+        if (!ServerMapRules.TryValidateStandard(preset.Map))
+            throw ClientConfigError("启动地图：普通地图名称无效，请重新选择启动地图。");
+        if (preset.GameType != 0 || preset.GameMode != 1)
+            throw ClientConfigError("游戏模式：客户端实例仅支持默认竞技模式，请在当前预设中切换为竞技模式。");
+        if (pool.Length > 1)
+            throw ClientConfigError($"地图池：当前有 {pool.Length} 张地图，不支持轮换。请清空地图池或只保留启动地图 {preset.Map}。");
+        if (pool is [var map] && (map.Kind != ServerMapKind.Standard ||
+            !string.Equals(map.Value, preset.Map, StringComparison.OrdinalIgnoreCase)))
+            throw ClientConfigError($"地图池：唯一的条目不是当前普通启动地图 {preset.Map}。请清空地图池或改为该地图。");
+        if (RuntimeDeploymentService.HasClientPluginSelection(path, lease.Layout.LibraryRoot))
+            throw ClientConfigError("插件：当前预设启用了框架或插件，请在预设中禁用；无需卸载共享插件。");
         return preset;
     }
+
+    private static DeploymentException ClientConfigError(string message) => new("HCSL-DEPLOY-CLIENT-CONFIG", message);
 
     private static DeploymentReceipt DeployClient(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct)
     {
