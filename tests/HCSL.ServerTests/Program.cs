@@ -30,6 +30,12 @@ if (only is null or "network")
     if (only is "network") { Console.WriteLine("PASS only network"); return 0; }
 }
 
+if (only is "instance-password")
+{
+    HCSL.ServerTests.InstancePasswordTests.Run();
+    return 0;
+}
+
 if (only is null or "instance")
 {
     await HCSL.ServerTests.HostInstanceCrudTests.RunAsync();
@@ -104,7 +110,7 @@ if (only is null or "controller")
 
 if (only is not null && only is not "daemon")
 {
-    Console.Error.WriteLine($"Unknown test section '{only}'. Use maps, network, instance, cfg, plugins, players, frameworks, framework-catalog, dev, console, controller, daemon or all.");
+    Console.Error.WriteLine($"Unknown test section '{only}'. Use maps, network, instance, instance-password, cfg, plugins, players, frameworks, framework-catalog, dev, console, controller, daemon or all.");
     return 2;
 }
 

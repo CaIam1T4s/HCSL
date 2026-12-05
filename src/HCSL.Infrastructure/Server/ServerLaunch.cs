@@ -76,7 +76,7 @@ internal static class ServerPreparation
             var startupMap = plan.RotationCollection ?? preset.Map;
             var startupKind = plan.RotationCollection is null ? preset.MapKind : ServerMapKind.WorkshopCollection;
             CheckMemory(options.AllowLowMemory);
-            password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), plan.PresetId.ToString("D"));
+            password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), plan.PresetId);
             var launch = new ServerLaunch(lease, plan.RuntimePath, startupMap, "/bin/bash",
                 [Path.Combine(plan.RuntimePath, "game/cs2.sh"), "-dedicated", "-console", "-insecure", "-port", entry.Definition.GamePort.ToString(),
                  "+sv_lan", "1", "+game_type", preset.GameType.ToString(), "+game_mode", preset.GameMode.ToString(), "+servercfgfile", InstancePasswordConfig.ExecName, .. mapArgs], ports, access, password) { Preset = new(preset.Id, preset.Revision, preset.Name, startupMap, startupKind), ReadinessProfile = plan.FrameworkReadiness, GamePort = entry.Definition.GamePort };

@@ -20,7 +20,7 @@ public static class InstancePasswordTests
             var entry = store.Execute(workspace, new(InstanceAction.Create, Name: "Private server")).Instances.Single();
             var id = entry.Id;
             var revision = entry.Definition!.Revision;
-            var instance = Path.Combine(workspace.DataRoot, "instances", id.ToString("D"));
+            var instance = Path.Combine(workspace.DataRoot, "instances", "Private server");
             var preset = entry.Definition.SelectedPresetId;
             var command = new InstanceCommand(InstanceAction.SetPassword, id, Revision: revision, Password: "test pass?#% 世界");
             Check(!command.ToString().Contains("test pass"), "command debug representation exposed secret");
@@ -36,18 +36,18 @@ public static class InstancePasswordTests
             Check(revealed.RevealedPassword == "test pass?#% 世界", "reveal did not return the stored password");
             Check(store.Execute(workspace, new(InstanceAction.List)).RevealedPassword is null, "list request carried the password");
             Check(InstancePasswordConfig.Read(instance) == "test pass?#% 世界", "secret changed during encoding");
-            using (var binding = InstancePasswordConfig.Bind(instance, preset.ToString("D")))
+            var link = Path.Combine(instance, "presets", "Default", "cfg", InstancePasswordConfig.ExecName);
+            using (var binding = InstancePasswordConfig.Bind(instance, preset))
             {
-                var link = Path.Combine(instance, "presets", preset.ToString("D"), "cfg", InstancePasswordConfig.ExecName);
                 Check(new FileInfo(link).LinkTarget == source, "config not instance-owned");
                 Check(File.ReadAllText(link).Contains("exec server.cfg\nsv_password \"test pass?#% 世界\""), "password not applied after normal server cfg");
                 Check(binding.Redact("echo test pass?#% 世界") == "echo [redacted]", "log redaction failed");
                 // Even a leftover generated reference must never be copied into a new preset.
                 entry = store.Execute(workspace, new(InstanceAction.CopyPreset, id, preset, revision, Name: "Other rules")).Instances.Single();
-                var copied = entry.Presets.Single(p => p.Id != preset);
-                Check(!File.Exists(Path.Combine(instance, "presets", copied.Id.ToString("D"), "cfg", InstancePasswordConfig.ExecName)), "preset copy retained a private reference");
+                Check(new FileInfo(Path.Combine(instance, "presets", "Other rules", "cfg", InstancePasswordConfig.ExecName)).LinkTarget is null,
+                    "preset copy retained a private reference");
             }
-            Check(!File.Exists(Path.Combine(instance, "presets", preset.ToString("D"), "cfg", InstancePasswordConfig.ExecName)), "normal cleanup left generated reference");
+            Check(new FileInfo(link).LinkTarget is null, "normal cleanup left generated reference");
             var other = entry.Presets.Single(p => p.Id != preset);
             entry = store.Execute(workspace, new(InstanceAction.SelectPreset, id, other.Id, entry.Definition!.Revision)).Instances.Single();
             Check(entry.HasPassword && InstancePasswordConfig.Read(instance) == "test pass?#% 世界", "changing preset changed instance password");

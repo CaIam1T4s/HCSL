@@ -54,13 +54,11 @@ internal static class InstancePasswordConfig
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }
-    internal static Binding Bind(string instance, string presetId)
+    internal static Binding Bind(string instance, Guid presetId)
     {
         var secret = Read(instance);
         if (!File.Exists(FilePath(instance))) Write(instance, "");
-        var cfg = Path.Combine(instance, "presets", presetId, "cfg");
-        LocalPaths.RejectLink(Path.Combine(instance, "presets"));
-        LocalPaths.RejectLink(Path.Combine(instance, "presets", presetId));
+        var cfg = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(instance, presetId), "cfg");
         LocalPaths.RejectLink(cfg);
         var link = Path.Combine(cfg, ExecName);
         var target = FilePath(instance);

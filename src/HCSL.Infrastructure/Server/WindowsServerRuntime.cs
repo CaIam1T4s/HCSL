@@ -151,7 +151,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
             entry.Presets.FirstOrDefault(p => p.Id == plan.PresetId && p.Revision == plan.PresetRevision) is not { } preset)
             throw new ServerException("HCSL-SERVER-PRESET", "The preset changed before startup.");
         using var password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot,
-            options.InstanceId), plan.PresetId.ToString("D"));
+            options.InstanceId), plan.PresetId);
         var game = Path.Combine(plan.RuntimePath, "game");
         var executable = Path.Combine(game, "bin", "win64", "cs2.exe");
         LocalPaths.RejectLink(executable);
