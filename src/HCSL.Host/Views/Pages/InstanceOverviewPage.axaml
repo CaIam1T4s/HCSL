@@ -65,7 +65,7 @@
           </arc:SettingsRow>
 
           <arc:SettingsRow x:Name="DeleteRow" Header="删除实例">
-            <arc:HoldToConfirm x:Name="DeleteConfirm" Label="长按删除实例" ConfirmedLabel="正在删除…"
+            <arc:HoldToConfirm x:Name="DeleteConfirm" Label="长按永久删除实例" ConfirmedLabel="正在删除…"
                                Height="{arc:ArcDesignTokenResource Space8}" MinHeight="0"
                                HoldDuration="0:0:1" Tone="Danger" Confirmed="DeleteInstance"/>
           </arc:SettingsRow>

@@ -162,7 +162,7 @@
           <Setter Property="BorderThickness" Value="0"/>
         </Style>
       </arc:Popover.Styles>
-      <arc:HoldToConfirm x:Name="DeleteConfirm" Label="长按删除实例" ConfirmedLabel="正在删除…"
+      <arc:HoldToConfirm x:Name="DeleteConfirm" Label="长按永久删除实例" ConfirmedLabel="正在删除…"
                          Tone="Danger" Confirmed="ConfirmDelete" HorizontalAlignment="Left"
                          AutomationProperties.HelpText="删除后无法恢复"/>
     </arc:Popover>

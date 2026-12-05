@@ -42,7 +42,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (command.Action is InstanceAction.Create or InstanceAction.CreatePreset or InstanceAction.CopyPreset &&
             JsonSerializer.SerializeToUtf8Bytes(Catalog(root), InstanceSizeJsonContext.Default.InstanceCatalog).Length > 16000)
             throw new InstanceException("HCSL-INSTANCE-LIMIT", "Catalog capacity reached; paginated management is not implemented yet.");
-        Mutate(root, command);
+        Mutate(root, lease.Layout.RuntimeRoot, command);
         return Catalog(root) with { ConnectionAddresses = LocalServerAddresses.Discover() };
     }
     /// <summary>Read-only bind address of one instance, without taking the lease a live run holds.
@@ -350,7 +350,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         throw new InstanceException("HCSL-INSTANCE-CLIENT-UNSUPPORTED", "仅 Windows Debug 版可以创建客户端实例。");
     }
 
-    private static void Mutate(string root, InstanceCommand c)
+    private static void Mutate(string root, string runtimeRoot, InstanceCommand c)
     {
         if (c.Action == InstanceAction.Create)
         {
@@ -381,7 +381,22 @@ public sealed class LocalInstanceStore : IInstanceStore
             // independently of preset selection and without forcing a 70GB redeploy.
             return;
         }
-        if (c.Action == InstanceAction.Delete) { Recycle(root, path); return; }
+        if (c.Action == InstanceAction.Delete)
+        {
+            var runtime = ResolveRuntimeDirectory(root, runtimeRoot, d.Id);
+            Safe(runtimeRoot);
+            Safe(runtime);
+            var running = Path.Combine(runtime, ".hcsl-running.json");
+            Safe(running);
+            if (File.Exists(running))
+                throw new InstanceException("HCSL-INSTANCE-RUNNING", "请先停止或恢复此实例，再删除。");
+            // Remove the runtime first so a failed removal leaves the instance registered.
+            // Directory.Delete does not descend into directory junctions or symbolic links.
+            // Do not clear read-only attributes: client VPKs can share them with Steam.
+            if (Directory.Exists(runtime)) Directory.Delete(runtime, recursive: true);
+            Directory.Delete(path, recursive: true);
+            return;
+        }
         if (c.Action == InstanceAction.Update)
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!, d.Id); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);

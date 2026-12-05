@@ -17,6 +17,24 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "delete-instance"])
+    {
+        var first = Run(new(InstanceAction.Create, Name: "Practice")).Instances.Single();
+        var sibling = Run(new(InstanceAction.Create, Name: "Keep", GamePort: 27016)).Instances.Single(e => e.Id != first.Id);
+        var instance = eDirectory(first.Id);
+        var runtime = Path.Combine(instance, "runtime");
+        Directory.CreateDirectory(runtime);
+        var marker = Path.Combine(runtime, ".hcsl-running.json");
+        File.WriteAllText(marker, "fixture");
+        var delete = new InstanceCommand(InstanceAction.Delete, first.Id, Revision: first.Definition!.Revision);
+        Reject("HCSL-INSTANCE-RUNNING", () => Run(delete));
+        File.Delete(marker);
+        Run(delete);
+        Check(!Directory.Exists(instance) && Entry().Id == sibling.Id && Directory.Exists(eDirectory(sibling.Id)),
+            "delete must remove only the target instance and its runtime");
+        Console.WriteLine("PASS permanent instance deletion preserves sibling and rejects a marked runtime");
+        return 0;
+    }
     if (args is ["--only", "named-directory"])
     {
         var first = Run(new(InstanceAction.Create, Name: "Practice")).Instances.Single();
@@ -203,11 +221,12 @@ try
         Check(Directory.GetDirectories(Path.Combine(instance, "backups"), "layout-v1-*").Length == 1, "old data not archived");
         Run(new(InstanceAction.MigrateLayout, e.Id, Revision: e.Definition.Revision));
     });
-    Test("deleting instance preserves all data in recycle area", () =>
+    Test("deleting an instance removes its directory permanently", () =>
     {
-        var e = Entry(); Run(new(InstanceAction.Delete, e.Id, Revision: e.Definition!.Revision));
+        var e = Entry(); var directory = eDirectory(e.Id);
+        Run(new(InstanceAction.Delete, e.Id, Revision: e.Definition!.Revision));
         Check(Run(new(InstanceAction.List)).Instances.Length == 0, "instance still active");
-        Check(Directory.GetFiles(Path.Combine(workspace.DataRoot, "instances", ".trash"), "instance.json", SearchOption.AllDirectories).Length == 1, "instance data lost");
+        Check(!Directory.Exists(directory), "instance directory remains");
     });
     Console.WriteLine($"{count} instance test groups passed."); return 0;
 }
