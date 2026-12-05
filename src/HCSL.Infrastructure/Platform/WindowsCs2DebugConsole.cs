@@ -26,7 +26,12 @@ public static class WindowsCs2DebugConsole
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == port))
             throw new IOException($"测试端口 UDP {port} 已被占用。");
 
-        var command = new StringBuilder($"\"{executable}\" -dedicated -console -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +game_type 0 +game_mode 1 +map {map}");
+        var nativePath = Path.Combine(game, "csgo", "console.log");
+        HCSL.Infrastructure.Storage.LocalPaths.RejectLink(Path.GetDirectoryName(nativePath)!);
+        HCSL.Infrastructure.Storage.LocalPaths.RejectLink(nativePath);
+        if (File.Exists(nativePath)) File.Move(nativePath, logPath + ".previous-native.log");
+        using var nativeLog = new NativeConsoleLog(nativePath);
+        var command = new StringBuilder($"\"{executable}\" -dedicated -console -condebug -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +game_type 0 +game_mode 1 +map {map}");
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
         if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
@@ -51,8 +56,17 @@ public static class WindowsCs2DebugConsole
             input = OpenConsole("CONIN$");
             output = OpenConsole("CONOUT$");
             string[] previousRows = [];
+            var outputProbe = Stopwatch.StartNew();
+            var useScreen = false;
             void PublishConsole()
             {
+                if (!useScreen)
+                {
+                    var available = nativeLog.Pump(report);
+                    if (available || outputProbe.Elapsed < TimeSpan.FromSeconds(8)) return;
+                    useScreen = true;
+                    report("HCSL: 未收到 CS2 原生日志，改用控制台缓冲区采集。");
+                }
                 if (!GetConsoleScreenBufferInfo(output, out var info)) throw NativeError("无法读取 CS2 控制台位置");
                 // The cursor row may still be written to; publish only complete rows.
                 var width = (int)info.Size.X;
@@ -101,6 +115,7 @@ public static class WindowsCs2DebugConsole
                 catch (IOException) when (process.HasExited) { break; }
             }
             if (!process.HasExited) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
+            if (!useScreen) nativeLog.Pump(report, flush: true);
             if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
             if (exit != 0) throw new ClientExitException(unchecked((int)exit));
             return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
@@ -136,6 +151,57 @@ public static class WindowsCs2DebugConsole
                 CloseHandle(child.Process);
             }
         }
+    }
+
+    private sealed class NativeConsoleLog(string path) : IDisposable
+    {
+        private StreamReader? reader;
+        private readonly StringBuilder line = new();
+        private readonly char[] buffer = new char[4096];
+        private bool hasOutput;
+        private bool truncated;
+
+        internal bool Pump(Action<string> report, bool flush = false)
+        {
+            if (reader is null)
+            {
+                if (!File.Exists(path)) return false;
+                HCSL.Infrastructure.Storage.LocalPaths.RejectLink(path);
+                reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete));
+            }
+            for (int blocks = 0, count; (flush || blocks < 64) && (count = reader.Read(buffer, 0, buffer.Length)) > 0; blocks++)
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var character = buffer[i];
+                    if (character == '\n')
+                    {
+                        Emit();
+                    }
+                    else if (!char.IsControl(character) || character == '\t')
+                    {
+                        if (line.Length < 2048) line.Append(character);
+                        else truncated = true;
+                    }
+                }
+            }
+            if (flush && line.Length > 0) Emit();
+            return hasOutput;
+
+            void Emit()
+            {
+                if (line.Length > 0)
+                {
+                    report(line.ToString() + (truncated ? " [truncated]" : ""));
+                    hasOutput = true;
+                }
+                line.Clear();
+                truncated = false;
+            }
+        }
+
+        public void Dispose() => reader?.Dispose();
     }
 
     private static nint OpenConsole(string name)

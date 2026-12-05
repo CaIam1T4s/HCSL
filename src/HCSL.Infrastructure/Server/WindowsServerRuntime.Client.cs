@@ -154,7 +154,7 @@ public sealed partial class WindowsServerRuntime
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
                 if (!loadingReported && !ready.Task.IsCompleted &&
-                    line.StartsWith("CNetworkGameServerBase::SetServerState (", StringComparison.Ordinal) &&
+                    line.Contains("CNetworkGameServerBase::SetServerState (", StringComparison.Ordinal) &&
                     line.EndsWith(" -> ss_loading)", StringComparison.Ordinal))
                 {
                     loadingReported = true;
