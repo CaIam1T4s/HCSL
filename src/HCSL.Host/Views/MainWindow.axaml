@@ -59,6 +59,9 @@
               </StackPanel>
               </arc:Sidebar.Footer>
             </arc:Sidebar>
+            <ScrollViewer x:Name="LibrarySidebar" IsVisible="False" Margin="12,16">
+              <StackPanel x:Name="LibraryButtons" Spacing="8"/>
+            </ScrollViewer>
             <!-- 实例管理 is a scope of its own: it replaces the whole navigation instead of nesting under it. The back
                  button and the instance name live in the title bar, so the sidebar starts with the section list. -->
             <arc:Sidebar x:Name="InstanceSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
@@ -110,7 +113,10 @@
             <pages:PresetPluginsPage IsVisible="{Binding IsPresetPlugins}"/>
             <pages:InstanceAdminsPage x:Name="PresetAdmins" IsVisible="{Binding IsPresetAdmins}"/>
           </Grid>
-          <pages:InstancesPage IsVisible="{Binding IsInstances}"/>
+          <pages:InstancesPage x:Name="DefaultInstancesPage" IsVisible="{Binding IsInstances}"/>
+          <ScrollViewer x:Name="ExternalLibraryPage" IsVisible="False" Padding="24">
+            <StackPanel x:Name="ExternalLibraryEntries" Spacing="12"/>
+          </ScrollViewer>
           <pages:DownloadsPage x:Name="Downloads" IsVisible="{Binding IsDownloadWorkspace}"/>
           <pages:SettingsPage x:Name="SettingsPageView" IsVisible="{Binding IsSettings}"/>
           </Grid>

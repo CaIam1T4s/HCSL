@@ -97,6 +97,7 @@ public partial class MainWindow
     private void LeaveInstanceScope(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not ShellViewModel shell) return;
+        if (shell.IsInstances) { shell.NavigateCommand.Execute("home"); return; }
         if (shell.IsPresetScope) { shell.ExitPresetScope(); return; }
         shell.ExitInstanceScope();
     }
@@ -140,12 +141,14 @@ public partial class MainWindow
         var shell = DataContext as ShellViewModel;
         var scopedName = shell?.IsInstance == true ? shellServers?.Selected?.Entry.Definition?.Name : null;
         var inScope = scopedName is { Length: > 0 };
-        ScopeBackButton.IsVisible = inScope;
-        ScopeTitleText.IsVisible = inScope;
-        ScopeTitleText.Text = !inScope ? ""
+        var browsingLibraries = shell?.IsInstances == true;
+        UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
+        ScopeBackButton.IsVisible = inScope || browsingLibraries;
+        ScopeTitleText.IsVisible = inScope || browsingLibraries;
+        ScopeTitleText.Text = browsingLibraries ? "实例列表" : !inScope ? ""
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
-        if (ShellTitleBar.Title != (inScope ? "" : BaseTitle)) ShellTitleBar.Title = inScope ? "" : BaseTitle;
+        if (ShellTitleBar.Title != (inScope || browsingLibraries ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries ? "" : BaseTitle;
         if (inScope != (ShellTitleBar.Icon is null))
             ShellTitleBar.Icon = inScope ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;

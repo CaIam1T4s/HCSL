@@ -146,6 +146,14 @@ public sealed class LocalInstanceStore : IInstanceStore
         { return null; }
     }
 
+    public static InstanceCatalog InspectLibrary(string library)
+    {
+        var root = Path.Combine(Path.GetFullPath(library), "instances");
+        for (var current = new DirectoryInfo(root); current is not null; current = current.Parent)
+            LocalPaths.RejectLink(current.FullName);
+        return Directory.Exists(root) ? Catalog(root) : new InstanceCatalog([]);
+    }
+
     private static InstanceCatalog Catalog(string root)
     {
         var entries = new List<InstanceEntry>();
