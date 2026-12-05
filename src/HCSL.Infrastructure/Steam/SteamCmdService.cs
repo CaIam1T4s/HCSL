@@ -71,6 +71,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
             (stage, message, percent, transfer) => Report(stage, message, percent, transfer));
         Cs2Installation? installation = null;
         var commandMayHaveRun = false;
+        var processStopped = false;
         SteamCmdResult Result(SteamCmdStage stage, string code, int? exit = null)
         {
             Report(stage, code);
@@ -202,6 +203,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
             try
             {
                 if (process is not null) await StopAsync(process, job, group);
+                processStopped = true;
                 if (stdout is not null && stderr is not null)
                     await Task.WhenAll(stdout, stderr).WaitAsync(TimeSpan.FromSeconds(10));
                 if (interactionTask is not null) await FinishInteractionAsync(interactionTask, ignoreFailure: true);
@@ -223,7 +225,7 @@ public sealed class SteamCmdService(string? windowsGateAssembly = null, HttpClie
         }
         finally
         {
-            installation?.Finish(cancellationToken.IsCancellationRequested, commandMayHaveRun);
+            installation?.Finish(cancellationToken.IsCancellationRequested, commandMayHaveRun, processStopped);
             inputStop.Cancel();
             job?.Dispose();
             process?.Dispose();

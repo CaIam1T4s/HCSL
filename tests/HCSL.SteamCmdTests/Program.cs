@@ -33,7 +33,30 @@ if (args is ["--only", "install-cancel-before-command"])
             if (JsonSerializer.Deserialize(File.ReadAllText(metadata), type) != expected)
                 throw new Exception("Cancellation did not preserve the correct installation state.");
         }
-        Console.WriteLine("PASS SteamCMD cancellation preserves prior install state before command delivery");
+        var content = Path.Combine(lease.Layout.ServerRoot, "game", "pak01.vpk");
+        var manifest = Path.Combine(lease.Layout.ServerRoot, "steamapps", "appmanifest_730.acf");
+        Directory.CreateDirectory(Path.GetDirectoryName(content)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
+        const string readyManifest = "\"appid\" \"730\"\n\"StateFlags\" \"4\"\n\"buildid\" \"27045800\"";
+        File.WriteAllText(manifest, readyManifest);
+        foreach (var change in new[] { "none", "mtime", "added", "deleted", "manifest", "not-stopped" })
+        {
+            File.WriteAllText(metadata, JsonSerializer.Serialize(ready, type));
+            File.WriteAllText(content, "fixture");
+            var validation = new Cs2Installation(lease.Layout);
+            validation.Begin(validation: true);
+            if (change == "mtime") File.SetLastWriteTimeUtc(content, File.GetLastWriteTimeUtc(content).AddMinutes(1));
+            if (change == "added") File.WriteAllText(content + ".new", "new");
+            if (change == "deleted") File.Delete(content);
+            if (change == "manifest") File.WriteAllText(manifest, readyManifest.Replace("27045800", "27045801"));
+            validation.Finish(cancelled: true, commandMayHaveRun: true, stopped: change != "not-stopped");
+            var expected = change == "none" ? ready : ready with { Status = "ValidationInterrupted" };
+            if (JsonSerializer.Deserialize(File.ReadAllText(metadata), type) != expected)
+                throw new Exception($"Unexpected installation state after cancelled validation: {change}.");
+            File.Delete(content + ".new");
+            File.WriteAllText(manifest, readyManifest);
+        }
+        Console.WriteLine("PASS cancelled validation retains Ready only when original content timestamps and build still match");
     }
     finally { Directory.Delete(fixtureRoot, recursive: true); }
     return 0;
