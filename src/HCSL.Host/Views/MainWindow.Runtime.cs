@@ -47,7 +47,7 @@ public partial class MainWindow
             return;
         }
         var idle = !starting && m.Server.Connected && !m.Busy;
-        start.IsEnabled = idle && !m.Server.Active && HomeLaunchPage.CanLaunchSelected;
+        start.IsEnabled = idle && !m.DownloadsInProgress && m.Server.CanStart;
         console.IsEnabled = idle;
         start.IsVisible = true;
         console.IsVisible = m.Server.Connected;
@@ -108,10 +108,16 @@ public partial class MainWindow
 
     private async Task RunStartAsync()
     {
-        if (starting || !HomeLaunchPage.CanLaunchSelected || Servers is not { } m || m.Selected?.Entry.Definition is not { } d) return;
+        if (starting || Servers is not { } m || m.Selected?.Entry.Definition is not { } d) return;
         starting = true;
         try
         {
+            if (await HomeLaunchPage.PrepareLaunchAsync() is { } issue)
+            {
+                ShowInstanceNotification("暂时无法启动实例", issue);
+                return;
+            }
+            if (m.Selected?.Entry.Id != d.Id) return;
             if (d.ClientExecutable is not null && !ClientStartupNoticePreference.IsAcknowledged())
             {
                 var notice = new StackPanel { Spacing = 12, MaxWidth = 420 };

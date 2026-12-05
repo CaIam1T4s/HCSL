@@ -142,9 +142,32 @@ public partial class HomePage : UserControl
             m.Server.Connected && !m.Busy && !reading && !editing)
         {
             var key = (instance.Id, preset.Id, preset.Revision);
-            if (loaded != key) _ = ReadPoolAsync();
+            if (loaded != key) _ = BeginPoolReadAsync();
         }
     }
+
+    private Task? poolRead;
+
+    internal void InvalidateLaunchPool()
+    {
+        loaded = null;
+        generation++;
+        Update();
+    }
+
+    internal async Task<string?> PrepareLaunchAsync()
+    {
+        if (model?.Selected?.Entry.Definition is not { } instance || CurrentPreset is not { } preset)
+            return "请先选择实例和预设。";
+        var key = (instance.Id, preset.Id, preset.Revision);
+        if (poolRead is { IsCompleted: false } pending) await pending;
+        if (model?.Selected?.Entry.Definition is not { } current || current.Id != instance.Id || CurrentPreset?.Revision != preset.Revision || CurrentPreset?.Id != preset.Id)
+            return "实例或预设已切换，请重试。";
+        if (loaded != key || failure is not null) await BeginPoolReadAsync();
+        return CanLaunchSelected ? null : failure ?? "当前启动地图不可用或实例正忙，请检查预设后重试。";
+    }
+
+    private Task BeginPoolReadAsync() => reading ? poolRead ?? Task.CompletedTask : poolRead = ReadPoolAsync();
 
     private async Task ReadPoolAsync()
     {
@@ -168,7 +191,7 @@ public partial class HomePage : UserControl
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
         { if (ticket == generation) failure = e.Message; }
-        finally { reading = false; if (ticket == generation) Update(); }
+        finally { reading = false; Update(); }
     }
 
     private async Task SelectPresetAsync(PresetDefinition preset)
@@ -242,5 +265,5 @@ public partial class HomePage : UserControl
         ConfigurationPopover.IsOpen = false;
         (DataContext as ShellViewModel)?.OpenInstanceSection("pools");
     }
-    private async void RetryPool(object? sender, RoutedEventArgs e) => await ReadPoolAsync();
+    private async void RetryPool(object? sender, RoutedEventArgs e) => await BeginPoolReadAsync();
 }

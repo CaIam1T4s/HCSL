@@ -118,6 +118,7 @@ public partial class MainWindow
                 return;
             }
         }
+        if (selectedLibrary != path) HomeLaunchPage.InvalidateLaunchPool();
         selectedLibrary = path;
         if (path is not null && !inspectedLibraries.Contains(path))
         {
