@@ -50,7 +50,32 @@ public static class WindowsCs2DebugConsole
             }
             input = OpenConsole("CONIN$");
             output = OpenConsole("CONOUT$");
-            if (!WaitForText(process, output, "ss_loading -> ss_active", TimeSpan.FromSeconds(60)))
+            string[] previousRows = [];
+            void PublishConsole()
+            {
+                if (!GetConsoleScreenBufferInfo(output, out var info)) throw NativeError("无法读取 CS2 控制台位置");
+                // The cursor row may still be written to; publish only complete rows.
+                var width = (int)info.Size.X;
+                var end = (int)info.Cursor.Y;
+                if (width <= 0 || end <= 0) return;
+                var first = Math.Max(0, end - Math.Min(512, 159999 / width));
+                var length = (end - first) * width;
+                if (length <= 0) return;
+                var buffer = new StringBuilder(length + 1);
+                if (!ReadConsoleOutputCharacter(output, buffer, (uint)length, first << 16, out var count))
+                    throw NativeError("无法读取 CS2 控制台输出");
+                var text = buffer.ToString();
+                var rows = Enumerable.Range(0, Math.Min(text.Length, (int)count) / width)
+                    .Select(row => text.Substring(row * width, width).TrimEnd(' ', '\0')).ToArray();
+                var overlap = Math.Min(previousRows.Length, rows.Length);
+                while (overlap > 0 && !previousRows.AsSpan(previousRows.Length - overlap).SequenceEqual(rows.AsSpan(0, overlap)))
+                    overlap--;
+                foreach (var line in rows.Skip(overlap))
+                    if (line.Length != 0) report(line);
+                previousRows = rows;
+            }
+
+            if (!WaitForText(process, output, "ss_loading -> ss_active", TimeSpan.FromSeconds(60), observe: PublishConsole))
                 throw new IOException("CS2 未在 60 秒内进入地图就绪状态。");
             CheckStatus();
             report($"{map} 已就绪 · 127.0.0.1:{port}");
@@ -58,7 +83,10 @@ public static class WindowsCs2DebugConsole
             {
                 var pending = nextCommand();
                 while (!pending.Wait(150))
+                {
                     if (process.HasExited) throw new ClientExitException(process.ExitCode == 0 ? 1 : process.ExitCode);
+                    PublishConsole();
+                }
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
                 if (request != "status") continue;
@@ -66,7 +94,13 @@ public static class WindowsCs2DebugConsole
                 report($"status 已响应 · {map} · 127.0.0.1:{port}");
             }
             Send(input, "quit");
-            if (!process.WaitForExit(12000)) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
+            var shutdown = Stopwatch.StartNew();
+            while (shutdown.Elapsed < TimeSpan.FromSeconds(12) && !process.WaitForExit(150))
+            {
+                try { PublishConsole(); }
+                catch (IOException) when (process.HasExited) { break; }
+            }
+            if (!process.HasExited) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
             if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
             if (exit != 0) throw new ClientExitException(unchecked((int)exit));
             return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
@@ -75,10 +109,10 @@ public static class WindowsCs2DebugConsole
             {
                 var marker = "hcsl" + Guid.NewGuid().ToString("N")[..6];
                 Send(input, "echo " + marker);
-                var receivedMarker = WaitForText(process, output, marker, TimeSpan.FromSeconds(4));
+                var receivedMarker = WaitForText(process, output, marker, TimeSpan.FromSeconds(4), observe: PublishConsole);
                 Send(input, "status");
                 var receivedStatus = receivedMarker && WaitForText(process, output,
-                    $"Server:  Running [127.0.0.1:{port}]", TimeSpan.FromSeconds(8), marker);
+                    $"Server:  Running [127.0.0.1:{port}]", TimeSpan.FromSeconds(8), marker, PublishConsole);
                 File.WriteAllText(logPath, ReadScreen(output));
                 if (!receivedStatus) throw new IOException("CS2 已加载地图，但没有返回新的 status；请查看测试目录中的 console.log。");
             }
@@ -117,11 +151,12 @@ public static class WindowsCs2DebugConsole
         return screen.ToString();
     }
 
-    private static bool WaitForText(Process process, nint output, string text, TimeSpan timeout, string? after = null)
+    private static bool WaitForText(Process process, nint output, string text, TimeSpan timeout, string? after = null, Action? observe = null)
     {
         var deadline = Stopwatch.StartNew();
         while (!process.HasExited && deadline.Elapsed < timeout)
         {
+            observe?.Invoke();
             var screen = ReadScreen(output);
             var index = after is null ? 0 : screen.IndexOf(after, StringComparison.Ordinal);
             if (index >= 0 && screen.AsSpan(index).Contains(text, StringComparison.Ordinal)) return true;
@@ -147,6 +182,22 @@ public static class WindowsCs2DebugConsole
     }
 
     private static IOException NativeError(string message) => new($"{message}（Win32 {Marshal.GetLastWin32Error()}）。");
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Coordinate { public short X, Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ScreenBufferInfo
+    {
+        public Coordinate Size, Cursor;
+        public ushort Attributes;
+        public short Left, Top, Right, Bottom;
+        public Coordinate MaximumWindowSize;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetConsoleScreenBufferInfo(nint output, out ScreenBufferInfo info);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Startup

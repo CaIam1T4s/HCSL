@@ -150,9 +150,19 @@ public sealed partial class WindowsServerRuntime
 
         async Task ReadOutputAsync()
         {
+            var loadingReported = false;
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
-                events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", line, Preset: identity));
+                if (!loadingReported && !ready.Task.IsCompleted &&
+                    line.StartsWith("CNetworkGameServerBase::SetServerState (", StringComparison.Ordinal) &&
+                    line.EndsWith(" -> ss_loading)", StringComparison.Ordinal))
+                {
+                    loadingReported = true;
+                    events.Report(new(ServerState.LoadingMap, "HCSL-SERVER-MAP-LOADING", Preset: identity));
+                }
+                var display = System.Text.RegularExpressions.Regex.IsMatch(line, @"(?i)password|token|steamaccount|gslt|secret")
+                    ? "[redacted sensitive configuration]" : line;
+                events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", display, Preset: identity));
                 if (line.StartsWith(preset.Map + " 已就绪 · ", StringComparison.Ordinal)) ready.TrySetResult();
             }
         }
