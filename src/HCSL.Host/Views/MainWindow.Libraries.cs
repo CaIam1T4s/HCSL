@@ -24,31 +24,43 @@ public partial class MainWindow
     private void RebuildLibraryButtons()
     {
         libraryButtonsReady = true;
-        LibraryButtons.Children.Clear();
-        Add("默认实例库", selectedLibrary is null, () => SelectLibraryAsync(null));
+        LibrarySidebar.Resources[TKCode.Arc.DesignTokens.SidebarTokens.Key(TKCode.Arc.DesignTokens.SidebarTokenKind.RowHeight)] = 48d;
+        var items = LibrarySidebar.Sections[0].Items;
+        items.Clear();
+        string? defaultPath = null;
+        try { defaultPath = Path.Combine(LocalPaths.Defaults().DataRoot, "instances"); }
+        catch (HCSL.Application.Abstractions.WorkspaceException) { }
+        items.Add(new SidebarItem { Key = "default", Label = Format("默认实例库", defaultPath), Icon = ArcIcons.Folder });
         foreach (var library in inspectedLibraries)
-            Add(library, library == selectedLibrary, () => SelectLibraryAsync(library));
-        Add("添加实例库", false, async () =>
         {
+            var name = Path.GetFileName(library);
+            items.Add(new SidebarItem { Key = library, Label = Format(name.Length == 0 ? library : name, library), Icon = ArcIcons.Folder });
+        }
+        items.Add(new SidebarItem { Key = "add", Label = "添加实例库", IsAction = true });
+        LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
+
+        static string Format(string name, string? path) => path is null ? name : name + "\n" + path;
+    }
+
+    private async void LibraryItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
+    {
+        try
+        {
+            if (e.Item.Key != "add")
+            {
+                await SelectLibraryAsync(e.Item.Key == "default" ? null : e.Item.Key);
+                return;
+            }
             var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "选择实例库目录", AllowMultiple = false });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             await SelectLibraryAsync(inspectedLibraries.FirstOrDefault(x => string.Equals(x, path, comparison)) ?? path);
-        });
-
-        void Add(string label, bool selected, Func<Task> invoke)
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            var text = new TextBlock { Text = label, MaxWidth = 158, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
-            var button = new TKCode.Arc.Button { Content = text, Variant = selected ? ButtonVariant.Secondary : ButtonVariant.Ghost };
-            Avalonia.Automation.AutomationProperties.SetName(button, label);
-            button.Click += async (_, _) =>
-            {
-                try { await invoke(); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
-                { ShowInstanceNotification("无法读取实例库", error.Message); }
-            };
-            LibraryButtons.Children.Add(button);
+            LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
+            ShowInstanceNotification("无法读取实例库", error.Message);
         }
     }
 

@@ -59,9 +59,11 @@
               </StackPanel>
               </arc:Sidebar.Footer>
             </arc:Sidebar>
-            <ScrollViewer x:Name="LibrarySidebar" IsVisible="False" Margin="12,16">
-              <StackPanel x:Name="LibraryButtons" Spacing="8"/>
-            </ScrollViewer>
+            <arc:Sidebar x:Name="LibrarySidebar" Classes="main-sidebar" IsVisible="False" BorderThickness="0"
+                         Background="Transparent" ExpandedWidth="216" IsCollapsed="False"
+                         IsCollapseButtonVisible="False" IsFilterVisible="False" Label="实例库" ItemInvoked="LibraryItemInvoked">
+              <arc:SidebarSection/>
+            </arc:Sidebar>
             <!-- 实例管理 is a scope of its own: it replaces the whole navigation instead of nesting under it. The back
                  button and the instance name live in the title bar, so the sidebar starts with the section list. -->
             <arc:Sidebar x:Name="InstanceSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
