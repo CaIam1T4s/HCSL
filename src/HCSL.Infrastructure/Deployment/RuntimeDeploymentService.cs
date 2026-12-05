@@ -1138,17 +1138,21 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     internal static bool HasDirectoryMigrationDeploymentJournal(IWorkspaceLease lease, Guid id) =>
         File.Exists(Journal(lease.Layout, id));
 
-    internal static DeploymentReceipt InspectDirectoryMigrationSource(IWorkspaceLease lease, Guid id, string target)
+    internal static DeploymentReceipt InspectDirectoryMigrationSource(IWorkspaceLease lease, Guid id, string target,
+        Action<string, string> recordLink)
     {
         if (HasDirectoryMigrationDeploymentJournal(lease, id))
             throw new DeploymentException("HCSL-DEPLOY-RECOVERY", "请先恢复中断的部署，再迁移目录。");
         EnsureStopped(target);
-        return ValidateExisting(lease, id, target, verifyRotation: false, allowLegacy: true)
+        return ValidateExisting(lease, id, target, verifyRotation: false, allowLegacy: true, recordLink: recordLink)
             ?? throw new DeploymentException("HCSL-DEPLOY-STATE", "未找到可迁移的部署回执。");
     }
+    internal static void WriteMigratedReceipt(string runtime, DeploymentReceipt receipt) =>
+        DeploymentFiles.AtomicJson(Path.Combine(runtime, "deployment.json"), receipt);
 #endif
 
-    internal static DeploymentReceipt? ValidateExisting(IWorkspaceLease lease, Guid id, string target, bool verifyRotation = true, bool allowLegacy = false)
+    internal static DeploymentReceipt? ValidateExisting(IWorkspaceLease lease, Guid id, string target, bool verifyRotation = true,
+        bool allowLegacy = false, Action<string, string>? recordLink = null)
     {
         LocalPaths.RejectLink(target);
         if (File.Exists(target)) throw new DeploymentException("HCSL-DEPLOY-UNMANAGED", "Runtime path is a file.");
@@ -1216,6 +1220,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                     var link = new DirectoryInfo(path).LinkTarget;
                     if (link == null || !Path.IsPathFullyQualified(link) || !string.Equals(Path.GetFullPath(link), m.PersistentPath, LocalPaths.Comparison))
                         throw new DeploymentException("HCSL-DEPLOY-PATH", "Persistent runtime link was modified.");
+                    recordLink?.Invoke(rel, link);
                     continue;
                 }
                 var moduleLink = new DirectoryInfo(path).LinkTarget;
@@ -1224,6 +1229,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                     if (!Path.IsPathFullyQualified(moduleLink)
                         || !string.Equals(Path.GetFullPath(moduleLink), moduleTarget, LocalPaths.Comparison))
                         throw new DeploymentException("HCSL-DEPLOY-PATH", "Framework module link was modified.");
+                    recordLink?.Invoke(rel, moduleLink);
                     continue;
                 }
                 LocalPaths.RejectLink(path); if (Directory.Exists(path)) Walk(path);

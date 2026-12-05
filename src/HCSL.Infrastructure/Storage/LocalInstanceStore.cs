@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -421,6 +422,10 @@ public sealed class LocalInstanceStore : IInstanceStore
     }
 
 #if DEBUG
+    [DllImport("libc", EntryPoint = "rename", SetLastError = true)]
+    private static extern int RenameLinux([MarshalAs(UnmanagedType.LPUTF8Str)] string source,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string destination);
+
     private static bool MigrateDirectoryNames(IWorkspaceLease lease, string instance, InstanceEntry entry)
     {
         var root = lease.Layout.InstancesRoot;
@@ -428,6 +433,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         var definition = entry.Definition!;
         var instanceTarget = NamedPath(root, definition.Name);
         var parent = Path.Combine(instance, "presets");
+        var links = new List<(string Relative, string Target)>();
         var moves = new List<(string From, string To)>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var preset in entry.Presets)
@@ -453,7 +459,8 @@ public sealed class LocalInstanceStore : IInstanceStore
             if (!File.Exists(Path.Combine(oldRuntime, "deployment.json")) || definition.ClientExecutable is not null ||
                 definition.LayoutVersion != InstanceRules.CurrentLayoutVersion || (Path.Exists(legacyRuntime) && Path.Exists(localRuntime)))
                 throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "无法安全识别这个旧运行目录，未移动任何目录。");
-            original = RuntimeDeploymentService.InspectDirectoryMigrationSource(lease, definition.Id, oldRuntime);
+            original = RuntimeDeploymentService.InspectDirectoryMigrationSource(lease, definition.Id, oldRuntime,
+                (relative, target) => links.Add((relative, target)));
             if (original.FormatVersion != 2 || original.PersistentMappings.Any(mapping => mapping.Kind != DeploymentMappingKind.Link))
                 throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "旧运行目录含独立可写数据，暂不能自动迁移，未移动任何目录。");
             archive = Path.Combine(runtimeRoot, ".migration-" + Id(definition.Id) + "-" + Guid.NewGuid().ToString("N"));
@@ -461,7 +468,9 @@ public sealed class LocalInstanceStore : IInstanceStore
             moves.Insert(0, (oldRuntime, archive));
         }
 
+        var presetMoves = moves.Where(move => Path.GetDirectoryName(move.From) == parent).ToArray();
         var completed = new Stack<(string From, string To)>();
+        var rebound = new Stack<(string Link, string Target)>();
         try
         {
             foreach (var move in moves)
@@ -470,6 +479,26 @@ public sealed class LocalInstanceStore : IInstanceStore
                 completed.Push(move);
             }
             if (original is null) return false;
+            if (OperatingSystem.IsLinux())
+            {
+                var destination = Path.Combine(instanceTarget, "runtime");
+                Directory.Move(archive!, destination);
+                completed.Push((archive!, destination));
+                foreach (var (relative, target) in links)
+                {
+                    var link = Path.Combine(destination, relative);
+                    var updated = Relocate(target);
+                    if (target == updated) continue;
+                    ReplaceLink(link, updated);
+                    rebound.Push((link, target));
+                }
+                RuntimeDeploymentService.WriteMigratedReceipt(destination, original with
+                {
+                    PersistentMappings = original.PersistentMappings.Select(mapping => mapping with
+                    { PersistentPath = Relocate(mapping.PersistentPath) }).ToArray()
+                });
+                return true;
+            }
             new RuntimeDeploymentService().Deploy(lease, new(definition.Id, original.CopyMode, definition.Revision));
             // Retain the original generation for development diagnostics; do not recursively delete it here.
             return true;
@@ -478,8 +507,30 @@ public sealed class LocalInstanceStore : IInstanceStore
         {
             if (original is not null && RuntimeDeploymentService.HasDirectoryMigrationDeploymentJournal(lease, definition.Id))
                 throw new InstanceException("HCSL-INSTANCE-MIGRATION-RECOVERY", $"目录已迁移，但重新部署未完成：{error.Message}。请先恢复部署；旧运行目录保留在 {archive}。");
+            while (rebound.TryPop(out var link)) ReplaceLink(link.Link, link.Target);
             while (completed.TryPop(out var move)) Directory.Move(move.To, move.From);
             throw;
+        }
+
+        string Relocate(string target)
+        {
+            foreach (var move in presetMoves)
+                if (LocalPaths.Contains(move.From, target))
+                    return Path.Combine(instanceTarget, "presets", Path.GetFileName(move.To), Path.GetRelativePath(move.From, target));
+            return Path.Combine(instanceTarget, Path.GetRelativePath(instance, target));
+        }
+
+        static void ReplaceLink(string link, string target)
+        {
+            var temporary = link + ".migration-" + Guid.NewGuid().ToString("N");
+            Directory.CreateSymbolicLink(temporary, target);
+            try
+            {
+                // File.Move does not accept a symlink to a directory on Linux.
+                if (RenameLinux(temporary, link) != 0)
+                    throw new IOException($"无法更新运行目录链接（errno {Marshal.GetLastPInvokeError()}）：{link}");
+            }
+            finally { File.Delete(temporary); }
         }
 
         void AddMove(string source, string target, string directory)

@@ -113,7 +113,7 @@ public partial class MainWindow : ArcWindow
             };
             var directoryMigrationDetail = new TextBlock
             {
-                Text = "符合条件的已部署实例会按原方式重新部署，不会启动服务器。",
+                Text = "Linux 会迁移符合条件的现有运行目录；Windows 会重新部署。迁移不会启动服务器。",
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap
             };
             directoryMigrationDetail.Classes.Add("muted");

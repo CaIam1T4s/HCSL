@@ -83,12 +83,45 @@ try
         Reject("HCSL-INSTANCE-MIGRATION-DEPLOYED", () => Run(command));
         Check(Directory.Exists(legacy) && !Directory.Exists(named), "refusal moved instance data");
         Directory.Delete(runtime);
-        Run(command);
+        if (OperatingSystem.IsLinux())
+        {
+            WorkspaceIdentity identity;
+            using (var lease = new LocalWorkspaceManager().Acquire(workspace)) identity = lease.Identity;
+            var mappings = new (string Relative, string Persistent)[]
+            {
+                ("game/csgo/cfg", $"presets/{presetLegacy}/cfg"),
+                ("game/csgo/addons", $"presets/{presetLegacy}/addons"),
+                ("game/csgo/logs", "logs"), ("game/csgo/recordings", "recordings"),
+                ("home", "home"), ("userdata", "userdata")
+            }.Select(item => new DeploymentMapping(item.Relative, Path.Combine(legacy, item.Persistent))).ToArray();
+            foreach (var mapping in mappings)
+            {
+                var link = Path.Combine(runtime, mapping.RuntimePath);
+                Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+                Directory.CreateSymbolicLink(link, mapping.PersistentPath);
+            }
+            File.WriteAllText(Path.Combine(runtime, "runtime-only.txt"), "keep");
+            var receipt = new DeploymentReceipt(2, Guid.NewGuid(), "DeployedOffline", identity.DataId, identity.LibraryId,
+                entry.Id, preset.Id, 1, preset.Revision, "26879581", DeploymentCopyMode.Reflink, DateTimeOffset.UtcNow, mappings);
+            File.WriteAllText(Path.Combine(runtime, "deployment.json"), JsonSerializer.Serialize(receipt));
+            Check(!File.Exists(Path.Combine(workspace.LibraryRoot, ".hcsl", "cs2-install.json")), "fixture should have no installation state");
+            Check(Run(command).MigrationRedeployed, "runtime was not migrated without installation state");
+            var migrated = Path.Combine(named, "runtime");
+            Check(!Directory.Exists(runtime) && File.ReadAllText(Path.Combine(migrated, "runtime-only.txt")) == "keep",
+                "runtime-only files were not preserved");
+            var updated = JsonSerializer.Deserialize<DeploymentReceipt>(File.ReadAllText(Path.Combine(migrated, "deployment.json")))!;
+            Check(updated.OperationId == receipt.OperationId && updated.BuildId == receipt.BuildId, "migration changed the deployed generation");
+            foreach (var mapping in updated.PersistentMappings)
+                Check(new DirectoryInfo(Path.Combine(migrated, mapping.RuntimePath)).LinkTarget == mapping.PersistentPath &&
+                    mapping.PersistentPath.StartsWith(named + "/", StringComparison.Ordinal) && Directory.Exists(mapping.PersistentPath),
+                    "runtime link and receipt must point at the named persistent directory");
+        }
+        else Run(command);
         Check(!Directory.Exists(legacy) && File.ReadAllText(Path.Combine(named, "presets", preset.Name, "cfg", "server.cfg")) == "fixture",
             "migration did not preserve instance and preset data");
         Check(Entry().Presets.Single().Id == preset.Id, "preset identity changed");
         Run(command);
-        Console.WriteLine("PASS offline layout migration preserves data and rejects deployed runtimes");
+        Console.WriteLine("PASS directory migration preserves data, rejects unmanaged runtimes and relocates linked Linux runtimes");
         return 0;
     }
     if (args is ["--only", "preset-directory-resolution"])

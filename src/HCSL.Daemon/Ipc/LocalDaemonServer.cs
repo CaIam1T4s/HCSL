@@ -199,6 +199,10 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
                     deadline.CancelAfter(TimeSpan.FromMinutes(20));
                 else if (request.Kind == RequestKind.PluginCfg)
                     deadline.CancelAfter(TimeSpan.FromMinutes(5));
+#if DEBUG
+                else if (IsDirectoryMigration(request))
+                    deadline.CancelAfter(TimeSpan.FromMinutes(29));
+#endif
                 LocalResponse response;
                 try { response = request.Kind == RequestKind.ShutdownIfIdle ? RequestIdleShutdown(request)
                     : request.Kind == RequestKind.Baseline ? await BaselineAsync(request, deadline.Token)
@@ -244,6 +248,19 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
             }
         }
     }
+#if DEBUG
+    private static bool IsDirectoryMigration(LocalRequest request)
+    {
+        if (request.Kind != RequestKind.Instances || request.Version != LocalProtocol.Version) return false;
+        try
+        {
+            return JsonSerializer.Deserialize(request.InstanceCommandJson ?? "null", InstancePayloadJsonContext.Default.InstanceCommand)
+                ?.Action == InstanceAction.MigrateDirectoryNames;
+        }
+        catch (JsonException) { return false; }
+    }
+#endif
+
     private static ServerAction? DeserializeServerAction(LocalRequest request)
     {
         try { return ReadServerCommand(request)?.Action; }
