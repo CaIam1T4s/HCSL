@@ -52,11 +52,8 @@
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
   </UserControl.Styles>
-  <Grid Margin="32" RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space4}">
-    <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
-      <TextBlock Classes="heading" Text="实例列表" VerticalAlignment="Center"/>
-    </StackPanel>
-    <Grid x:Name="InstancesToolbar" Grid.Row="1" ColumnDefinitions="3*,*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space4}">
+  <Grid Margin="32" RowDefinitions="Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space4}">
+    <Grid x:Name="InstancesToolbar" ColumnDefinitions="3*,*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space4}">
       <controls:ElevatedSurface Classes="instance-search" HorizontalAlignment="Left" MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthSM}">
         <arc:SearchField x:Name="Search" Label="搜索实例" IsLabelVisible="False" Placeholder="搜索名称、预设或端口"
                          TextChanged="SearchChanged" MinWidth="{arc:ArcDesignTokenResource MediaSizeXL}"/>
@@ -71,7 +68,7 @@
         </arc:ExpandingButtonGroup>
       </Grid>
     </Grid>
-    <arc:SkeletonMorph x:Name="LoadingRegion" Grid.Row="2" LoadingLabel="读取实例列表" Background="Transparent">
+    <arc:SkeletonMorph x:Name="LoadingRegion" Grid.Row="1" LoadingLabel="读取实例列表" Background="Transparent">
         <Grid>
           <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <arc:RadioGroup x:Name="InstanceChoices" AutomationProperties.Name="启动实例"

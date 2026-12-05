@@ -27,19 +27,21 @@ public partial class MainWindow
         libraryButtonsReady = true;
         LibrarySidebar.Resources[TKCode.Arc.DesignTokens.SidebarTokens.Key(TKCode.Arc.DesignTokens.SidebarTokenKind.RowHeight)] = 48d;
         var items = LibrarySidebar.Sections[0].Items;
-        items.Clear();
-        string? defaultPath = null;
-        try { defaultPath = Path.Combine(LocalPaths.Defaults().DataRoot, "instances"); }
-        catch (HCSL.Application.Abstractions.WorkspaceException) { }
-        items.Add(new SidebarItem { Key = "default", Label = Format("默认实例库", defaultPath), Icon = ArcIcons.Folder });
+        if (items.Count == 0)
+        {
+            string? defaultPath = null;
+            try { defaultPath = Path.Combine(LocalPaths.Defaults().DataRoot, "instances"); }
+            catch (HCSL.Application.Abstractions.WorkspaceException) { }
+            items.Add(new SidebarItem { Key = "default", Label = Format("默认实例库", defaultPath), Icon = ArcIcons.Folder });
+            items.Add(new SidebarItem { Key = "add", Label = "添加实例库", Icon = TKCode.Arc.Icons.Lucide.Lucide.Geometry(TKCode.Arc.Icons.Lucide.LucideIconKind.CirclePlus), IsAction = true });
+        }
         foreach (var library in inspectedLibraries)
         {
+            if (items.Any(item => item.Key == library)) continue;
             var name = Path.GetFileName(library);
-            items.Add(new SidebarItem { Key = library, Label = Format(libraryNames.GetValueOrDefault(library, name.Length == 0 ? library : name), library), Icon = ArcIcons.Folder });
+            items.Insert(items.Count - 1, new SidebarItem { Key = library, Label = Format(libraryNames.GetValueOrDefault(library, name.Length == 0 ? library : name), library), Icon = ArcIcons.Folder });
         }
-        items.Add(new SidebarItem { Key = "add", Label = "添加实例库", Icon = TKCode.Arc.Icons.Lucide.Lucide.Geometry(TKCode.Arc.Icons.Lucide.LucideIconKind.CirclePlus), IsAction = true });
         var selection = items.Single(item => item.Key == (selectedLibrary ?? "default"));
-        LibrarySidebar.SelectedItem = selection;
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (selection.Key == (selectedLibrary ?? "default") && items.Contains(selection))
