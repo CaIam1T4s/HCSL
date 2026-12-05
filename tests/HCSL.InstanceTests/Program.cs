@@ -86,6 +86,11 @@ try
             var catalog = HCSL.Infrastructure.Server.MapCatalogScanner.ScanInstance(workspace.DataRoot!, workspace.LibraryRoot!, id);
             Check(catalog.Entries.Any(map => map.Name == "de_dust2" && map.Source == MapCatalogSource.Standard),
                 "client catalog did not read the Steam map without a runtime deployment");
+            var updated = Entry().Definition!;
+            var pools = new LocalPresetMapPoolStore();
+            var pool = pools.Execute(workspace, new(MapPoolAction.Read, id, updated.SelectedPresetId));
+            pools.Execute(workspace, new(MapPoolAction.Save, id, updated.SelectedPresetId, updated.Revision,
+                pool.Pool.Revision, pool.Hash, [new(ServerMapKind.Standard, "de_dust2")]));
             var service = new HCSL.Infrastructure.Deployment.RuntimeDeploymentService();
             var plan = service.Plan(workspace, new(id, DeploymentCopyMode.FullCopy));
             Check(plan.CopyMode == DeploymentCopyMode.SharedVpk && !Directory.Exists(plan.RuntimePath),

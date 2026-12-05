@@ -184,7 +184,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             {
                 if (options.ExpectedRevision is { } revision && revision != definition.Revision)
                     throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
-                var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
+                var preset = HCSL.Infrastructure.Server.WindowsServerRuntime.ClientPreset(lease, entry);
                 var target = Target(layout, id);
                 try
                 {

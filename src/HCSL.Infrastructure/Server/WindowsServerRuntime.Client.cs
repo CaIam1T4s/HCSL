@@ -18,17 +18,20 @@ public sealed partial class WindowsServerRuntime
     private static InstanceEntry ReadClient(IWorkspaceLease lease, Guid id) =>
         LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, id), id);
 
-    private static PresetDefinition ClientPreset(IWorkspaceLease lease, InstanceEntry entry)
+    internal static PresetDefinition ClientPreset(IWorkspaceLease lease, InstanceEntry entry)
     {
         var definition = entry.Definition!;
         var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
         var path = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "presets", preset.Id.ToString("D"));
+        var pool = LocalPresetMapPoolStore.ReadForDeployment(Path.Combine(path, "maps.json")).Maps;
+        var singleStartupMap = pool is [{ Kind: ServerMapKind.Standard } map] &&
+            string.Equals(map.Value, preset.Map, StringComparison.OrdinalIgnoreCase);
         if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback || entry.HasPassword ||
             preset.MapKind != ServerMapKind.Standard || !ServerMapRules.TryValidateStandard(preset.Map) ||
             preset.GameType != 0 || preset.GameMode != 1 ||
             RuntimeDeploymentService.HasClientPluginSelection(path, lease.Layout.LibraryRoot) ||
-            LocalPresetMapPoolStore.ReadForDeployment(Path.Combine(path, "maps.json")).Maps.Length != 0)
-            throw new DeploymentException("HCSL-DEPLOY-CLIENT-CONFIG", "调试客户端运行目前仅支持回环、无密码、默认竞技模式、单张普通地图且不启用插件或图池。");
+            (pool.Length != 0 && !singleStartupMap))
+            throw new DeploymentException("HCSL-DEPLOY-CLIENT-CONFIG", "客户端实例仅支持回环、无密码、默认竞技模式、无插件；图池可留空或只包含当前普通启动地图，不支持轮换。");
         return preset;
     }
 
