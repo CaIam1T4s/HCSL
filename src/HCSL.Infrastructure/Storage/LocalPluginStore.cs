@@ -101,19 +101,17 @@ public sealed partial class LocalPluginStore : IPluginStore
         var source = SafePath(Path.Combine(root, filesRoot));
         if (!Directory.Exists(source)) throw new InstanceException("HCSL-PLUGIN-PACKAGE", "Plugin files directory is missing.");
         var files = new List<PackageFile>();
-        var signature = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        signature.AppendData(Encoding.UTF8.GetBytes(manifestText));
+        using var signature = metadataOnly ? null : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        signature?.AppendData(Encoding.UTF8.GetBytes(manifestText));
         long bytes = 0;
-        foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (var info in PackageFiles(source))
         {
-            SafePath(file);
+            var file = info.FullName;
             var relative = PluginRules.RelativePath(Path.GetRelativePath(source, file).Replace(Path.DirectorySeparatorChar, '/'));
-            var info = new FileInfo(file);
-            if (info.LinkTarget is not null || (info.Attributes & FileAttributes.ReparsePoint) != 0) throw new InstanceException("HCSL-PLUGIN-PACKAGE", "Package links are not accepted.");
             bytes = checked(bytes + info.Length);
             if (files.Count >= PluginRules.MaxPackageFiles || bytes > PluginRules.MaxPackageBytes) throw new InstanceException("HCSL-PLUGIN-LIMIT", "Plugin package is too large.");
             // Content hashing a large package is expensive; metadata is enough to detect edits, adds and removals.
-            signature.AppendData(Encoding.UTF8.GetBytes($"{relative}\0{info.Length}\0{info.LastWriteTimeUtc.Ticks}\n"));
+            signature?.AppendData(Encoding.UTF8.GetBytes($"{relative}\0{info.Length}\0{info.LastWriteTimeUtc.Ticks}\n"));
             files.Add(new(relative, file, "", info.Length));
         }
         if (metadataOnly)
@@ -123,7 +121,7 @@ public sealed partial class LocalPluginStore : IPluginStore
             return new Package(id, manifest.Name, version, source, files.ToArray(), "", bytes, kind, FrameworkRules.IsFrameworkPayload(kind, paths));
         }
         var cacheKey = root;
-        var stamp = Convert.ToHexString(signature.GetHashAndReset());
+        var stamp = Convert.ToHexString(signature!.GetHashAndReset());
         if (Cache.TryGetValue(cacheKey, out var cached) && cached.Signature == stamp) return cached.Package;
         for (var i = 0; i < files.Count; i++) files[i] = files[i] with { Sha256 = Hash(files[i].FullPath) };
         var hash = PackageHash(files);
@@ -133,6 +131,22 @@ public sealed partial class LocalPluginStore : IPluginStore
         if (Cache.Count >= CacheLimit) Cache.Clear();
         Cache[cacheKey] = (stamp, package);
         return package;
+    }
+
+    private static IEnumerable<FileInfo> PackageFiles(string root)
+    {
+        var folders = new Stack<DirectoryInfo>();
+        folders.Push(new(root));
+        while (folders.TryPop(out var folder))
+        {
+            foreach (var item in folder.EnumerateFileSystemInfos())
+            {
+                if ((item.Attributes & FileAttributes.ReparsePoint) != 0 || item.LinkTarget is not null)
+                    throw new InstanceException("HCSL-PLUGIN-PACKAGE", "Package links are not accepted.");
+                if (item is DirectoryInfo directory) folders.Push(directory);
+                else if (item is FileInfo file) yield return file;
+            }
+        }
     }
 
     private static PluginResult ExecuteRoot(string instancesRoot, string packagesRoot, PluginCommand c)

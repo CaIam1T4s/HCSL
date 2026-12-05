@@ -68,7 +68,9 @@ public static class PluginTests
             Check(saved.Available.Single(a => a.Id == "joinsound").Category == PluginCategory.ModSharp,
                 "Migrated package category was not refreshed.");
             Check(saved.Selected.Length == 1 && saved.Selected[0].Available && saved.Selected[0].Enabled && saved.Revision == 1, "Save selection.");
-            Check(JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(workspace.DataRoot, "instances", d.Id.ToString("D"), "presets", p.Id.ToString("D"), "plugins.json")))!.Plugins.Length == 1, "Manifest not persisted.");
+            var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
+                LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(workspace.DataRoot, "instances"), d.Id), p.Id);
+            Check(JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(Path.Combine(presetDirectory, "plugins.json")))!.Plugins.Length == 1, "Manifest not persisted.");
             Reject(() => store.Execute(workspace, command), "HCSL-PLUGIN-CONFLICT");
             Reject(() => store.Execute(workspace, new PluginCommand(PluginAction.Save, d.Id, p.Id, d.Revision, saved.Hash, [new("metamod", "1.2.3"), new("metamod", "1.2.3")])), "HCSL-PLUGIN-DUPLICATE");
             Reject(() => store.Execute(workspace, new PluginCommand(PluginAction.Save, d.Id, p.Id, d.Revision, saved.Hash, [new("metamod", "9.9.9")])), "HCSL-PLUGIN-PACKAGE");
@@ -84,7 +86,7 @@ public static class PluginTests
             var copied = instances.Execute(workspace, new(InstanceAction.CopyPreset, d.Id, p.Id, d.Revision, "Copy")).Instances.Single();
             var other = copied.Presets.Single(x => x.Id != p.Id);
             Check(store.Execute(workspace, new(PluginAction.List, d.Id, other.Id)).Selected.Single().Id == "metamod", "Copy lost plugins.");
-            var manifest = Path.Combine(workspace.DataRoot, "instances", d.Id.ToString("D"), "presets", p.Id.ToString("D"), "plugins.json");
+            var manifest = Path.Combine(presetDirectory, "plugins.json");
             var validManifest = File.ReadAllText(manifest);
             File.WriteAllText(manifest, "{\"FormatVersion\":1,\"Plugins\":[{}]}");
             Reject(() => store.Execute(workspace, Read()), "HCSL-PLUGIN-ID");
@@ -138,7 +140,7 @@ public static class PluginTests
             Check(cfgPreview.Import.Length == 2 && cfgPreview.Conflicts.Length == 0, "Cfg preview did not list new files.");
             var cfgApplied = sync.Apply(workspace, new(PluginCfgAction.Apply, d.Id, p.Id, cfgRevision, syncSelection, null, []));
             Check(cfgApplied.Imported == 2, "Cfg apply did not import new files.");
-            var presetCfg = Path.Combine(workspace.DataRoot, "instances", d.Id.ToString("D"), "presets", p.Id.ToString("D"), "cfg");
+            var presetCfg = Path.Combine(presetDirectory, "cfg");
             var nestedCfg = Path.Combine(presetCfg, "pt", "map", "x.cfg");
             Check(File.ReadAllText(nestedCfg) == "echo plugin", "Nested cfg was not written.");
             File.WriteAllText(nestedCfg, "echo user");
