@@ -4,6 +4,7 @@ using System.Text.Json.Serialization.Metadata;
 using HCSL.Application.Abstractions;
 using HCSL.Core;
 using HCSL.Infrastructure.Server;
+using HCSL.Infrastructure.Deployment;
 namespace HCSL.Infrastructure.Storage;
 
 // Every mutation holds the existing cross-process workspace lease, including SteamCMD exclusion.
@@ -11,6 +12,13 @@ namespace HCSL.Infrastructure.Storage;
 // lifetime, and the daemon must still be able to show the catalog it is serving.
 public sealed class LocalInstanceStore : IInstanceStore
 {
+    private static bool SupportsDirectoryMigration =>
+#if DEBUG
+        OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+#else
+        false;
+#endif
+
     private static JsonTypeInfo<T> JsonType<T>() =>
         InstanceStorageJsonContext.Default.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>
         ?? throw new NotSupportedException($"Unsupported instance metadata type: {typeof(T)}.");
@@ -36,12 +44,24 @@ public sealed class LocalInstanceStore : IInstanceStore
                 RevealedPassword = InstancePasswordConfig.Read(target)
             };
         }
+        if (command.Action == InstanceAction.MigrateDirectoryNames && !SupportsDirectoryMigration)
+            throw new InstanceException("HCSL-INSTANCE-MIGRATION-UNSUPPORTED", "仅 Windows 和 Linux Debug 版支持目录命名迁移。");
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
         var root = lease.Layout.InstancesRoot;
         Safe(root);
         if (command.Action is InstanceAction.Create or InstanceAction.CreatePreset or InstanceAction.CopyPreset &&
             JsonSerializer.SerializeToUtf8Bytes(Catalog(root), InstanceSizeJsonContext.Default.InstanceCatalog).Length > 16000)
             throw new InstanceException("HCSL-INSTANCE-LIMIT", "Catalog capacity reached; paginated management is not implemented yet.");
+#if DEBUG
+        if (command.Action == InstanceAction.MigrateDirectoryNames && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+        {
+            var path = ResolveInstanceDirectory(root, command.InstanceId);
+            var entry = Load(path, command.InstanceId);
+            CheckRevision(entry.Definition!.Revision, command.Revision);
+            var redeployed = MigrateDirectoryNames(lease, path, entry);
+            return Catalog(root) with { MigrationRedeployed = redeployed };
+        }
+#endif
         Mutate(root, lease.Layout.RuntimeRoot, command);
         return Catalog(root) with { ConnectionAddresses = LocalServerAddresses.Discover() };
     }
@@ -401,8 +421,10 @@ public sealed class LocalInstanceStore : IInstanceStore
     }
 
 #if DEBUG
-    private static void MigrateDirectoryNames(string root, string runtimeRoot, string instance, InstanceEntry entry)
+    private static bool MigrateDirectoryNames(IWorkspaceLease lease, string instance, InstanceEntry entry)
     {
+        var root = lease.Layout.InstancesRoot;
+        var runtimeRoot = lease.Layout.RuntimeRoot;
         var definition = entry.Definition!;
         var instanceTarget = NamedPath(root, definition.Name);
         var parent = Path.Combine(instance, "presets");
@@ -419,12 +441,25 @@ public sealed class LocalInstanceStore : IInstanceStore
             if (source != target) AddMove(source, target, parent);
         }
         if (instance != instanceTarget) AddMove(instance, instanceTarget, root);
-        if (moves.Count == 0) return;
+        if (moves.Count == 0) return false;
         var legacyRuntime = Path.Combine(runtimeRoot, Id(definition.Id));
         var localRuntime = Path.Combine(instance, "runtime");
         Safe(legacyRuntime); Safe(localRuntime);
+        var oldRuntime = ResolveRuntimeDirectory(root, runtimeRoot, definition.Id);
+        DeploymentReceipt? original = null;
+        string? archive = null;
         if (Path.Exists(legacyRuntime) || Path.Exists(localRuntime))
-            throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "此实例有部署产物，迁移会使原回执或运行时链接失效，未移动任何目录。");
+        {
+            if (!File.Exists(Path.Combine(oldRuntime, "deployment.json")) || definition.ClientExecutable is not null ||
+                definition.LayoutVersion != InstanceRules.CurrentLayoutVersion || (Path.Exists(legacyRuntime) && Path.Exists(localRuntime)))
+                throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "无法安全识别这个旧运行目录，未移动任何目录。");
+            original = RuntimeDeploymentService.InspectDirectoryMigrationSource(lease, definition.Id, oldRuntime);
+            if (original.FormatVersion != 2 || original.PersistentMappings.Any(mapping => mapping.Kind != DeploymentMappingKind.Link))
+                throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "旧运行目录含独立可写数据，暂不能自动迁移，未移动任何目录。");
+            archive = Path.Combine(runtimeRoot, ".migration-" + Id(definition.Id) + "-" + Guid.NewGuid().ToString("N"));
+            Safe(runtimeRoot);
+            moves.Insert(0, (oldRuntime, archive));
+        }
 
         var completed = new Stack<(string From, string To)>();
         try
@@ -434,9 +469,15 @@ public sealed class LocalInstanceStore : IInstanceStore
                 Directory.Move(move.From, move.To);
                 completed.Push(move);
             }
+            if (original is null) return false;
+            new RuntimeDeploymentService().Deploy(lease, new(definition.Id, original.CopyMode, definition.Revision));
+            // Retain the original generation for development diagnostics; do not recursively delete it here.
+            return true;
         }
-        catch
+        catch (Exception error)
         {
+            if (original is not null && RuntimeDeploymentService.HasDirectoryMigrationDeploymentJournal(lease, definition.Id))
+                throw new InstanceException("HCSL-INSTANCE-MIGRATION-RECOVERY", $"目录已迁移，但重新部署未完成：{error.Message}。请先恢复部署；旧运行目录保留在 {archive}。");
             while (completed.TryPop(out var move)) Directory.Move(move.To, move.From);
             throw;
         }
@@ -531,17 +572,6 @@ public sealed class LocalInstanceStore : IInstanceStore
                 throw;
             }
             return;
-        }
-        if (c.Action == InstanceAction.MigrateDirectoryNames)
-        {
-#if DEBUG
-            if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
-            {
-                MigrateDirectoryNames(root, runtimeRoot, path, entry);
-                return;
-            }
-#endif
-            throw new InstanceException("HCSL-INSTANCE-MIGRATION-UNSUPPORTED", "仅 Windows 和 Linux Debug 版支持目录命名迁移。");
         }
         if (c.Action == InstanceAction.MigrateLayout)
         {

@@ -14,7 +14,7 @@ public sealed record InstanceEntry(Guid Id, InstanceDefinition? Definition, Pres
     Dictionary<Guid, string>? PresetDirectoryNames = null);
 // The password itself is only returned for InstanceAction.RevealPassword: a list request never carries it, so it cannot
 // leak through polling, logs or a shared catalog.
-public sealed record InstanceCatalog(InstanceEntry[] Instances, string[]? ConnectionAddresses = null, string? RevealedPassword = null);
+public sealed record InstanceCatalog(InstanceEntry[] Instances, string[]? ConnectionAddresses = null, string? RevealedPassword = null, bool MigrationRedeployed = false);
 public enum InstanceAction { List, Create, Update, Delete, CreatePreset, UpdatePreset, CopyPreset, DeletePreset, SelectPreset, SetPassword, RevealPassword, MigrateLayout, MigrateDirectoryNames }
 public sealed record InstanceCommand(InstanceAction Action, Guid InstanceId = default, Guid PresetId = default, long Revision = 0,
     string? Name = null, int GamePort = 27015, PresetDefinition? Preset = null, ServerNetwork? Network = null, string? Password = null, string? ClientExecutable = null)

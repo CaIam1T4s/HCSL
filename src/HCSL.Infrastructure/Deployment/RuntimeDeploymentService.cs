@@ -1132,6 +1132,22 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         return true;
     }
 
+#if DEBUG
+    // Migration must identify the original deployment before any directory is renamed:
+    // validation compares every persistent mapping against the current on-disk layout.
+    internal static bool HasDirectoryMigrationDeploymentJournal(IWorkspaceLease lease, Guid id) =>
+        File.Exists(Journal(lease.Layout, id));
+
+    internal static DeploymentReceipt InspectDirectoryMigrationSource(IWorkspaceLease lease, Guid id, string target)
+    {
+        if (HasDirectoryMigrationDeploymentJournal(lease, id))
+            throw new DeploymentException("HCSL-DEPLOY-RECOVERY", "请先恢复中断的部署，再迁移目录。");
+        EnsureStopped(target);
+        return ValidateExisting(lease, id, target, verifyRotation: false, allowLegacy: true)
+            ?? throw new DeploymentException("HCSL-DEPLOY-STATE", "未找到可迁移的部署回执。");
+    }
+#endif
+
     internal static DeploymentReceipt? ValidateExisting(IWorkspaceLease lease, Guid id, string target, bool verifyRotation = true, bool allowLegacy = false)
     {
         LocalPaths.RejectLink(target);

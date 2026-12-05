@@ -111,6 +111,13 @@ public partial class MainWindow : ArcWindow
                 IsLoading = true, IsVisible = false, LoadingLabel = "正在迁移目录",
                 Content = new MorphBlock { SkeletonWidth = 240, Lines = 1, LineHeight = 20 }
             };
+            var directoryMigrationDetail = new TextBlock
+            {
+                Text = "符合条件的已部署实例会按原方式重新部署，不会启动服务器。",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            };
+            directoryMigrationDetail.Classes.Add("muted");
+            tools.Children.Add(directoryMigrationDetail);
             tools.Children.Add(directoryMigration);
             tools.Children.Add(loading);
             tools.Children.Add(new ScrollViewer { MaxHeight = 240, Content = results });

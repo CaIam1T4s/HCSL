@@ -154,9 +154,10 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
                         var after = updated.PresetDirectoryNames?.GetValueOrDefault(preset.Id);
                         if (after is not null && before != after) report($"已迁移：{updated.DirectoryName}/presets/{before} → {after}");
                     }
+                    if (catalog.MigrationRedeployed) report($"重新部署成功：{definition.Name}（未启动）");
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or InstanceException)
-                { report($"未迁移：{definition.Name} · {error.Message}"); }
+                { report($"处理未完成：{definition.Name} · {error.Message}"); }
             }
         }
         finally { Busy = false; Notify(); }
