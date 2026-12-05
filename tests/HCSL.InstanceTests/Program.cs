@@ -66,6 +66,21 @@ try
         Console.WriteLine("PASS create and rename reject duplicate instance names, except for the current instance");
         return 0;
     }
+    if (args is ["--only", "unique-preset-name"])
+    {
+        var entry = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
+        var original = entry.Presets.Single();
+        Reject("HCSL-PRESET-NAME-CONFLICT", () => Run(new(InstanceAction.CreatePreset, entry.Id, Revision: entry.Definition!.Revision, Name: " default ")));
+        Reject("HCSL-PRESET-NAME-CONFLICT", () => Run(new(InstanceAction.CopyPreset, entry.Id, original.Id, entry.Definition!.Revision, "DEFAULT")));
+        Run(new(InstanceAction.CopyPreset, entry.Id, original.Id, entry.Definition!.Revision, "Other"));
+        entry = Entry();
+        var other = entry.Presets.Single(p => p.Id != original.Id);
+        Reject("HCSL-PRESET-NAME-CONFLICT", () => Run(new(InstanceAction.UpdatePreset, entry.Id, other.Id, entry.Definition!.Revision,
+            Preset: other with { Name = "Default" })));
+        Check(Entry().Definition!.Revision == entry.Definition!.Revision, "duplicate rename consumed the revision");
+        Console.WriteLine("PASS creating, copying and renaming presets rejects duplicate names");
+        return 0;
+    }
     if (args is ["--only", "client-source"])
     {
         var exe = Path.Combine(root, "steam", "game", "bin", "win64", "cs2.exe");

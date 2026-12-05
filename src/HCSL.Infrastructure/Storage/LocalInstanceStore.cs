@@ -445,9 +445,15 @@ public sealed class LocalInstanceStore : IInstanceStore
             return;
         }
         var parent = Path.Combine(path, "presets");
+        void CheckPresetName(string? name, Guid except = default)
+        {
+            InstanceRules.Name(name);
+            if (entry.Presets.Any(p => p.Id != except && string.Equals(p.Name.Trim(), name!.Trim(), StringComparison.OrdinalIgnoreCase)))
+                throw new InstanceException("HCSL-PRESET-NAME-CONFLICT", "此实例已有同名预设，请使用其他名称。");
+        }
         if (c.Action == InstanceAction.CreatePreset)
         {
-            InstanceRules.Name(c.Name);
+            CheckPresetName(c.Name);
             var initial = c.Preset ?? new PresetDefinition(1, Guid.Empty, 1, c.Name!.Trim());
             InstanceRules.Preset(initial);
             Write(file, d with { Revision = d.Revision + 1 });
@@ -464,10 +470,12 @@ public sealed class LocalInstanceStore : IInstanceStore
                 case InstanceAction.UpdatePreset:
                     var next = c.Preset ?? throw new InstanceException("HCSL-PRESET-INVALID", "Preset is required.");
                     CheckRevision(p.Revision, next.Revision); InstanceRules.Preset(next);
+                    if (!string.Equals(p.Name.Trim(), next.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                        CheckPresetName(next.Name, p.Id);
                     Write(file, d with { Revision = d.Revision + 1 });
                     Write(Path.Combine(dir, "preset.json"), next with { Id = p.Id, FormatVersion = 1, Revision = p.Revision + 1 }); break;
                 case InstanceAction.CopyPreset:
-                    InstanceRules.Name(c.Name); var pid = Guid.NewGuid();
+                    CheckPresetName(c.Name); var pid = Guid.NewGuid();
                     Write(file, d with { Revision = d.Revision + 1 });
                     CreatePreset(Path.Combine(parent, Id(pid)), p with { Id = pid, Name = c.Name!.Trim(), Revision = 1 }, dir); break;
                 case InstanceAction.DeletePreset:
