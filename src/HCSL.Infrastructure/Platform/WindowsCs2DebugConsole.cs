@@ -58,15 +58,33 @@ public static class WindowsCs2DebugConsole
             string[] previousRows = [];
             var outputProbe = Stopwatch.StartNew();
             var useScreen = false;
+            var pendingEchoes = new Queue<long>();
             void PublishConsole()
             {
+                while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent) >= TimeSpan.FromSeconds(4))
+                    pendingEchoes.Dequeue();
+                if (useScreen || pendingEchoes.Count > 0) ReadNewScreenRows(PublishScreenRow);
                 if (!useScreen)
                 {
                     var available = nativeLog.Pump(report);
                     if (available || outputProbe.Elapsed < TimeSpan.FromSeconds(8)) return;
                     useScreen = true;
                     report("HCSL: 未收到 CS2 原生日志，改用控制台缓冲区采集。");
+                    ReadNewScreenRows(PublishScreenRow);
                 }
+            }
+
+            void PublishScreenRow(string line)
+            {
+                if (string.Equals(line.TrimStart(), "status", StringComparison.Ordinal))
+                {
+                    if (pendingEchoes.TryDequeue(out _)) report(line);
+                }
+                else if (useScreen && line.Length != 0) report(line);
+            }
+
+            void ReadNewScreenRows(Action<string> observe)
+            {
                 if (!GetConsoleScreenBufferInfo(output, out var info)) throw NativeError("无法读取 CS2 控制台位置");
                 // The cursor row may still be written to; publish only complete rows.
                 var width = (int)info.Size.X;
@@ -84,8 +102,7 @@ public static class WindowsCs2DebugConsole
                 var overlap = Math.Min(previousRows.Length, rows.Length);
                 while (overlap > 0 && !previousRows.AsSpan(previousRows.Length - overlap).SequenceEqual(rows.AsSpan(0, overlap)))
                     overlap--;
-                foreach (var line in rows.Skip(overlap))
-                    if (line.Length != 0 && !string.Equals(line.TrimStart(), "status", StringComparison.Ordinal)) report(line);
+                foreach (var line in rows.Skip(overlap)) observe(line);
                 previousRows = rows;
             }
 
@@ -104,8 +121,10 @@ public static class WindowsCs2DebugConsole
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
                 if (request != "status") continue;
+                PublishConsole();
+                if (!useScreen && pendingEchoes.Count == 0) ReadNewScreenRows(_ => { });
                 Send(input, request);
-                report(request);
+                pendingEchoes.Enqueue(Stopwatch.GetTimestamp());
             }
             Send(input, "quit");
             var shutdown = Stopwatch.StartNew();
