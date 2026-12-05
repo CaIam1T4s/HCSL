@@ -70,10 +70,12 @@ public sealed class LocalDirectoryOpener : ILocalDirectoryOpener
         if (!OperatingSystem.IsWindows()) start.ArgumentList.Add(path);
         try
         {
-            using var process = Process.Start(start) ?? throw new IOException("HCSL-PRESET-CFG: File manager could not be started.");
-            // xdg-open normally exits after dispatch. Do not wait on a persistent desktop file manager.
+            using var process = Process.Start(start);
+            // ShellExecute can dispatch to an existing Explorer without returning a process handle.
             if (!OperatingSystem.IsWindows())
             {
+                if (process is null) throw new IOException("HCSL-PRESET-CFG: File manager could not be started.");
+                // xdg-open normally exits after dispatch. Do not wait on a persistent desktop file manager.
                 var waiting = Stopwatch.StartNew();
                 while (!process.HasExited && waiting.Elapsed < TimeSpan.FromSeconds(5))
                     await Task.Delay(50, cancellationToken);
