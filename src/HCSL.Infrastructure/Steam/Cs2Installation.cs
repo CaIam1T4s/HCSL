@@ -11,7 +11,9 @@ namespace HCSL.Infrastructure.Steam;
 internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLayout, string, Guid>? refreshBaseline = null)
 {
     internal sealed record State(int FormatVersion, int AppId, string Status, string? BuildId = null);
+    internal sealed record TimestampBaseline(string BuildId, Dictionary<string, DateTime> Files);
     private string Metadata => Path.Combine(layout.LibraryRoot, ".hcsl", "cs2-install.json");
+    private string Baseline => Path.Combine(layout.LibraryRoot, ".hcsl", "cs2-content-timestamps.json");
     private bool begun, completed;
     private State? previousState;
     private Dictionary<string, DateTime>? beforeValidation;
@@ -35,7 +37,7 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
                 long.TryParse(state.BuildId, out var build) && build > 0)
             {
                 previousVerifiedBuild = state.BuildId;
-                if (state.Status == "Ready") beforeValidation = GameTimestamps();
+                if (state.Status == "Ready") beforeValidation = ReadTimestamps(state.BuildId!);
             }
         }
         else if (Directory.EnumerateFileSystemEntries(layout.ServerRoot).Any())
@@ -58,6 +60,7 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
             !Regex.IsMatch(manifest, "\"StateFlags\"\\s*\"4\"", RegexOptions.IgnoreCase) ||
             !build.Success || !long.TryParse(build.Groups[1].Value, out var buildId) || buildId <= 0)
             throw new SteamCmdException("HCSL-CS2-FILES", "CS2 installation metadata is missing or incomplete.");
+        SaveTimestamps(build.Groups[1].Value);
         Write(new(1, 730, "Ready", build.Groups[1].Value));
         completed = true;
         checkingBaseline?.Invoke();
@@ -120,6 +123,31 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
         { return false; }
     }
 
+    private Dictionary<string, DateTime>? ReadTimestamps(string buildId)
+    {
+        try
+        {
+            LocalPaths.RejectLink(Baseline);
+            using var stream = File.OpenRead(Baseline);
+            if (stream.Length > 16 * 1024 * 1024) return null;
+            var baseline = JsonSerializer.Deserialize(stream, SteamCmdJsonContext.Default.TimestampBaseline);
+            return baseline?.BuildId == buildId && baseline.Files is { Count: > 0 } ? baseline.Files : null;
+        }
+        catch (FileNotFoundException) { return GameTimestamps(); } // Compatibility with installations verified before timestamps were recorded.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WorkspaceException or JsonException) { return null; }
+    }
+
+    private void SaveTimestamps(string buildId)
+    {
+        try
+        {
+            LocalPaths.RejectLink(Baseline);
+            // An empty inventory records that this successful install lacked a usable timestamp baseline.
+            WriteRecord(Baseline, new TimestampBaseline(buildId, GameTimestamps() ?? []), SteamCmdJsonContext.Default.TimestampBaseline);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WorkspaceException) { }
+    }
+
     private Dictionary<string, DateTime>? GameTimestamps()
     {
         var game = Path.Combine(layout.ServerRoot, "game");
@@ -145,18 +173,20 @@ internal sealed class Cs2Installation(WorkspaceLayout layout, Action<WorkspaceLa
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or WorkspaceException) { return null; }
     }
 
-    private void Write(State value)
+    private void Write(State value) => WriteRecord(Metadata, value, SteamCmdJsonContext.Default.State);
+
+    private static void WriteRecord<T>(string path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
     {
-        LocalPaths.RejectLink(Metadata);
-        var temporary = Metadata + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        LocalPaths.RejectLink(path);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var file = LocalPaths.CreateFile(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(file, value, SteamCmdJsonContext.Default.State);
+                JsonSerializer.Serialize(file, value, type);
                 file.Flush(flushToDisk: true);
             }
-            File.Move(temporary, Metadata, overwrite: true);
+            File.Move(temporary, path, overwrite: true);
         }
         finally { if (File.Exists(temporary)) File.Delete(temporary); }
     }

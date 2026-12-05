@@ -56,7 +56,31 @@ if (args is ["--only", "install-cancel-before-command"])
             File.Delete(content + ".new");
             File.WriteAllText(manifest, readyManifest);
         }
-        Console.WriteLine("PASS cancelled validation retains Ready only when original content timestamps and build still match");
+        var binary = Path.Combine(lease.Layout.ServerRoot, OperatingSystem.IsWindows() ? "game/bin/win64/cs2.exe" : "game/bin/linuxsteamrt64/cs2");
+        var info = Path.Combine(lease.Layout.ServerRoot, "game/csgo/steam.inf");
+        Directory.CreateDirectory(Path.GetDirectoryName(binary)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(info)!);
+        File.WriteAllText(binary, "fixture");
+        File.WriteAllText(info, "appid=730");
+        var install = new Cs2Installation(lease.Layout, (_, _, _) => { });
+        install.Begin();
+        install.Complete(Guid.NewGuid());
+        File.SetLastWriteTimeUtc(content, File.GetLastWriteTimeUtc(content).AddMinutes(2));
+        var changedBeforeValidation = new Cs2Installation(lease.Layout);
+        changedBeforeValidation.Begin(validation: true);
+        changedBeforeValidation.Finish(cancelled: true, commandMayHaveRun: true, stopped: true);
+        if (JsonSerializer.Deserialize(File.ReadAllText(metadata), type) != ready with { Status = "ValidationInterrupted" })
+            throw new Exception("A change made before validation was missed.");
+        File.WriteAllText(manifest, readyManifest.Replace("27045800", "27045801"));
+        var update = new Cs2Installation(lease.Layout, (_, _, _) => { });
+        update.Begin();
+        update.Complete(Guid.NewGuid());
+        var newValidation = new Cs2Installation(lease.Layout);
+        newValidation.Begin(validation: true);
+        newValidation.Finish(cancelled: true, commandMayHaveRun: true, stopped: true);
+        if (JsonSerializer.Deserialize(File.ReadAllText(metadata), type) != ready with { BuildId = "27045801" })
+            throw new Exception("Successful update did not replace the timestamp baseline.");
+        Console.WriteLine("PASS cancelled validation uses timestamp baseline of the last successful build");
     }
     finally { Directory.Delete(fixtureRoot, recursive: true); }
     return 0;
