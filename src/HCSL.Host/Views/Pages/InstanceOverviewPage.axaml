@@ -51,20 +51,6 @@
             </StackPanel>
           </arc:SettingsRow>
 
-          <arc:SettingsRow Header="打开目录">
-            <arc:Popover x:Name="BrowseDirectories" Placement="Bottom" Alignment="End">
-              <arc:Popover.Trigger>
-                <arc:Button x:Name="OpenRuntimeButton" Content="浏览目录" Variant="Secondary" Size="Small"/>
-              </arc:Popover.Trigger>
-              <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}">
-                <arc:Button Content="实例目录" Tag="instance" Variant="Ghost" HorizontalContentAlignment="Left" Click="OpenDirectory"/>
-                <arc:Button Content="当前预设 CFG" Tag="cfg" Variant="Ghost" HorizontalContentAlignment="Left" Click="OpenDirectory"/>
-                <arc:Button Content="日志目录" Tag="logs" Variant="Ghost" HorizontalContentAlignment="Left" Click="OpenDirectory"/>
-                <arc:Button Content="运行目录" Tag="runtime" Variant="Ghost" HorizontalContentAlignment="Left" Click="OpenDirectory"/>
-              </StackPanel>
-            </arc:Popover>
-          </arc:SettingsRow>
-
           <arc:SettingsRow x:Name="LayoutRow" Header="目录布局">
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
               <TextBlock x:Name="LayoutText" VerticalAlignment="Center"

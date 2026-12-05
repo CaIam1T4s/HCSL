@@ -80,6 +80,27 @@
                 <arc:SidebarItem Key="start" Label="启动服务器"/>
                 <arc:SidebarItem Key="console" Label="打开控制台"/>
               </arc:SidebarSection>
+              <arc:Sidebar.Footer>
+                <arc:Popover x:Name="BrowseDirectories" Placement="Right" Alignment="End" TriggerMode="Manual">
+                  <arc:Popover.Trigger>
+                    <arc:Sidebar x:Name="BrowseDirectoryAction" Background="Transparent" BorderThickness="0"
+                                 IsCollapseButtonVisible="False" IsFilterVisible="False" Label="浏览目录" ItemInvoked="BrowseDirectoriesInvoked">
+                      <arc:SidebarSection>
+                        <arc:SidebarItem Key="browse" Label="浏览目录" Icon="{x:Static arc:ArcIcons.Folder}" IsAction="True"/>
+                      </arc:SidebarSection>
+                    </arc:Sidebar>
+                  </arc:Popover.Trigger>
+                  <arc:Sidebar Background="Transparent" BorderThickness="0" ExpandedWidth="176" IsCollapseButtonVisible="False"
+                               IsFilterVisible="False" Label="实例文件夹" ItemInvoked="OpenInstanceFolderInvoked">
+                    <arc:SidebarSection>
+                      <arc:SidebarItem Key="instance" Label="实例目录" Icon="{x:Static arc:ArcIcons.Folder}" IsAction="True"/>
+                      <arc:SidebarItem Key="runtime" Label="运行目录" IsAction="True"><arc:SidebarItem.Icon><lucide:LucideIcon Kind="Play" Size="16"/></arc:SidebarItem.Icon></arc:SidebarItem>
+                      <arc:SidebarItem Key="cfg" Label="当前预设 CFG" Icon="{x:Static arc:ArcIcons.Settings}" IsAction="True"/>
+                      <arc:SidebarItem Key="logs" Label="日志目录" IsAction="True"><arc:SidebarItem.Icon><lucide:LucideIcon Kind="ScrollText" Size="16"/></arc:SidebarItem.Icon></arc:SidebarItem>
+                    </arc:SidebarSection>
+                  </arc:Sidebar>
+                </arc:Popover>
+              </arc:Sidebar.Footer>
             </arc:Sidebar>
             <!-- One preset of the managed instance; everything here belongs to that preset rather than the instance. -->
             <arc:Sidebar x:Name="PresetSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"

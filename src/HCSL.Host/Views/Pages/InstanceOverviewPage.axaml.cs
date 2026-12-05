@@ -147,7 +147,6 @@ public partial class InstanceOverviewPage : UserControl
         RecoverDeployButton.IsEnabled = !clientBacked && idle && m.CanRecoverDeployment;
         MigrateButton.IsVisible = definition is { LayoutVersion: var version } && version < InstanceRules.CurrentLayoutVersion;
         MigrateButton.IsEnabled = idle && m.CanMutate && m.Selected is not null;
-        OpenRuntimeButton.IsEnabled = !operating && !m.Busy && m.Server.Connected;
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
     }
 
@@ -321,21 +320,6 @@ public partial class InstanceOverviewPage : UserControl
         if (m.Selected?.Entry.Id != original.Id || m.Selected?.Entry.Definition?.Revision != original.Revision) return;
         if (!await m.MigrateLayoutAsync()) Error("迁移失败", m.Error);
         else Owner?.ShowInstanceNotification("布局已迁移", null, ToastKind.Success);
-    });
-
-    private async void OpenDirectory(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
-    {
-        if (Model is not { } m || m.Selected?.Entry.Definition is not { } instance || sender is not TKCode.Arc.Button { Tag: string choice }) return;
-        BrowseDirectories.IsOpen = false;
-        var opened = choice switch
-        {
-            "instance" => await m.OpenInstanceDirectoryAsync(instance.Id),
-            "logs" => await m.OpenInstanceDirectoryAsync(instance.Id, logs: true),
-            "cfg" => await m.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"),
-            "runtime" => await m.OpenRuntimeDirectoryAsync(instance.Id),
-            _ => true
-        };
-        if (!opened) Error("无法打开目录", m.Error);
     });
 
     private async void DeleteInstance(object? sender, RoutedEventArgs e)

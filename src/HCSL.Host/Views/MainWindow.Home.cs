@@ -102,6 +102,28 @@ public partial class MainWindow
         shell.ExitInstanceScope();
     }
 
+    private void BrowseDirectoriesInvoked(object? sender, SidebarItemInvokedEventArgs e)
+    {
+        if (Servers is not { Busy: false, Server.Connected: true } model || model.Selected?.Entry.Definition is null) return;
+        if (BrowseDirectories.IsOpen) BrowseDirectories.IsOpen = false;
+        else BrowseDirectories.ShowAt(BrowseDirectoryAction);
+    }
+
+    private async void OpenInstanceFolderInvoked(object? sender, SidebarItemInvokedEventArgs e)
+    {
+        BrowseDirectories.IsOpen = false;
+        if (Servers is not { } model || model.Selected?.Entry.Definition is not { } instance) return;
+        var opened = e.Item.Key switch
+        {
+            "instance" => await model.OpenInstanceDirectoryAsync(instance.Id),
+            "runtime" => await model.OpenRuntimeDirectoryAsync(instance.Id),
+            "cfg" => await model.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"),
+            "logs" => await model.OpenInstanceDirectoryAsync(instance.Id, logs: true),
+            _ => true
+        };
+        if (!opened) ShowInstanceNotification("无法打开目录", model.Error);
+    }
+
     public void ShowInstanceNotification(string title, string? detail = null, ToastKind kind = ToastKind.Error) =>
         InstanceNotifications.Show(new ToastOptions { Title = title, Description = detail, Kind = kind });
 
