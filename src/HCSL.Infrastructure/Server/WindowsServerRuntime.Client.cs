@@ -79,7 +79,7 @@ public sealed partial class WindowsServerRuntime
 
         var host = Environment.ProcessPath ?? throw new ServerException("HCSL-SERVER-START", "无法定位守护进程。");
         var start = new ProcessStartInfo(host) { UseShellExecute = false, CreateNoWindow = true,
-            RedirectStandardInput = true, RedirectStandardOutput = true };
+            RedirectStandardInput = true, RedirectStandardOutput = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
         if (Path.GetFileNameWithoutExtension(host).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             start.ArgumentList.Add(Assembly.GetEntryAssembly()!.Location);
         foreach (var arg in new[] { "--client-console", exe, definition.GamePort.ToString(), preset.Map, log }) start.ArgumentList.Add(arg);
@@ -95,7 +95,8 @@ public sealed partial class WindowsServerRuntime
             WindowsServerJob.Attach(job, helper);
             await helper.StandardInput.WriteLineAsync("start");
             await helper.StandardInput.FlushAsync();
-            var output = ReadOutputAsync();
+            // Do not let a synchronous Windows pipe read delay the startup/stop deadlines.
+            var output = Task.Run(ReadOutputAsync);
             var exited = helper.WaitForExitAsync();
             var stopping = Task.Delay(Timeout.Infinite, stop);
             var startup = await Task.WhenAny(ready.Task, exited, stopping, Task.Delay(TimeSpan.FromSeconds(options.StartTimeoutSeconds)));
@@ -103,6 +104,8 @@ public sealed partial class WindowsServerRuntime
             if (startup == ready.Task)
             {
                 clientSessions.TryAdd(runId, session);
+                if (!stop.IsCancellationRequested && !helper.HasExited)
+                    events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity));
                 await Task.WhenAny(exited, stopping);
             }
             if (!helper.HasExited)
@@ -138,10 +141,8 @@ public sealed partial class WindowsServerRuntime
         {
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
-                if (line.StartsWith(preset.Map + " 已就绪 · ", StringComparison.Ordinal) && ready.TrySetResult())
-                    events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", line, preset.Map, Preset: identity));
-                else events.Report(new(ready.Task.IsCompletedSuccessfully ? ServerState.Running : ServerState.Starting,
-                    "HCSL-SERVER-CLIENT-CONSOLE", line, Preset: identity));
+                events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", line, Preset: identity));
+                if (line.StartsWith(preset.Map + " 已就绪 · ", StringComparison.Ordinal)) ready.TrySetResult();
             }
         }
     }
