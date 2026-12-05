@@ -218,14 +218,14 @@ public sealed class LocalInstanceStore : IInstanceStore
     {
         if (actual != expected) throw new InstanceException("HCSL-INSTANCE-CONFLICT", "Configuration changed. Refresh before saving.");
     }
-    private static string NamedPath(string root, string name)
+    private static string NamedPath(string root, string name, bool preset = false)
     {
         name = name.Trim();
         var stem = name.Split('.')[0];
         if (name.StartsWith('.') || name.EndsWith('.') || Guid.TryParseExact(name, "D", out _) ||
             name.Any(c => char.IsControl(c) || "<>:\"/\\|?*".Contains(c)) ||
             System.Text.RegularExpressions.Regex.IsMatch(stem, @"^(CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³]|CONIN\$|CONOUT\$)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
-            throw new InstanceException("HCSL-INSTANCE-NAME", "实例名称不能用作文件夹名，请更换名称。");
+            throw new InstanceException(preset ? "HCSL-PRESET-NAME" : "HCSL-INSTANCE-NAME", "名称不能用作文件夹名，请更换名称。");
         return Path.Combine(root, name);
     }
 
@@ -247,7 +247,7 @@ public sealed class LocalInstanceStore : IInstanceStore
     private static void CreatePreset(string path, PresetDefinition preset, string? source = null)
     {
         InstanceRules.Preset(preset);
-        var stage = path + ".creating-" + Guid.NewGuid().ToString("N");
+        var stage = Path.Combine(Path.GetDirectoryName(path)!, ".creating-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         // Interrupted staging is deliberately retained and never published as a valid preset.
         foreach (var child in new[] { "cfg", "addons" }) Directory.CreateDirectory(Path.Combine(stage, child));
@@ -284,15 +284,15 @@ public sealed class LocalInstanceStore : IInstanceStore
     {
         if (d.LayoutVersion >= InstanceRules.CurrentLayoutVersion) return;
         var selected = entry.Presets.Single(p => p.Id == d.SelectedPresetId);
-        var homeSource = Path.Combine(path, "presets", selected.Id.ToString("D"), "home");
-        var userdataSource = Path.Combine(path, "presets", selected.Id.ToString("D"), "userdata");
+        var homeSource = Path.Combine(ResolvePresetDirectory(path, selected.Id), "home");
+        var userdataSource = Path.Combine(ResolvePresetDirectory(path, selected.Id), "userdata");
         var homeTarget = Path.Combine(path, "home");
         var userdataTarget = Path.Combine(path, "userdata");
         if (!CanMigrateTree(homeTarget, homeSource) || !CanMigrateTree(userdataTarget, userdataSource))
             throw new InstanceException("HCSL-INSTANCE-LAYOUT-CONFLICT", "Instance-level home or userdata already contains different data.");
         foreach (var preset in entry.Presets.Where(p => p.Id != selected.Id))
         {
-            var otherUserdata = Path.Combine(path, "presets", preset.Id.ToString("D"), "userdata");
+            var otherUserdata = Path.Combine(ResolvePresetDirectory(path, preset.Id), "userdata");
             // HOME contains per-run Steam caches; the selected preset is the identity source.
             // Different userdata can contain real per-preset settings and must not be merged.
             if (!SameTree(userdataSource, otherUserdata))
@@ -309,7 +309,7 @@ public sealed class LocalInstanceStore : IInstanceStore
             var backup = Path.Combine(path, "backups", "layout-v1-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"));
             foreach (var preset in entry.Presets)
             {
-                var source = Path.Combine(path, "presets", preset.Id.ToString("D"));
+                var source = ResolvePresetDirectory(path, preset.Id);
                 foreach (var name in new[] { "home", "userdata" })
                 {
                     var item = Path.Combine(source, name);
@@ -411,7 +411,7 @@ public sealed class LocalInstanceStore : IInstanceStore
             var id = Guid.NewGuid(); var pid = Guid.NewGuid();
             var stage = Path.Combine(root, ".creating-" + id); Directory.CreateDirectory(stage);
             foreach (var dir in new[] { "presets", "recordings", "logs", "backups", "home", "userdata" }) Directory.CreateDirectory(Path.Combine(stage, dir));
-            CreatePreset(Path.Combine(stage, "presets", Id(pid)), new(1, pid, 1, "Default"));
+            CreatePreset(Path.Combine(stage, "presets", "Default"), new(1, pid, 1, "Default"));
             Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable));
             Directory.Move(stage, destination); return;
         }
@@ -493,13 +493,23 @@ public sealed class LocalInstanceStore : IInstanceStore
             if (entry.Presets.Any(p => p.Id != except && string.Equals(p.Name.Trim(), name!.Trim(), StringComparison.OrdinalIgnoreCase)))
                 throw new InstanceException("HCSL-PRESET-NAME-CONFLICT", "此实例已有同名预设，请使用其他名称。");
         }
+        string NewPresetPath(string name, string? current = null)
+        {
+            var target = NamedPath(parent, name, preset: true);
+            if (Directory.EnumerateFileSystemEntries(parent).Any(path =>
+                !string.Equals(path, current, StringComparison.Ordinal) &&
+                string.Equals(path, target, StringComparison.OrdinalIgnoreCase)))
+                throw new InstanceException("HCSL-PRESET-NAME-CONFLICT", "同名预设目录已存在。");
+            return target;
+        }
         if (c.Action == InstanceAction.CreatePreset)
         {
             CheckPresetName(c.Name);
+            var destination = NewPresetPath(c.Name!);
             var initial = c.Preset ?? new PresetDefinition(1, Guid.Empty, 1, c.Name!.Trim());
             InstanceRules.Preset(initial);
             Write(file, d with { Revision = d.Revision + 1 });
-            var pid = Guid.NewGuid(); CreatePreset(Path.Combine(parent, Id(pid)), initial with { FormatVersion = 1, Id = pid, Revision = 1, Name = c.Name!.Trim() });
+            var pid = Guid.NewGuid(); CreatePreset(destination, initial with { FormatVersion = 1, Id = pid, Revision = 1, Name = c.Name!.Trim() });
         }
         else
         {
@@ -514,15 +524,37 @@ public sealed class LocalInstanceStore : IInstanceStore
                     CheckRevision(p.Revision, next.Revision); InstanceRules.Preset(next);
                     if (!string.Equals(p.Name.Trim(), next.Name.Trim(), StringComparison.OrdinalIgnoreCase))
                         CheckPresetName(next.Name, p.Id);
-                    if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out _) &&
-                        !string.Equals(p.Name, next.Name, StringComparison.Ordinal))
-                        throw new InstanceException("HCSL-PRESET-DIRECTORY", "当前不能重命名已使用名称目录的预设。");
+                    var updated = next with { Id = p.Id, FormatVersion = 1, Revision = p.Revision + 1, Name = next.Name.Trim() };
+                    if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out _) && p.Name != updated.Name)
+                    {
+                        var runtime = ResolveRuntimeDirectory(root, runtimeRoot, d.Id);
+                        Safe(runtime);
+                        if (Path.Exists(runtime))
+                            throw new InstanceException("HCSL-PRESET-NAME-DEPLOYED", "此实例已部署，暂不能重命名预设目录。");
+                        var target = NewPresetPath(updated.Name, dir);
+                        var staging = Path.Combine(parent, ".renaming-" + Guid.NewGuid().ToString("N"));
+                        Write(file, d with { Revision = d.Revision + 1 });
+                        Directory.Move(dir, staging);
+                        try
+                        {
+                            Write(Path.Combine(staging, "preset.json"), updated);
+                            Directory.Move(staging, target);
+                        }
+                        catch
+                        {
+                            Write(Path.Combine(staging, "preset.json"), p);
+                            Directory.Move(staging, dir);
+                            throw;
+                        }
+                        break;
+                    }
                     Write(file, d with { Revision = d.Revision + 1 });
-                    Write(Path.Combine(dir, "preset.json"), next with { Id = p.Id, FormatVersion = 1, Revision = p.Revision + 1 }); break;
+                    Write(Path.Combine(dir, "preset.json"), updated); break;
                 case InstanceAction.CopyPreset:
                     CheckPresetName(c.Name); var pid = Guid.NewGuid();
+                    var copyDestination = NewPresetPath(c.Name!);
                     Write(file, d with { Revision = d.Revision + 1 });
-                    CreatePreset(Path.Combine(parent, Id(pid)), p with { Id = pid, Name = c.Name!.Trim(), Revision = 1 }, dir); break;
+                    CreatePreset(copyDestination, p with { Id = pid, Name = c.Name!.Trim(), Revision = 1 }, dir); break;
                 case InstanceAction.DeletePreset:
                     if (p.Id == d.SelectedPresetId || entry.Presets.Length <= 1) throw new InstanceException("HCSL-PRESET-SELECTED", "Select another preset before deleting this one.");
                     Write(file, d with { Revision = d.Revision + 1 });

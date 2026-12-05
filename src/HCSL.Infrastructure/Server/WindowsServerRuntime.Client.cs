@@ -22,7 +22,7 @@ public sealed partial class WindowsServerRuntime
     {
         var definition = entry.Definition!;
         var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
-        var path = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "presets", preset.Id.ToString("D"));
+        var path = LocalInstanceStore.ResolvePresetDirectory(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
         var pool = LocalPresetMapPoolStore.ReadForDeployment(Path.Combine(path, "maps.json")).Maps;
         var singleStartupMap = pool is [{ Kind: ServerMapKind.Standard } map] &&
             string.Equals(map.Value, preset.Map, StringComparison.OrdinalIgnoreCase);

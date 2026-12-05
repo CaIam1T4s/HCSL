@@ -167,7 +167,7 @@ public sealed class LocalMapPoolLibraryStore
         var index = 0;
         foreach (var preset in presets)
         {
-            var legacy = Path.Combine(instanceDirectory, "presets", preset.Id.ToString("D"), "maps.json");
+            var legacy = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(instanceDirectory, preset.Id), "maps.json");
             if (!File.Exists(legacy)) continue;
             var loaded = LocalPresetMapPoolStore.ReadForDeployment(legacy);
             if (loaded.Maps.Length == 0) continue;

@@ -73,12 +73,23 @@ try
         var instance = eDirectory(entry.Id);
         var legacy = Path.Combine(instance, "presets", preset.Id.ToString("D"));
         var named = Path.Combine(instance, "presets", preset.Name);
+        Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == named, "new default preset is not named");
+        Check(Entry().PresetDirectoryNames?[preset.Id] == preset.Name, "catalog did not report the named directory");
+        Directory.Move(named, legacy);
         Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == legacy, "legacy preset not resolved");
         Directory.Move(legacy, named);
-        Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == named, "named preset not resolved");
-        Check(Entry().PresetDirectoryNames?[preset.Id] == preset.Name, "catalog did not report the named directory");
         Directory.CreateDirectory(legacy);
         Reject("HCSL-PRESET-ID-CONFLICT", () => LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id));
+        Directory.Delete(legacy);
+        Run(new(InstanceAction.CopyPreset, entry.Id, preset.Id, entry.Definition!.Revision, "Copy"));
+        entry = Entry();
+        var copy = entry.Presets.Single(p => p.Id != preset.Id);
+        Check(Directory.Exists(Path.Combine(instance, "presets", "Copy")), "copy directory is not named");
+        Run(new(InstanceAction.UpdatePreset, entry.Id, copy.Id, entry.Definition!.Revision, Preset: copy with { Name = "Renamed" }));
+        Check(LocalInstanceStore.ResolvePresetDirectory(instance, copy.Id) == Path.Combine(instance, "presets", "Renamed"), "rename did not preserve identity");
+        entry = Entry();
+        Run(new(InstanceAction.CreatePreset, entry.Id, Revision: entry.Definition!.Revision, Name: "Created"));
+        Check(Directory.Exists(Path.Combine(instance, "presets", "Created")), "new preset directory is not named");
         Console.WriteLine("PASS legacy and named preset paths and duplicate identity protection");
         return 0;
     }
