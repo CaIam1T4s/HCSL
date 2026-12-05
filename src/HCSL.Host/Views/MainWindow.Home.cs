@@ -112,9 +112,10 @@ public partial class MainWindow
         Avalonia.Automation.AutomationProperties.SetName(menu, "浏览实例目录");
         Add("实例目录", LucideIconKind.FolderOpen, () => model.OpenInstanceDirectoryAsync(instance.Id));
         Add("运行目录", LucideIconKind.Play, () => model.OpenRuntimeDirectoryAsync(instance.Id));
+        Add("预设目录", LucideIconKind.Folder, () => model.OpenInstanceDirectoryAsync(instance.Id, presets: true));
         Add("当前预设 CFG", LucideIconKind.Settings, () => model.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"));
         Add("日志目录", LucideIconKind.ScrollText, () => model.OpenInstanceDirectoryAsync(instance.Id, logs: true));
-        menu.Open(BrowseDirectoryMenuAnchor, focusFirstItem: true);
+        menu.Open(BrowseDirectoryMenuAnchor);
 
         void Add(string label, LucideIconKind icon, Func<Task<bool>> action)
         {

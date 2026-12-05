@@ -62,12 +62,17 @@ public sealed partial class HostServerController
         finally { Busy = false; Notify(); }
     }
 
-    public async Task<bool> OpenInstanceDirectoryAsync(Guid instanceId, bool logs = false)
+    public async Task<bool> OpenInstanceDirectoryAsync(Guid instanceId, bool logs = false, bool presets = false)
     {
         if (Busy || !Server.Connected || directoryOpener is null || !Instances.Any(i => i.Entry.Id == instanceId && i.Entry.Definition is not null))
         { Error = "请连接宿主并选择有效实例。"; Notify(); return false; }
         Busy = true; Error = ""; Notify();
-        try { await directoryOpener.OpenAsync(await instances.InstanceDirectoryAsync(instanceId, logs)); return true; }
+        try
+        {
+            var path = await instances.InstanceDirectoryAsync(instanceId, logs);
+            await directoryOpener.OpenAsync(presets ? Path.Combine(path, "presets") : path);
+            return true;
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Error = e.Message; return false; }
         finally { Busy = false; Notify(); }
     }
