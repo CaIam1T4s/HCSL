@@ -82,12 +82,13 @@ public partial class DownloadsPage : UserControl
         held = true;
         validating = isValidation;
         authenticationCancelled = false;
-        TaskTitle.Text = resumed ? "SteamCMD 任务" : isValidation ? "校验 CS2 服务端" : "下载 CS2 服务端";
+        TaskTitle.Text = resumed ? "SteamCMD 任务" : isValidation ? "校验 CS2 服务端" : "准备 CS2 服务端";
         DownloadDialog.Title = TaskTitle.Text;
         TaskSteps.Steps.Clear();
         TaskSteps.Steps.Add(new StepperStep { Label = "准备下载工具" });
         TaskSteps.Steps.Add(new StepperStep { Label = "验证下载条件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = isValidation ? "校验服务端文件" : "更新服务端文件" });
+        TaskSteps.Steps.Add(new StepperStep { Label = "更新服务端文件" });
+        TaskSteps.Steps.Add(new StepperStep { Label = "校验服务端文件" });
         TaskSteps.Steps.Add(new StepperStep { Label = "检查部署校验记录" });
         TaskSteps.CurrentIndex = 0;
         ProgressRegion.IsVisible = true;
@@ -171,30 +172,16 @@ public partial class DownloadsPage : UserControl
         {
             ProbeStage.Authenticating or ProbeStage.Authenticated or ProbeStage.WaitingForPassword or
                 ProbeStage.WaitingForGuardCode or ProbeStage.WaitingForMobileApproval => 1,
-            ProbeStage.DownloadingContent or ProbeStage.ValidatingContent => 2,
-            ProbeStage.InstallingContent => 2,
+            ProbeStage.DownloadingContent or ProbeStage.InstallingContent => 2,
+            ProbeStage.ValidatingContent => 3,
             ProbeStage.CheckingBaseline => TaskSteps.Steps.Count - 1,
             _ => TaskSteps.CurrentIndex
         };
         if (snapshot.Running && operation == snapshot.Id)
         {
             TaskSteps.CurrentIndex = Math.Clamp(index, 0, TaskSteps.Steps.Count - 1);
-            var contentDescription = snapshot.Stage switch
-            {
-                ProbeStage.ValidatingContent => "正在校验服务端文件",
-                ProbeStage.DownloadingContent => "正在下载服务端文件",
-                ProbeStage.InstallingContent when snapshot.Transfer?.Phase == HCSL.Contracts.TransferPhase.Idle => "正在准备服务端文件",
-                ProbeStage.InstallingContent => "正在应用服务端文件",
-                _ => null
-            };
-            for (var i = 0; i < TaskSteps.Steps.Count; i++)
-            {
-                var step = TaskSteps.Steps[i];
-                var description = snapshot.Stage == ProbeStage.Cancelling && i == TaskSteps.CurrentIndex
-                    ? "正在取消，等待任务清理完成。" : i == 2 ? contentDescription : null;
+            foreach (var step in TaskSteps.Steps)
                 if (step.Error is not null) step.Error = null;
-                if (step.Description != description) step.Description = description;
-            }
             var known = snapshot.Stage != ProbeStage.Cancelling &&
                 snapshot.Percent is { } p && double.IsFinite(p) && p is >= 0 and <= 100;
             if (known) TaskProgress.Value = snapshot.Percent!.Value;
