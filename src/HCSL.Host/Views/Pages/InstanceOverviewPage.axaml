@@ -52,7 +52,7 @@
           </arc:SettingsRow>
 
           <arc:SettingsRow Header="打开目录">
-            <arc:Button x:Name="OpenRuntimeButton" Content="打开" Variant="Secondary" Size="Small" Click="OpenRuntime"/>
+            <arc:Button x:Name="OpenRuntimeButton" Content="浏览目录" Variant="Secondary" Size="Small" Click="OpenRuntime"/>
           </arc:SettingsRow>
 
           <arc:SettingsRow x:Name="LayoutRow" Header="目录布局">

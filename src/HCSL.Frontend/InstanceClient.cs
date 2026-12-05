@@ -123,6 +123,14 @@ public sealed class InstanceClient(IDaemonClient client)
         return Path.Combine(hello.Defaults.DataRoot, "instances", name, "presets", presetId.ToString("D"), subdirectory);
     }
 
+    public async Task<string> InstanceDirectoryAsync(Guid instanceId, bool logs, CancellationToken ct = default)
+    {
+        var workspace = await WorkspaceAsync(ct);
+        var name = await InstanceDirectoryNameAsync(instanceId, ct);
+        var root = Path.Combine(workspace.DataRoot, "instances", name);
+        return logs ? Path.Combine(root, "logs") : root;
+    }
+
     /// <summary>Resolves the deployed runtime directory for an instance (no contents are read).</summary>
     public async Task<string> RuntimeDirectoryAsync(Guid instanceId, CancellationToken ct = default)
     {

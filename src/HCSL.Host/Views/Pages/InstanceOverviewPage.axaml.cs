@@ -325,8 +325,19 @@ public partial class InstanceOverviewPage : UserControl
 
     private async void OpenRuntime(object? sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
-        if (Model is not { } m || m.Selected?.Entry.Definition is not { } instance) return;
-        if (!await m.OpenRuntimeDirectoryAsync(instance.Id)) Error("无法打开运行目录", m.Error);
+        if (Model is not { } m || Owner is not { } owner || m.Selected?.Entry.Definition is not { } instance) return;
+        var choice = await owner.ChooseAsync("浏览实例目录", "实例、日志和预设配置目录不依赖部署；运行目录在部署后可用。",
+            "取消", "实例目录", "日志目录", "当前预设 CFG", "运行目录");
+        if (m.Selected?.Entry.Definition is not { } current || current.Id != instance.Id || current.SelectedPresetId != instance.SelectedPresetId) return;
+        var opened = choice switch
+        {
+            1 => await m.OpenInstanceDirectoryAsync(instance.Id),
+            2 => await m.OpenInstanceDirectoryAsync(instance.Id, logs: true),
+            3 => await m.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"),
+            4 => await m.OpenRuntimeDirectoryAsync(instance.Id),
+            _ => true
+        };
+        if (!opened) Error("无法打开目录", m.Error);
     });
 
     private async void DeleteInstance(object? sender, RoutedEventArgs e)
