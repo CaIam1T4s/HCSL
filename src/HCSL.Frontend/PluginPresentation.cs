@@ -31,7 +31,8 @@ public static class PluginPresentation
         "swiftlys2" => "SwiftlyS2",
         "modsharp" => "ModSharp",
         "metamod" => "Metamod",
-        _ => "—"
+        null or "" => "—",
+        _ => FrameworkRules.Find(framework)?.DisplayName ?? framework
     };
 
     public static string PackageLabel(PluginPackageInfo package, bool english = false) =>

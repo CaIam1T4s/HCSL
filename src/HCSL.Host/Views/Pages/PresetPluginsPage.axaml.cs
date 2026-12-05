@@ -75,7 +75,11 @@ public partial class PresetPluginsPage : UserControl
 
     private void WriteGateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (IsVisible) SelectionChanged?.Invoke();
+        if (IsVisible)
+        {
+            UpdateImportAvailability();
+            SelectionChanged?.Invoke();
+        }
     }
 
     private static Control? RowControl(object? source) => (source as Avalonia.Visual)?.GetSelfAndVisualAncestors()
@@ -292,12 +296,14 @@ public partial class PresetPluginsPage : UserControl
         return null;
     }
 
+    private void UpdateImportAvailability() => ManageButton.IsEnabled = !editing && Scope()?.Model is { Busy: false, Server.Connected: true };
+
     private async void Refresh(object? sender, RoutedEventArgs e) { if (!editing) await LoadAsync(); }
 
     private async Task LoadAsync()
     {
         var ticket = ++generation;
-        ManageButton.IsEnabled = false;
+        UpdateImportAvailability();
         var scopeValue = Scope();
         var key = scopeValue is { } s ? (s.Model, s.Instance.Id, s.Preset.Id) : ((HostServerController, Guid, Guid)?)null;
         if (listedScope != key)
@@ -324,7 +330,7 @@ public partial class PresetPluginsPage : UserControl
         {
             if (Current())
             {
-                ManageButton.IsEnabled = scope.Model.Server.Connected && !editing;
+                UpdateImportAvailability();
                 SelectionChanged?.Invoke();
             }
         }
@@ -486,7 +492,7 @@ public partial class PresetPluginsPage : UserControl
 
     private async void Manage(object? sender, RoutedEventArgs e)
     {
-        if (editing || Scope() is not { } scope || Owner is not { } owner) return;
+        if (editing || !ManageButton.IsEnabled || Scope() is not { } scope || Owner is not { } owner) return;
         editing = true;
         ManageButton.IsEnabled = false;
         var refresh = false;
@@ -514,7 +520,7 @@ public partial class PresetPluginsPage : UserControl
         finally
         {
             editing = false;
-            ManageButton.IsEnabled = Scope()?.Model.Server.Connected == true;
+            UpdateImportAvailability();
             if (refresh && IsVisible) await LoadAsync();
         }
     }
