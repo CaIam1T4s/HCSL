@@ -87,9 +87,6 @@ public partial class DownloadsPage : UserControl
         TaskSteps.Steps.Clear();
         TaskSteps.Steps.Add(new StepperStep { Label = "准备下载工具" });
         TaskSteps.Steps.Add(new StepperStep { Label = "验证下载条件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = "校验服务端文件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = "更新服务端文件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = "检查部署校验记录" });
         TaskSteps.CurrentIndex = 0;
         ProgressRegion.IsVisible = true;
         ProgressRegion.IsLoading = true;
@@ -168,18 +165,9 @@ public partial class DownloadsPage : UserControl
             if (!handlingFailure) _ = LostOperationAsync();
             return;
         }
-        var index = snapshot.Stage switch
-        {
-            ProbeStage.Authenticating or ProbeStage.Authenticated or ProbeStage.WaitingForPassword or
-                ProbeStage.WaitingForGuardCode or ProbeStage.WaitingForMobileApproval => 1,
-            ProbeStage.ValidatingContent => 2,
-            ProbeStage.DownloadingContent or ProbeStage.InstallingContent => 3,
-            ProbeStage.CheckingBaseline => TaskSteps.Steps.Count - 1,
-            _ => TaskSteps.CurrentIndex
-        };
         if (snapshot.Running && operation == snapshot.Id)
         {
-            TaskSteps.CurrentIndex = Math.Clamp(index, 0, TaskSteps.Steps.Count - 1);
+            UpdateTaskStep(snapshot.Stage, snapshot.Transfer?.Phase);
             foreach (var step in TaskSteps.Steps)
                 if (step.Error is not null) step.Error = null;
             var known = snapshot.Stage != ProbeStage.Cancelling &&
@@ -206,6 +194,30 @@ public partial class DownloadsPage : UserControl
         }
         else if (snapshot.Stage is ProbeStage.Failed or ProbeStage.TimedOut or ProbeStage.RecoveryRequired or ProbeStage.Cancelled)
             _ = FailAsync(snapshot);
+    }
+
+    private void UpdateTaskStep(ProbeStage stage, HCSL.Contracts.TransferPhase? phase)
+    {
+        if (stage is ProbeStage.Authenticating or ProbeStage.Authenticated or ProbeStage.WaitingForPassword or
+            ProbeStage.WaitingForGuardCode or ProbeStage.WaitingForMobileApproval)
+        {
+            if (TaskSteps.CurrentIndex == 0) TaskSteps.CurrentIndex = 1;
+            return;
+        }
+
+        var label = stage switch
+        {
+            ProbeStage.ValidatingContent => "校验服务端文件",
+            ProbeStage.DownloadingContent => "更新服务端文件",
+            ProbeStage.InstallingContent when phase != HCSL.Contracts.TransferPhase.Idle => "更新服务端文件",
+            ProbeStage.CheckingBaseline => "检查部署校验记录",
+            _ => null
+        };
+        if (label is null) return;
+        // SteamCMD can skip or revisit phases. Keep the observed order, coalescing progress within one step.
+        if (TaskSteps.Steps[^1].Label != label)
+            TaskSteps.Steps.Add(new StepperStep { Label = label });
+        TaskSteps.CurrentIndex = TaskSteps.Steps.Count - 1;
     }
 
     private async Task ShowBaselineWarningAsync()
