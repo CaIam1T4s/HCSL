@@ -82,12 +82,12 @@ public partial class DownloadsPage : UserControl
         held = true;
         validating = isValidation;
         authenticationCancelled = false;
-        TaskTitle.Text = resumed ? "SteamCMD 任务" : isValidation ? "校验 CS2 服务端" : "准备 CS2 服务端";
+        TaskTitle.Text = resumed ? "SteamCMD 任务" : isValidation ? "校验 CS2 服务端" : "下载 CS2 服务端";
         DownloadDialog.Title = TaskTitle.Text;
         TaskSteps.Steps.Clear();
         TaskSteps.Steps.Add(new StepperStep { Label = "准备下载工具" });
         TaskSteps.Steps.Add(new StepperStep { Label = "验证下载条件" });
-        TaskSteps.Steps.Add(new StepperStep { Label = "处理服务端文件" });
+        TaskSteps.Steps.Add(new StepperStep { Label = isValidation ? "校验服务端文件" : "更新服务端文件" });
         TaskSteps.Steps.Add(new StepperStep { Label = "检查部署校验记录" });
         TaskSteps.CurrentIndex = 0;
         ProgressRegion.IsVisible = true;
@@ -179,19 +179,14 @@ public partial class DownloadsPage : UserControl
         if (snapshot.Running && operation == snapshot.Id)
         {
             TaskSteps.CurrentIndex = Math.Clamp(index, 0, TaskSteps.Steps.Count - 1);
-            var contentLabel = snapshot.Stage switch
+            var contentDescription = snapshot.Stage switch
             {
-                ProbeStage.ValidatingContent => "校验服务端文件",
-                ProbeStage.DownloadingContent => "下载服务端文件",
-                ProbeStage.InstallingContent when snapshot.Transfer?.Phase == HCSL.Contracts.TransferPhase.Idle => "准备服务端文件",
-                ProbeStage.InstallingContent => "应用服务端文件",
-                ProbeStage.CheckingBaseline => "服务端文件处理完成",
+                ProbeStage.ValidatingContent => "正在校验服务端文件",
+                ProbeStage.DownloadingContent => "正在下载服务端文件",
+                ProbeStage.InstallingContent when snapshot.Transfer?.Phase == HCSL.Contracts.TransferPhase.Idle => "正在准备服务端文件",
+                ProbeStage.InstallingContent => "正在应用服务端文件",
                 _ => null
             };
-            if (contentLabel is not null && TaskSteps.Steps[2].Label != contentLabel)
-                TaskSteps.Steps[2].Label = contentLabel;
-            var contentDescription = snapshot.Stage == ProbeStage.ValidatingContent
-                ? "此阶段显示文件校验进度，不是下载进度。" : null;
             for (var i = 0; i < TaskSteps.Steps.Count; i++)
             {
                 var step = TaskSteps.Steps[i];
