@@ -107,7 +107,7 @@
               </arc:RadioGroup.Styles>
             </arc:RadioGroup>
           </ScrollViewer>
-          <arc:EmptyState x:Name="Empty" Title="暂无实例" Description="创建一个实例以开始使用。" IsVisible="False"/>
+          <arc:EmptyState x:Name="Empty" Margin="0,32,0,0" Title="暂无实例" Description="创建一个实例以开始使用。" IsVisible="False"/>
         </Grid>
     </arc:SkeletonMorph>
     <Canvas x:Name="PropertyAnchorLayer" Grid.RowSpan="3" IsHitTestVisible="False">
