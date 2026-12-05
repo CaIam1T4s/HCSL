@@ -32,9 +32,10 @@ public partial class App : Avalonia.Application
             HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "start pid=" + Environment.ProcessId + " v" + ProductVersion.Current);
             var baseline = new BaselineController(new BaselineClient(daemon,
                 () => new(steamCmd.SettingsRoot, steamCmd.DataRoot, steamCmd.LibraryRoot)));
+            var instanceDaemon = new InstanceLibraryDaemonClient(daemon);
             var servers = new HostServerController(
-                new ServerController(daemon, action => Dispatcher.UIThread.Post(action), bootstrapper),
-                new InstanceClient(daemon), new HCSL.Infrastructure.Storage.LocalDirectoryOpener(), daemon);
+                new ServerController(instanceDaemon, action => Dispatcher.UIThread.Post(action), bootstrapper),
+                new InstanceClient(instanceDaemon), new HCSL.Infrastructure.Storage.LocalDirectoryOpener(), instanceDaemon);
             desktop.Exit += (_, _) =>
             {
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
@@ -43,6 +44,7 @@ public partial class App : Avalonia.Application
             desktop.MainWindow = new MainWindow
             {
                 DataContext = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline),
+                InstanceLibraryConnection = instanceDaemon,
                 ShutdownIdleDaemon = smoke is null ? () => ShutdownIdleDaemonAsync(daemon) : null
             };
             if (smoke is not null)

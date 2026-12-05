@@ -14,6 +14,7 @@ public partial class MainWindow
     private string? selectedLibrary;
     private bool libraryButtonsReady;
     private int libraryScan;
+    internal HCSL.Frontend.InstanceLibraryDaemonClient? InstanceLibraryConnection { get; init; }
 
     private void UpdateLibraryScope(bool visible, bool instanceScope)
     {
@@ -95,15 +96,45 @@ public partial class MainWindow
     {
         var request = ++libraryScan;
         var snapshot = path is null ? null : await Task.Run(() => LocalInstanceStore.InspectLibrary(path));
-        if (request != libraryScan || windowClosed) return;
+        if (request != libraryScan || windowClosed || DataContext is not HCSL.Host.ViewModels.ShellViewModel { IsInstances: true }) return;
+        if (InstanceLibraryConnection is { } connection && Servers is { } servers)
+        {
+            if (!servers.CanCreate || servers.DownloadsInProgress)
+            {
+                LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
+                ShowInstanceNotification("暂时不能切换实例库", "请先停止服务器并等待当前操作结束。", ToastKind.Warning);
+                return;
+            }
+            var previous = connection.Workspace;
+            connection.Workspace = path is null ? null : LibraryWorkspace(path);
+            await servers.RefreshInstancesAsync();
+            if (servers.Error.Length != 0)
+            {
+                var error = servers.Error;
+                connection.Workspace = previous;
+                await servers.RefreshInstancesAsync();
+                LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
+                ShowInstanceNotification("无法切换实例库", error);
+                return;
+            }
+        }
         selectedLibrary = path;
         if (path is not null && !inspectedLibraries.Contains(path))
         {
             inspectedLibraries.Add(path);
             if (name is not null) libraryNames[path] = name;
         }
-        DefaultInstancesPage.SetLibraryEntries(snapshot?.Instances);
+        DefaultInstancesPage.SetLibraryEntries(InstanceLibraryConnection is null ? snapshot?.Instances : null);
         RebuildLibraryButtons();
         UpdateShellStatus();
+    }
+
+    private static HCSL.Contracts.WorkspacePaths LibraryWorkspace(string path)
+    {
+        var defaults = LocalPaths.Defaults();
+        var identity = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
+        return new(defaults.SettingsRoot + "-instance-libraries" + Path.DirectorySeparatorChar + key,
+            path, defaults.LibraryRoot);
     }
 }
