@@ -54,7 +54,7 @@
   <Grid Margin="32" RowDefinitions="Auto,*" RowSpacing="12">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <controls:ElevatedSurface x:Name="CatalogBack" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="False">
-        <arc:Button x:Name="CatalogBackButton" Classes="catalog-back" Variant="Ghost" Click="CloseFrameworkCatalog"
+        <arc:Button x:Name="CatalogBackButton" Classes="catalog-back circle-back" Variant="Ghost" Click="CloseFrameworkCatalog"
                     AutomationProperties.Name="返回下载中心">
           <lucide:LucideIcon Kind="ArrowLeft"/>
         </arc:Button>

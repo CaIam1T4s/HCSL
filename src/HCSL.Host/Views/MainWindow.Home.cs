@@ -149,8 +149,9 @@ public partial class MainWindow
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
         if (ShellTitleBar.Title != (inScope || browsingLibraries ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries ? "" : BaseTitle;
-        if (inScope != (ShellTitleBar.Icon is null))
-            ShellTitleBar.Icon = inScope ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
+        var hideIcon = inScope || browsingLibraries;
+        if (hideIcon != (ShellTitleBar.Icon is null))
+            ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;
         badgeState = next;
         ServerStatusBadge.Content = next.Item1;

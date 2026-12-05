@@ -5,7 +5,7 @@
         <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}" VerticalAlignment="Center">
           <!-- The scope names itself in the title bar, the way the launcher's reference UI does: back arrow, then the
                page and instance, then the live status. -->
-          <arc:Button x:Name="ScopeBackButton" Variant="Ghost" Size="Small" IsVisible="False"
+          <arc:Button x:Name="ScopeBackButton" Classes="circle-back" Variant="Ghost" Size="Small" IsVisible="False"
                       Padding="0" Width="{arc:ArcDesignTokenResource Space6}"
                       Height="{arc:ArcDesignTokenResource Space6}" Click="LeaveInstanceScope">
             <lucide:LucideIcon Kind="ArrowLeft" Width="16" Height="16"/>

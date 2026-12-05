@@ -8,6 +8,7 @@ namespace HCSL.Host.Views;
 public partial class MainWindow
 {
     private readonly List<string> inspectedLibraries = [];
+    private readonly Dictionary<string, string> libraryNames = [];
     private string? selectedLibrary;
     private bool libraryButtonsReady;
     private int libraryScan;
@@ -34,10 +35,16 @@ public partial class MainWindow
         foreach (var library in inspectedLibraries)
         {
             var name = Path.GetFileName(library);
-            items.Add(new SidebarItem { Key = library, Label = Format(name.Length == 0 ? library : name, library), Icon = ArcIcons.Folder });
+            items.Add(new SidebarItem { Key = library, Label = Format(libraryNames.GetValueOrDefault(library, name.Length == 0 ? library : name), library), Icon = ArcIcons.Folder });
         }
-        items.Add(new SidebarItem { Key = "add", Label = "添加实例库", IsAction = true });
-        LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
+        items.Add(new SidebarItem { Key = "add", Label = "添加实例库", Icon = TKCode.Arc.Icons.Lucide.Lucide.Geometry(TKCode.Arc.Icons.Lucide.LucideIconKind.CirclePlus), IsAction = true });
+        var selection = items.Single(item => item.Key == (selectedLibrary ?? "default"));
+        LibrarySidebar.SelectedItem = selection;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (selection.Key == (selectedLibrary ?? "default") && items.Contains(selection))
+                LibrarySidebar.SelectedItem = selection;
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
 
         static string Format(string name, string? path) => path is null ? name : name + "\n" + path;
     }
@@ -55,7 +62,11 @@ public partial class MainWindow
             if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
             path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
             var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            await SelectLibraryAsync(inspectedLibraries.FirstOrDefault(x => string.Equals(x, path, comparison)) ?? path);
+            var existing = inspectedLibraries.FirstOrDefault(x => string.Equals(x, path, comparison));
+            if (existing is not null) { await SelectLibraryAsync(existing); return; }
+            var folderName = Path.GetFileName(path);
+            var name = await TextAsync("添加实例库", "实例库名称", folderName.Length == 0 ? path : folderName, confirmLabel: "添加");
+            if (name is not null) await SelectLibraryAsync(path, name);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -64,13 +75,17 @@ public partial class MainWindow
         }
     }
 
-    private async Task SelectLibraryAsync(string? path)
+    private async Task SelectLibraryAsync(string? path, string? name = null)
     {
         var request = ++libraryScan;
         var snapshot = path is null ? null : await Task.Run(() => LocalInstanceStore.InspectLibrary(path));
         if (request != libraryScan || windowClosed) return;
         selectedLibrary = path;
-        if (path is not null && !inspectedLibraries.Contains(path)) inspectedLibraries.Add(path);
+        if (path is not null && !inspectedLibraries.Contains(path))
+        {
+            inspectedLibraries.Add(path);
+            if (name is not null) libraryNames[path] = name;
+        }
         ExternalLibraryEntries.Children.Clear();
         if (snapshot is not null)
         {
