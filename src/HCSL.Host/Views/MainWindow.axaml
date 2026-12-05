@@ -89,6 +89,7 @@
                 <arc:SidebarItem Key="browse" Label="浏览目录" Icon="{x:Static arc:ArcIcons.Folder}" IsAction="True"/>
               </arc:SidebarSection>
             </arc:Sidebar>
+            <Border Grid.Row="1" x:Name="BrowseDirectoryMenuAnchor" Margin="12,0,12,8" IsHitTestVisible="False"/>
             </Grid>
             <!-- One preset of the managed instance; everything here belongs to that preset rather than the instance. -->
             <arc:Sidebar x:Name="PresetSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"

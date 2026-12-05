@@ -114,7 +114,7 @@ public partial class MainWindow
         Add("运行目录", LucideIconKind.Play, () => model.OpenRuntimeDirectoryAsync(instance.Id));
         Add("当前预设 CFG", LucideIconKind.Settings, () => model.OpenPresetDirectoryAsync(instance.Id, instance.SelectedPresetId, "cfg"));
         Add("日志目录", LucideIconKind.ScrollText, () => model.OpenInstanceDirectoryAsync(instance.Id, logs: true));
-        menu.Open(BrowseDirectoryAction, focusFirstItem: true);
+        menu.Open(BrowseDirectoryMenuAnchor, focusFirstItem: true);
 
         void Add(string label, LucideIconKind icon, Func<Task<bool>> action)
         {
