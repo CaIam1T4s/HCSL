@@ -119,8 +119,10 @@ public sealed class InstanceClient(IDaemonClient client)
         if (subdirectory is not ("cfg" or "addons")) throw new IOException("HCSL-PRESET-DIR: Unknown preset directory.");
         var hello = await client.SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.Hello), ct);
         if (!hello.Success || hello.Defaults is null) throw new IOException(hello.Code + ": " + hello.Message);
-        var name = await InstanceDirectoryNameAsync(instanceId, ct);
-        return Path.Combine(hello.Defaults.DataRoot, "instances", name, "presets", presetId.ToString("D"), subdirectory);
+        var entry = (await ExecuteAsync(new(InstanceAction.List), ct)).Instances.FirstOrDefault(x => x.Id == instanceId);
+        var name = DirectoryNameOrId(entry?.DirectoryName, instanceId);
+        var preset = DirectoryNameOrId(entry?.PresetDirectoryNames?.GetValueOrDefault(presetId), presetId);
+        return Path.Combine(hello.Defaults.DataRoot, "instances", name, "presets", preset, subdirectory);
     }
 
     public async Task<string> InstanceDirectoryAsync(Guid instanceId, bool logs, CancellationToken ct = default)
@@ -145,9 +147,10 @@ public sealed class InstanceClient(IDaemonClient client)
     private async Task<string> InstanceDirectoryNameAsync(Guid id, CancellationToken ct)
     {
         var entry = (await ExecuteAsync(new(InstanceAction.List), ct)).Instances.FirstOrDefault(x => x.Id == id);
-        var name = entry?.DirectoryName;
-        return !string.IsNullOrEmpty(name) && Path.GetFileName(name) == name && name is not ("." or "..") ? name : id.ToString("D");
+        return DirectoryNameOrId(entry?.DirectoryName, id);
     }
+    private static string DirectoryNameOrId(string? name, Guid id) =>
+        !string.IsNullOrEmpty(name) && Path.GetFileName(name) == name && name is not ("." or "..") ? name : id.ToString("D");
     /// <summary>Resolved workspace roots reported by the daemon; used for read-only plans.</summary>
     public async Task<Contracts.WorkspacePaths> WorkspaceAsync(CancellationToken ct = default)
     {

@@ -271,7 +271,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             throw new DeploymentException("HCSL-INSTANCE-LAYOUT", "Migrate this instance to the instance-level home/userdata layout before deploying.");
         if (options.ExpectedRevision is { } revision && d.Revision != revision)
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
-        var instance = InstanceDirectory(l, id); var preset = InRoot(instance, "presets/" + Id(p.Id));
+        var instance = InstanceDirectory(l, id); var preset = LocalInstanceStore.ResolvePresetDirectory(instance, p.Id);
         PresetMapPool mapPool;
         try { mapPool = LocalPresetMapPoolStore.ReadForDeployment(InRoot(preset, "maps.json")); }
         catch (InstanceException e) { throw new DeploymentException("HCSL-DEPLOY-ROTATION", e.Message); }
@@ -834,7 +834,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     {
         if (ManagedPluginRoute(plan.Framework) is not { } route || IsPersistentPluginRoot(plan.Framework, route.PluginRoot)) return false;
         var runtimeRoot = InRoot(plan.RuntimePath, "game/" + route.PluginRoot);
-        var dataRoot = InRoot(InstanceDirectory(layout, plan.InstanceId), "presets/" + Id(plan.PresetId) + "/" + route.DataRoot);
+        var dataRoot = InRoot(LocalInstanceStore.ResolvePresetDirectory(InstanceDirectory(layout, plan.InstanceId), plan.PresetId), route.DataRoot);
         var builtIn = (receipt.PluginManifest ?? []).Where(p => p.FrameworkPayload && p.Framework == plan.Framework)
             .SelectMany(p => p.Files).Where(f => PluginRules.IsPathUnder(f.Path, route.PluginRoot) && f.Path.Length > route.PluginRoot.Length)
             .Select(f => f.Path[(route.PluginRoot.Length + 1)..]).Where(p => p.Contains('/'))
@@ -1128,7 +1128,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         if (!relative.StartsWith(prefix, StringComparison.Ordinal)) return false;
         var name = relative[prefix.Length..];
         if (name.Length == 0 || name.Contains('/') || name.Contains('\\')) return false;
-        expected = InRoot(instance, "presets/" + Id(receipt.PresetId) + "/" + data + "/" + name);
+        expected = InRoot(LocalInstanceStore.ResolvePresetDirectory(instance, receipt.PresetId), data + "/" + name);
         return true;
     }
 
@@ -1158,11 +1158,13 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             throw new DeploymentException("HCSL-DEPLOY-ROTATION", "The generated gamemodes_server.txt is missing or modified; redeploy the preset.");
         // Unknown files are retained in previous generations. Unknown links are not followed or silently accepted.
         var instance = InstanceDirectory(lease.Layout, id);
+        var presetRelative = Path.GetRelativePath(instance, LocalInstanceStore.ResolvePresetDirectory(instance, receipt.PresetId))
+            .Replace(Path.DirectorySeparatorChar, '/');
         foreach (var mapping in receipt.PersistentMappings)
         {
             string allowed;
             if (mapping.RuntimePath is "game/csgo/cfg" or "game/csgo/addons")
-                allowed = "presets/" + Id(receipt.PresetId) + "/" + (mapping.RuntimePath == "game/csgo/cfg" ? "cfg" : "addons");
+                allowed = presetRelative + "/" + (mapping.RuntimePath == "game/csgo/cfg" ? "cfg" : "addons");
             else if (mapping.RuntimePath is "game/csgo/logs" or "game/csgo/recordings")
                 allowed = mapping.RuntimePath[(mapping.RuntimePath.LastIndexOf('/') + 1)..];
             else if (mapping.RuntimePath is "userdata" or "home")
@@ -1174,7 +1176,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                 if (persistent is null)
                     throw new DeploymentException("HCSL-DEPLOY-PATH", "Unknown persistent mapping.");
                 var root = persistent.Scope == FrameworkPersistentScope.Preset
-                    ? "presets/" + Id(receipt.PresetId) : "";
+                    ? presetRelative : "";
                 allowed = string.IsNullOrEmpty(root) ? persistent.PersistentRelativePath : root + "/" + persistent.PersistentRelativePath;
             }
             if (!string.Equals(InRoot(instance, allowed), mapping.PersistentPath, LocalPaths.Comparison))
@@ -1288,7 +1290,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             var sdk = InRoot(home, ".steam/sdk64/steamclient.so");
             if (!File.Exists(sdk)) SeedFile(InRoot(l.SteamCmdRoot, "tool/linux64/steamclient.so"), sdk);
         }
-        var presetPath = Path.Combine(InstanceDirectory(l, tx.InstanceId), "presets", Id(plan.PresetId));
+        var presetPath = LocalInstanceStore.ResolvePresetDirectory(InstanceDirectory(l, tx.InstanceId), plan.PresetId);
         var currentCollection = Collection(presetPath);
         if (!string.Equals(currentCollection, plan.RotationCollection, StringComparison.Ordinal))
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "The map pool changed while deployment was prepared. Redeploy to regenerate the rotation.");
@@ -1379,7 +1381,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         var mapping = plan.PersistentMappings.Single(m => m.RuntimePath == "game/csgo/addons");
         if (mapping.Kind != DeploymentMappingKind.Link) return null;
         var layout = lease.Layout;
-        var preset = InRoot(InstanceDirectory(layout, plan.InstanceId), "presets/" + Id(plan.PresetId));
+        var preset = LocalInstanceStore.ResolvePresetDirectory(InstanceDirectory(layout, plan.InstanceId), plan.PresetId);
         var selection = PluginSet(preset, layout.LibraryRoot);
         if (selection.Hash != plan.PluginSetHash)
             throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Plugin selection changed during deployment.");
@@ -1519,7 +1521,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
         var layout = lease.Layout;
         var instance = InstanceDirectory(layout, plan.InstanceId);
         var preset = LocalInstanceStore.Load(instance, plan.InstanceId).Presets.Single(p => p.Id == plan.PresetId);
-        var presetPath = InRoot(instance, "presets/" + Id(preset.Id));
+        var presetPath = LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id);
         var pool = LocalPresetMapPoolStore.ReadForDeployment(InRoot(presetPath, "maps.json"));
         var collection = MapPoolRules.CollectionId(pool);
         var rotation = collection is null ? ServerMapGroupRules.Create(preset.Id, preset.Map, pool) : null;

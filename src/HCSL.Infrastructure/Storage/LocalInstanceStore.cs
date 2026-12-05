@@ -94,16 +94,26 @@ public sealed class LocalInstanceStore : IInstanceStore
         InstanceRules.Name(d.Name);
         var presets = Path.Combine(path, "presets"); Safe(presets);
         var list = new List<PresetDefinition>();
+        var directories = new Dictionary<Guid, string>();
         foreach (var dir in Directory.GetDirectories(presets))
         {
-            if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out var pid)) continue;
+            var name = Path.GetFileName(dir);
+            if (name.StartsWith('.')) continue;
+            var legacy = Guid.TryParseExact(name, "D", out var pid);
             Safe(dir);
-            var p = Read<PresetDefinition>(Path.Combine(dir, "preset.json"));
-            if (p.FormatVersion != 1 || p.Id != pid || p.Revision < 1) throw new IOException("Invalid preset metadata.");
+            var manifest = Path.Combine(dir, "preset.json");
+            if (!legacy && !File.Exists(manifest)) continue;
+            var p = Read<PresetDefinition>(manifest);
+            if (p.FormatVersion != 1 || p.Id == Guid.Empty || p.Revision < 1 ||
+                (legacy ? p.Id != pid : !string.Equals(name, p.Name, LocalPaths.Comparison)))
+                throw new IOException("Invalid preset metadata.");
+            if (!directories.TryAdd(p.Id, name))
+                throw new InstanceException("HCSL-PRESET-ID-CONFLICT", "多个目录声明了同一个预设 ID。");
             InstanceRules.Preset(p); list.Add(p);
         }
         if (!list.Any(p => p.Id == d.SelectedPresetId)) throw new IOException("Selected preset is missing.");
-        return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0, DirectoryName: Path.GetFileName(path));
+        return new(id, d, list.OrderBy(p => p.Name).ToArray(), HasPassword: InstancePasswordConfig.Read(path).Length != 0,
+            DirectoryName: Path.GetFileName(path), PresetDirectoryNames: directories);
     }
     // Keep the stable preset ID in metadata; the legacy GUID path remains readable until explicitly migrated.
     public static string ResolvePresetDirectory(string instanceDirectory, Guid presetId)
@@ -494,7 +504,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         else
         {
             var p = entry.Presets.SingleOrDefault(p => p.Id == c.PresetId) ?? throw new InstanceException("HCSL-PRESET-MISSING", "Preset was not found.");
-            var dir = Path.Combine(parent, Id(p.Id));
+            var dir = Path.Combine(parent, entry.PresetDirectoryNames![p.Id]);
             switch (c.Action)
             {
                 case InstanceAction.SelectPreset:
@@ -504,6 +514,9 @@ public sealed class LocalInstanceStore : IInstanceStore
                     CheckRevision(p.Revision, next.Revision); InstanceRules.Preset(next);
                     if (!string.Equals(p.Name.Trim(), next.Name.Trim(), StringComparison.OrdinalIgnoreCase))
                         CheckPresetName(next.Name, p.Id);
+                    if (!Guid.TryParseExact(Path.GetFileName(dir), "D", out _) &&
+                        !string.Equals(p.Name, next.Name, StringComparison.Ordinal))
+                        throw new InstanceException("HCSL-PRESET-DIRECTORY", "当前不能重命名已使用名称目录的预设。");
                     Write(file, d with { Revision = d.Revision + 1 });
                     Write(Path.Combine(dir, "preset.json"), next with { Id = p.Id, FormatVersion = 1, Revision = p.Revision + 1 }); break;
                 case InstanceAction.CopyPreset:

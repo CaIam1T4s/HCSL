@@ -76,6 +76,7 @@ try
         Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == legacy, "legacy preset not resolved");
         Directory.Move(legacy, named);
         Check(LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id) == named, "named preset not resolved");
+        Check(Entry().PresetDirectoryNames?[preset.Id] == preset.Name, "catalog did not report the named directory");
         Directory.CreateDirectory(legacy);
         Reject("HCSL-PRESET-ID-CONFLICT", () => LocalInstanceStore.ResolvePresetDirectory(instance, preset.Id));
         Console.WriteLine("PASS legacy and named preset paths and duplicate identity protection");
