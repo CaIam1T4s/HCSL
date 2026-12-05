@@ -66,6 +66,31 @@ try
         Console.WriteLine("PASS create and rename reject duplicate instance names, except for the current instance");
         return 0;
     }
+    if (args is ["--only", "migrate-directory-names"])
+    {
+        var entry = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
+        var preset = entry.Presets.Single();
+        var named = eDirectory(entry.Id);
+        var id = entry.Id.ToString("D");
+        var legacy = Path.Combine(Path.GetDirectoryName(named)!, id);
+        var presetLegacy = preset.Id.ToString("D");
+        Directory.Move(Path.Combine(named, "presets", preset.Name), Path.Combine(named, "presets", presetLegacy));
+        Directory.Move(named, legacy);
+        File.WriteAllText(Path.Combine(legacy, "presets", presetLegacy, "cfg", "server.cfg"), "fixture");
+        var command = new InstanceCommand(InstanceAction.MigrateDirectoryNames, entry.Id, Revision: entry.Definition!.Revision);
+        var runtime = Path.Combine(workspace.LibraryRoot, "runtime", id);
+        Directory.CreateDirectory(runtime);
+        Reject("HCSL-INSTANCE-MIGRATION-DEPLOYED", () => Run(command));
+        Check(Directory.Exists(legacy) && !Directory.Exists(named), "refusal moved instance data");
+        Directory.Delete(runtime);
+        Run(command);
+        Check(!Directory.Exists(legacy) && File.ReadAllText(Path.Combine(named, "presets", preset.Name, "cfg", "server.cfg")) == "fixture",
+            "migration did not preserve instance and preset data");
+        Check(Entry().Presets.Single().Id == preset.Id, "preset identity changed");
+        Run(command);
+        Console.WriteLine("PASS offline layout migration preserves data and rejects deployed runtimes");
+        return 0;
+    }
     if (args is ["--only", "preset-directory-resolution"])
     {
         var entry = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();

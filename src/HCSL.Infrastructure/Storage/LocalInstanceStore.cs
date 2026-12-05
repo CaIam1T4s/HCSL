@@ -400,6 +400,57 @@ public sealed class LocalInstanceStore : IInstanceStore
         throw new InstanceException("HCSL-INSTANCE-CLIENT-UNSUPPORTED", "仅 Windows Debug 版可以创建客户端实例。");
     }
 
+#if DEBUG
+    private static void MigrateDirectoryNames(string root, string runtimeRoot, string instance, InstanceEntry entry)
+    {
+        var definition = entry.Definition!;
+        var instanceTarget = NamedPath(root, definition.Name);
+        var parent = Path.Combine(instance, "presets");
+        var moves = new List<(string From, string To)>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var preset in entry.Presets)
+        {
+            if (!names.Add(preset.Name.Trim()))
+                throw new InstanceException("HCSL-PRESET-NAME-CONFLICT", "存在重名预设，请先重命名后再迁移。");
+            var source = Path.Combine(parent, entry.PresetDirectoryNames![preset.Id]);
+            var target = NamedPath(parent, preset.Name, preset: true);
+            if (!string.Equals(preset.Name, preset.Name.Trim(), StringComparison.Ordinal))
+                throw new InstanceException("HCSL-PRESET-NAME", "预设名称含首尾空格，请先重命名后再迁移。");
+            if (source != target) AddMove(source, target, parent);
+        }
+        if (instance != instanceTarget) AddMove(instance, instanceTarget, root);
+        if (moves.Count == 0) return;
+        var legacyRuntime = Path.Combine(runtimeRoot, Id(definition.Id));
+        var localRuntime = Path.Combine(instance, "runtime");
+        Safe(legacyRuntime); Safe(localRuntime);
+        if (Path.Exists(legacyRuntime) || Path.Exists(localRuntime))
+            throw new InstanceException("HCSL-INSTANCE-MIGRATION-DEPLOYED", "此实例有部署产物，迁移会使原回执或运行时链接失效，未移动任何目录。");
+
+        var completed = new Stack<(string From, string To)>();
+        try
+        {
+            foreach (var move in moves)
+            {
+                Directory.Move(move.From, move.To);
+                completed.Push(move);
+            }
+        }
+        catch
+        {
+            while (completed.TryPop(out var move)) Directory.Move(move.To, move.From);
+            throw;
+        }
+
+        void AddMove(string source, string target, string directory)
+        {
+            Safe(source); Safe(target);
+            if (Directory.EnumerateFileSystemEntries(directory).Any(path => string.Equals(path, target, StringComparison.OrdinalIgnoreCase)))
+                throw new InstanceException("HCSL-INSTANCE-MIGRATION-CONFLICT", "目标目录已存在，未覆盖原有文件：" + target);
+            moves.Add((source, target));
+        }
+    }
+#endif
+
     private static void Mutate(string root, string runtimeRoot, InstanceCommand c)
     {
         if (c.Action == InstanceAction.Create)
@@ -480,6 +531,17 @@ public sealed class LocalInstanceStore : IInstanceStore
                 throw;
             }
             return;
+        }
+        if (c.Action == InstanceAction.MigrateDirectoryNames)
+        {
+#if DEBUG
+            if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+            {
+                MigrateDirectoryNames(root, runtimeRoot, path, entry);
+                return;
+            }
+#endif
+            throw new InstanceException("HCSL-INSTANCE-MIGRATION-UNSUPPORTED", "仅 Windows 和 Linux Debug 版支持目录命名迁移。");
         }
         if (c.Action == InstanceAction.MigrateLayout)
         {

@@ -102,12 +102,38 @@ public partial class MainWindow : ArcWindow
         tools.Children.Add(detail);
         tools.Children.Add(migration);
         var model = Servers;
+        var directoryMigration = new TKCode.Arc.Button { Content = "迁移实例和预设", Variant = ButtonVariant.Secondary };
+        if (OperatingSystem.IsWindows() || OperatingSystem.IsLinux())
+        {
+            var results = new StackPanel { Spacing = 8 };
+            var loading = new SkeletonMorph
+            {
+                IsLoading = true, IsVisible = false, LoadingLabel = "正在迁移目录",
+                Content = new MorphBlock { SkeletonWidth = 240, Lines = 1, LineHeight = 20 }
+            };
+            tools.Children.Add(directoryMigration);
+            tools.Children.Add(loading);
+            tools.Children.Add(new ScrollViewer { MaxHeight = 240, Content = results });
+            directoryMigration.Click += async (_, _) =>
+            {
+                if (model?.CanCreate != true) return;
+                results.Children.Clear();
+                loading.IsVisible = true;
+                try
+                {
+                    await model.MigrateDirectoryNamesAsync(message => results.Children.Add(new TextBlock
+                    { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }));
+                }
+                finally { loading.IsVisible = false; Refresh(); }
+            };
+        }
         void Refresh()
         {
             var selected = model?.Selected?.Entry.Definition;
             detail.Text = selected is null ? "未选择实例" : $"当前实例：{selected.Name} · 布局 v{selected.LayoutVersion}";
             migration.Content = "迁移旧布局";
             migration.IsEnabled = model?.CanMigrateLayout == true;
+            directoryMigration.IsEnabled = model?.CanCreate == true;
         }
         void ModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);

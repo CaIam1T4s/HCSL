@@ -128,6 +128,40 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
     public Task<bool> MigrateLayoutAsync() => Selected?.Entry.Definition is { } d
         ? WriteInstanceAsync(new(InstanceAction.MigrateLayout, d.Id, Revision: d.Revision))
         : Task.FromResult(false);
+#if DEBUG
+    public async Task MigrateDirectoryNamesAsync(Action<string> report)
+    {
+        if (!CanCreate) return;
+        var candidates = Instances.Select(row => row.Entry).Where(entry => entry.Definition is { } definition &&
+            (entry.DirectoryName != definition.Name || entry.Presets.Any(p => entry.PresetDirectoryNames?.GetValueOrDefault(p.Id) != p.Name))).ToArray();
+        if (candidates.Length == 0) { report("没有需要迁移的目录。"); return; }
+        Busy = true; Notify();
+        try
+        {
+            foreach (var entry in candidates)
+            {
+                var definition = entry.Definition!;
+                try
+                {
+                    var catalog = await instances.ExecuteAsync(new(InstanceAction.MigrateDirectoryNames, entry.Id, Revision: definition.Revision));
+                    Apply(catalog);
+                    var updated = catalog.Instances.SingleOrDefault(item => item.Id == entry.Id);
+                    if (updated?.Definition is null) { report($"未确认：{definition.Name}"); continue; }
+                    if (updated.DirectoryName != entry.DirectoryName) report($"已迁移：{entry.DirectoryName} → {updated.DirectoryName}");
+                    foreach (var preset in updated.Presets)
+                    {
+                        var before = entry.PresetDirectoryNames?.GetValueOrDefault(preset.Id) ?? preset.Id.ToString("D");
+                        var after = updated.PresetDirectoryNames?.GetValueOrDefault(preset.Id);
+                        if (after is not null && before != after) report($"已迁移：{updated.DirectoryName}/presets/{before} → {after}");
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InstanceException)
+                { report($"未迁移：{definition.Name} · {error.Message}"); }
+            }
+        }
+        finally { Busy = false; Notify(); }
+    }
+#endif
     private async Task<bool> WriteInstanceAsync(InstanceCommand command, HostInstanceDraft? draft = null)
     {
         if (!CanCreate || (command.Action != InstanceAction.Create && !Instances.Any(i => i.Entry.Id == command.InstanceId && i.Entry.Definition is not null)))
