@@ -53,6 +53,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
     private bool rosterFailed;
     /// <summary>True only after a roster query actually failed; a roster that was never fetched is not a failure.</summary>
     public bool RosterFailed => connected && rosterFailed;
+    public string? RosterError { get; private set; }
 
     /// <summary>Ask the daemon for the roster now instead of waiting for the next poll (used after a kick).</summary>
     public Task RefreshRosterAsync()
@@ -624,12 +625,14 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
         try
         {
             PlayerRoster? roster = null;
+            string? queryError = null;
             try
             {
                 var response = await server.SendAsync(new(ServerAction.Players, target, run), null, ct);
                 if (response.RunId == run) roster = response.PlayerRoster;
             }
-            catch (Exception e) when (e is IOException or System.Text.Json.JsonException or DaemonProtocolException or UnauthorizedAccessException) { }
+            catch (Exception e) when (e is IOException or System.Text.Json.JsonException or DaemonProtocolException or UnauthorizedAccessException)
+            { queryError = e.Message; }
             Post(() =>
             {
                 if (!logsVisible || snapshot?.RunId != run || snapshot.Active != true) return;
@@ -637,6 +640,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                 livePlayerRoster = roster;
                 // A missing roster after a successful query is a real answer (no players); only a failed query is an error.
                 rosterFailed = roster is null;
+                RosterError = rosterFailed ? queryError ?? "宿主没有返回当前运行的玩家名单。" : null;
                 Notify();
             }, current);
         }

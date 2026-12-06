@@ -117,14 +117,16 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         {
             // No roster yet: keep the last rows and stay quiet. A roster that was never fetched (for example
             // the first moments after reopening the host) is not a failure; only a failed query is.
-            playerPage.ShowLoading();
+            if (model.Server.RosterFailed && rows.Count == 0)
+                playerPage.ShowUnavailable(model.Server.RosterError ?? "无法读取玩家名单");
+            else if (!model.Server.RosterFailed) playerPage.ShowLoading();
             if (model.Server.RosterFailed && !rosterFailureNotified)
             {
                 rosterFailureNotified = true;
                 notifications.Show(new ToastOptions
                 {
                     Title = "无法读取玩家名单",
-                    Description = "保留上次结果；服务器仍在运行时可稍后重试",
+                    Description = model.Server.RosterError ?? "保留上次结果；服务器仍在运行时可稍后重试",
                     Kind = ToastKind.Warning
                 });
             }
