@@ -58,10 +58,10 @@ public static class WindowsCs2DebugConsole
             string[] previousRows = [];
             var outputProbe = Stopwatch.StartNew();
             var useScreen = false;
-            var pendingEchoes = new Queue<long>();
+            var pendingEchoes = new Queue<(string Command, long Sent)>();
             void PublishConsole()
             {
-                while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent) >= TimeSpan.FromSeconds(4))
+                while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent.Sent) >= TimeSpan.FromSeconds(4))
                     pendingEchoes.Dequeue();
                 if (useScreen || pendingEchoes.Count > 0) ReadNewScreenRows(PublishScreenRow);
                 if (!useScreen)
@@ -76,11 +76,12 @@ public static class WindowsCs2DebugConsole
 
             void PublishScreenRow(string line)
             {
-                if (string.Equals(line.TrimStart(), "status", StringComparison.Ordinal))
+                if (pendingEchoes.TryPeek(out var echo) && string.Equals(line.Trim(), echo.Command.Trim(), StringComparison.Ordinal))
                 {
-                    if (pendingEchoes.TryDequeue(out _)) report(line);
+                    pendingEchoes.Dequeue();
+                    report(HCSL.Core.ServerConsoleRules.Display(line));
                 }
-                else if (useScreen && line.Length != 0) report(line);
+                else if (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal)) report(line);
             }
 
             void ReadNewScreenRows(Action<string> observe)
@@ -120,11 +121,12 @@ public static class WindowsCs2DebugConsole
                 }
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
-                if (request != "status") continue;
+                try { HCSL.Core.ServerConsoleRules.Validate(request); }
+                catch (HCSL.Core.ServerException error) { report(error.Message); continue; }
                 PublishConsole();
                 if (!useScreen && pendingEchoes.Count == 0) ReadNewScreenRows(_ => { });
                 Send(input, request);
-                pendingEchoes.Enqueue(Stopwatch.GetTimestamp());
+                pendingEchoes.Enqueue((request, Stopwatch.GetTimestamp()));
             }
             Send(input, "quit");
             var shutdown = Stopwatch.StartNew();

@@ -170,8 +170,6 @@ public sealed partial class WindowsServerRuntime
 
     private static async Task<ServerConsoleReceipt> SendClientCommandAsync(ConsoleSession session, ServerConsoleCommand command, string query, CancellationToken ct)
     {
-        if (!query.Equals("status", StringComparison.Ordinal) && !query.Equals("quit", StringComparison.Ordinal))
-            return new(command.RunId, command.CommandId, ConsoleDelivery.Rejected, "HCSL-CONSOLE-CLIENT-COMMAND");
         if (!await session.Admission.WaitAsync(0, ct))
             return new(command.RunId, command.CommandId, ConsoleDelivery.Rejected, "HCSL-CONSOLE-BUSY");
         try { return await WriteAsync(session, command, query, true, ct); }
