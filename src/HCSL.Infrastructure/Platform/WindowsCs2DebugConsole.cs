@@ -59,11 +59,13 @@ public static class WindowsCs2DebugConsole
             var outputProbe = Stopwatch.StartNew();
             var useScreen = false;
             var pendingEchoes = new Queue<(string Command, long Sent)>();
+            long? lastUserCommand = null;
             void PublishConsole()
             {
                 while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent.Sent) >= TimeSpan.FromSeconds(4))
                     pendingEchoes.Dequeue();
-                if (useScreen || pendingEchoes.Count > 0) ReadNewScreenRows(PublishScreenRow);
+                if (useScreen || lastUserCommand is { } last && Stopwatch.GetElapsedTime(last) < TimeSpan.FromSeconds(4))
+                    ReadNewScreenRows(PublishScreenRow);
                 if (!useScreen)
                 {
                     try
@@ -88,7 +90,9 @@ public static class WindowsCs2DebugConsole
                     pendingEchoes.Dequeue();
                     report(HCSL.Core.ServerConsoleRules.Display(line));
                 }
-                else if (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal)) report(line);
+                else if (line.TrimStart().StartsWith("Unknown command ", StringComparison.OrdinalIgnoreCase) ||
+                    (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal)))
+                    report(HCSL.Core.ServerConsoleRules.Display(line));
             }
 
             void ReadNewScreenRows(Action<string> observe)
@@ -133,7 +137,9 @@ public static class WindowsCs2DebugConsole
                 PublishConsole();
                 if (!useScreen && pendingEchoes.Count == 0) ReadNewScreenRows(_ => { });
                 Send(input, request);
-                pendingEchoes.Enqueue((request, Stopwatch.GetTimestamp()));
+                var sentAt = Stopwatch.GetTimestamp();
+                lastUserCommand = sentAt;
+                pendingEchoes.Enqueue((request, sentAt));
             }
             Send(input, "quit");
             var shutdown = Stopwatch.StartNew();
