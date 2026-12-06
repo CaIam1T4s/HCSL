@@ -14,34 +14,42 @@ public sealed partial class WindowsServerRuntime
 {
     private const string ClientReceiptName = ".hcsl-client-runtime.json";
     private readonly ConcurrentDictionary<Guid, ConsoleSession> clientSessions = new();
-    private readonly ConcurrentDictionary<Guid, TaskCompletionSource<string>> clientRosterQueries = new();
+
 
     private async Task<PlayerRoster> QueryClientPlayersAsync(ConsoleSession session, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Stop);
         deadline.CancelAfter(TimeSpan.FromSeconds(5));
-        var id = Guid.NewGuid();
-        var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-        await session.Admission.WaitAsync(deadline.Token);
         try
         {
-            clientRosterQueries.TryAdd(id, response);
-            await session.Process.StandardInput.WriteLineAsync($"\u001fplayers:{id:D}".AsMemory(), deadline.Token);
-            await session.Process.StandardInput.FlushAsync(deadline.Token);
-            var payload = await response.Task.WaitAsync(deadline.Token);
-            if (payload.Length == 0)
+            await session.Admission.WaitAsync(deadline.Token);
+            try
+            {
+                if (session.ClientRconPassword is null)
+                {
+                    var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
+                    await session.Process.StandardInput.WriteLineAsync($"\u001frcon:{password}".AsMemory(), deadline.Token);
+                    await session.Process.StandardInput.FlushAsync(deadline.Token);
+                    session.ClientRconPassword = password;
+                    await Task.Delay(350, deadline.Token);
+                }
+            }
+            finally { session.Admission.Release(); }
+            await using var rcon = await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
+                session.ClientRconPassword, TimeSpan.FromMilliseconds(700), deadline.Token);
+            var text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), deadline.Token);
+            var lines = text.Split('\n');
+            if (!lines.Any(line => line.Trim() == "---------players--------") || !lines.Any(line => line.Trim() == "#end"))
                 throw new ServerException("HCSL-PLAYERS-PARSE", "未收到完整的客户端玩家表。");
-            var lines = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload)).Split('\n');
             return new(DateTimeOffset.UtcNow, PlayerRosterRules.ParsePlayers(lines));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             throw new ServerException("HCSL-PLAYERS-TRANSPORT", "客户端玩家查询超时或运行已结束。");
         }
-        finally
+        catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException)
         {
-            clientRosterQueries.TryRemove(id, out _);
-            session.Admission.Release();
+            throw new ServerException("HCSL-PLAYERS-TRANSPORT", "无法通过本机 RCON 查询客户端玩家。");
         }
     }
 
@@ -130,7 +138,7 @@ public sealed partial class WindowsServerRuntime
         using var job = WindowsServerJob.Create();
         using var helper = Process.Start(start) ?? throw new ServerException("HCSL-SERVER-START", "无法启动独立控制台进程。");
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var session = new ConsoleSession(helper, stop);
+        var session = new ConsoleSession(helper, stop) { ClientPort = definition.GamePort };
         try
         {
             WindowsServerJob.Attach(job, helper);
@@ -184,13 +192,6 @@ public sealed partial class WindowsServerRuntime
             var networkReadiness = new ServerNetworkReadiness();
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
-                if (line.StartsWith("\u001fplayers:", StringComparison.Ordinal))
-                {
-                    var separator = line.IndexOf(':', 9);
-                    if (separator > 9 && Guid.TryParse(line.AsSpan(9, separator - 9), out var id) &&
-                        clientRosterQueries.TryGetValue(id, out var query)) query.TrySetResult(line[(separator + 1)..]);
-                    continue;
-                }
                 if (line == "HCSL_CLIENT_READY")
                 {
                     ready.TrySetResult();

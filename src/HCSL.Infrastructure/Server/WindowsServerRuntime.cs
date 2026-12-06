@@ -17,6 +17,10 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         public SemaphoreSlim Admission { get; } = new(1, 1);
         public Dictionary<Guid, (string Query, ServerConsoleReceipt Receipt)> History { get; } = [];
         public long LastSend;
+#if DEBUG
+        public int ClientPort { get; init; }
+        public string? ClientRconPassword { get; set; }
+#endif
     }
 
     private readonly ConcurrentDictionary<Guid, ConsoleSession> sessions = new();

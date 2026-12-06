@@ -61,32 +61,6 @@ public static class WindowsCs2DebugConsole
             var pendingEchoes = new Queue<(string Command, long Sent)>();
             long? lastUserCommand = null;
             string? pendingUnknown = null;
-            long? quietStatus = null;
-            bool quietTable = false;
-            List<string>? nativeRoster = null;
-            void PublishNativeLine(string line)
-            {
-                if (quietStatus is { } started && Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(4))
-                {
-                    // Native log lines start with MM/dd HH:mm:ss; only suppress the internal status response.
-                    var text = line.Length > 15 && line[2] == '/' && line[5] == ' ' ? line[15..] : line;
-                    if (text.StartsWith("Server:  Running [", StringComparison.Ordinal)) { quietTable = true; return; }
-                    if (quietTable)
-                    {
-                        if (nativeRoster is { Count: < 128 } && text.StartsWith("[Server] ", StringComparison.Ordinal))
-                        {
-                            var row = text[9..].Trim();
-                            if (nativeRoster.Count > 0 || row == "---------players--------") nativeRoster.Add(row);
-                        }
-                        if (text == "[Server] #end") { quietStatus = null; quietTable = false; return; }
-                        if (text.StartsWith("Client: ", StringComparison.Ordinal) ||
-                            text.StartsWith("[EngineServiceManager] ----- Status", StringComparison.Ordinal) ||
-                            text.StartsWith("[EngineServiceManager] @ Current", StringComparison.Ordinal) ||
-                            System.Text.RegularExpressions.Regex.IsMatch(text, @"^\[Server\]\s+(?:(?:source|hostname|spawn|version|steamid|udp/ip|os/type|players)\s*:|---------|loaded spawngroup\(|id\s+time|\d+\s+)")) return;
-                    }
-                }
-                report(line);
-            }
             void PublishConsole()
             {
                 while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent.Sent) >= TimeSpan.FromSeconds(4))
@@ -97,7 +71,7 @@ public static class WindowsCs2DebugConsole
                 {
                     try
                     {
-                        var available = nativeLog.Pump(PublishNativeLine);
+                        var available = nativeLog.Pump(report);
                         if (available || outputProbe.Elapsed < TimeSpan.FromSeconds(8)) return;
                         report("HCSL: 未收到 CS2 原生日志，改用控制台缓冲区采集。");
                     }
@@ -166,48 +140,15 @@ public static class WindowsCs2DebugConsole
                 }
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
-                if (request.StartsWith("\u001fplayers:", StringComparison.Ordinal) && Guid.TryParse(request[9..], out var queryId))
+                if (request.StartsWith("\u001frcon:", StringComparison.Ordinal))
                 {
-                    var marker = "hcsl" + queryId.ToString("N");
-                    Send(input, "echo " + marker);
-                    var table = new List<string>();
-                    if (WaitForText(process, output, marker, TimeSpan.FromSeconds(1), observe: PublishConsole))
-                    {
-                        ReadNewScreenRows(PublishScreenRow);
-                        quietStatus = Stopwatch.GetTimestamp();
-                        quietTable = false;
-                        nativeRoster = [];
-                        Send(input, "status");
-                        var wait = Stopwatch.StartNew();
-                        while (!process.HasExited && wait.Elapsed < TimeSpan.FromSeconds(2))
-                        {
-                            ReadNewScreenRows(row =>
-                            {
-                                var text = row.Trim();
-                                if (table.Count == 0 && text != "---------players--------") return;
-                                if (table.Count < 128 && (table.Count == 0 || table[^1] != "#end")) table.Add(text);
-                            });
-                            if (!useScreen) nativeLog.Pump(PublishNativeLine);
-                            if (nativeRoster is { Count: > 0 } && nativeRoster[^1] == "#end")
-                            {
-                                table = nativeRoster;
-                                break;
-                            }
-                            if (table.Count > 0 && table[^1] == "#end") break;
-                            Thread.Sleep(100);
-                        }
-                    }
-                    nativeRoster = null;
-                    var payload = table.Count > 0 && table[^1] == "#end"
-                        ? Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('\n', table))) : "";
-                    report($"\u001fplayers:{queryId:D}:{payload}");
+                    var password = request[6..];
+                    if (password.Length == 48 && password.All(char.IsAsciiHexDigit)) Send(input, "rcon_password " + password);
                     continue;
                 }
                 try { HCSL.Core.ServerConsoleRules.Validate(request); }
                 catch (HCSL.Core.ServerException error) { report(error.Message); continue; }
                 PublishConsole();
-                quietStatus = null;
-                quietTable = false;
                 if (!useScreen && pendingEchoes.Count == 0) ReadNewScreenRows(_ => { });
                 Send(input, request);
                 var sentAt = Stopwatch.GetTimestamp();
@@ -225,7 +166,7 @@ public static class WindowsCs2DebugConsole
             if (!process.HasExited) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
             if (!useScreen)
             {
-                try { nativeLog.Pump(PublishNativeLine, flush: true); }
+                try { nativeLog.Pump(report, flush: true); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                 { report("HCSL: 无法读取 CS2 停服日志的最后一段。"); }
             }
