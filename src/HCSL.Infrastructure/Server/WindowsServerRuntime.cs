@@ -21,6 +21,14 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
 
     private readonly ConcurrentDictionary<Guid, ConsoleSession> sessions = new();
 
+    public Task<PlayerRoster> QueryPlayersAsync(Guid runId, CancellationToken ct = default)
+    {
+#if DEBUG
+        if (clientSessions.TryGetValue(runId, out var client)) return QueryClientPlayersAsync(client, ct);
+#endif
+        throw new ServerException("HCSL-PLAYERS-UNSUPPORTED", "当前 Windows 运行会话不支持玩家查询。");
+    }
+
     public async Task<ServerConsoleReceipt> SendConsoleAsync(ServerConsoleCommand command, CancellationToken ct = default)
     {
         var query = ServerConsoleRules.ValidateConfirmed(command);

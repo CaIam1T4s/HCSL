@@ -140,6 +140,33 @@ public static class WindowsCs2DebugConsole
                 }
                 var request = pending.GetAwaiter().GetResult();
                 if (request is null or "quit") break;
+                if (request.StartsWith("\u001fplayers:", StringComparison.Ordinal) && Guid.TryParse(request[9..], out var queryId))
+                {
+                    var marker = "hcsl" + queryId.ToString("N");
+                    Send(input, "echo " + marker);
+                    var table = new List<string>();
+                    if (WaitForText(process, output, marker, TimeSpan.FromSeconds(1), observe: PublishConsole))
+                    {
+                        ReadNewScreenRows(PublishScreenRow);
+                        Send(input, "status");
+                        var wait = Stopwatch.StartNew();
+                        while (!process.HasExited && wait.Elapsed < TimeSpan.FromSeconds(2))
+                        {
+                            ReadNewScreenRows(row =>
+                            {
+                                var text = row.Trim();
+                                if (table.Count == 0 && text != "---------players--------") return;
+                                if (table.Count < 128 && (table.Count == 0 || table[^1] != "#end")) table.Add(text);
+                            });
+                            if (table.Count > 0 && table[^1] == "#end") break;
+                            Thread.Sleep(100);
+                        }
+                    }
+                    var payload = table.Count > 0 && table[^1] == "#end"
+                        ? Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('\n', table))) : "";
+                    report($"\u001fplayers:{queryId:D}:{payload}");
+                    continue;
+                }
                 try { HCSL.Core.ServerConsoleRules.Validate(request); }
                 catch (HCSL.Core.ServerException error) { report(error.Message); continue; }
                 PublishConsole();
