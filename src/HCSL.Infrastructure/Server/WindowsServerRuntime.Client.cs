@@ -30,7 +30,7 @@ public sealed partial class WindowsServerRuntime
                     if (System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint =>
                         endpoint.Port == session.ClientPort && (System.Net.IPAddress.IsLoopback(endpoint.Address) ||
                             endpoint.Address.Equals(System.Net.IPAddress.Any) || endpoint.Address.Equals(System.Net.IPAddress.IPv6Any))))
-                        throw new ServerException("HCSL-PLAYERS-PORT-IN-USE", $"TCP {session.ClientPort} 已有监听，无法启用本机 RCON。请停服后换用空闲端口（如 27025）并重新部署。");
+                        throw new ServerException("HCSL-PLAYERS-PORT-IN-USE", $"TCP {session.ClientPort} 已有监听。");
                     var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
                     await session.Process.StandardInput.WriteLineAsync($"\u001frcon:{password}".AsMemory(), deadline.Token);
                     await session.Process.StandardInput.FlushAsync(deadline.Token);
