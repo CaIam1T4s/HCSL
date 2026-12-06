@@ -63,6 +63,7 @@ public static class WindowsCs2DebugConsole
             string? pendingUnknown = null;
             long? quietStatus = null;
             bool quietTable = false;
+            List<string>? nativeRoster = null;
             void PublishNativeLine(string line)
             {
                 if (quietStatus is { } started && Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(4))
@@ -72,6 +73,11 @@ public static class WindowsCs2DebugConsole
                     if (text.StartsWith("Server:  Running [", StringComparison.Ordinal)) { quietTable = true; return; }
                     if (quietTable)
                     {
+                        if (nativeRoster is { Count: < 128 } && text.StartsWith("[Server] ", StringComparison.Ordinal))
+                        {
+                            var row = text[9..].Trim();
+                            if (nativeRoster.Count > 0 || row == "---------players--------") nativeRoster.Add(row);
+                        }
                         if (text == "[Server] #end") { quietStatus = null; quietTable = false; return; }
                         if (text.StartsWith("Client: ", StringComparison.Ordinal) ||
                             text.StartsWith("[EngineServiceManager] ----- Status", StringComparison.Ordinal) ||
@@ -170,6 +176,7 @@ public static class WindowsCs2DebugConsole
                         ReadNewScreenRows(PublishScreenRow);
                         quietStatus = Stopwatch.GetTimestamp();
                         quietTable = false;
+                        nativeRoster = [];
                         Send(input, "status");
                         var wait = Stopwatch.StartNew();
                         while (!process.HasExited && wait.Elapsed < TimeSpan.FromSeconds(2))
@@ -181,10 +188,16 @@ public static class WindowsCs2DebugConsole
                                 if (table.Count < 128 && (table.Count == 0 || table[^1] != "#end")) table.Add(text);
                             });
                             if (!useScreen) nativeLog.Pump(PublishNativeLine);
+                            if (nativeRoster is { Count: > 0 } && nativeRoster[^1] == "#end")
+                            {
+                                table = nativeRoster;
+                                break;
+                            }
                             if (table.Count > 0 && table[^1] == "#end") break;
                             Thread.Sleep(100);
                         }
                     }
+                    nativeRoster = null;
                     var payload = table.Count > 0 && table[^1] == "#end"
                         ? Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join('\n', table))) : "";
                     report($"\u001fplayers:{queryId:D}:{payload}");
