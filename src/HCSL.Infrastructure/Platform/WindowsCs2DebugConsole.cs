@@ -66,10 +66,17 @@ public static class WindowsCs2DebugConsole
                 if (useScreen || pendingEchoes.Count > 0) ReadNewScreenRows(PublishScreenRow);
                 if (!useScreen)
                 {
-                    var available = nativeLog.Pump(report);
-                    if (available || outputProbe.Elapsed < TimeSpan.FromSeconds(8)) return;
+                    try
+                    {
+                        var available = nativeLog.Pump(report);
+                        if (available || outputProbe.Elapsed < TimeSpan.FromSeconds(8)) return;
+                        report("HCSL: 未收到 CS2 原生日志，改用控制台缓冲区采集。");
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                    {
+                        report("HCSL: 无法读取 CS2 原生日志，改用控制台缓冲区采集。");
+                    }
                     useScreen = true;
-                    report("HCSL: 未收到 CS2 原生日志，改用控制台缓冲区采集。");
                     ReadNewScreenRows(PublishScreenRow);
                 }
             }
@@ -136,7 +143,12 @@ public static class WindowsCs2DebugConsole
                 catch (IOException) when (process.HasExited) { break; }
             }
             if (!process.HasExited) throw new IOException("CS2 未响应 quit；运行进程将被清理。");
-            if (!useScreen) nativeLog.Pump(report, flush: true);
+            if (!useScreen)
+            {
+                try { nativeLog.Pump(report, flush: true); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                { report("HCSL: 无法读取 CS2 停服日志的最后一段。"); }
+            }
             if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
             if (exit != 0) throw new ClientExitException(unchecked((int)exit));
             return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
