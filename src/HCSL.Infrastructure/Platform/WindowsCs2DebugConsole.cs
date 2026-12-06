@@ -60,6 +60,7 @@ public static class WindowsCs2DebugConsole
             var useScreen = false;
             var pendingEchoes = new Queue<(string Command, long Sent)>();
             long? lastUserCommand = null;
+            string? pendingUnknown = null;
             void PublishConsole()
             {
                 while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent.Sent) >= TimeSpan.FromSeconds(4))
@@ -90,8 +91,15 @@ public static class WindowsCs2DebugConsole
                     pendingEchoes.Dequeue();
                     report(HCSL.Core.ServerConsoleRules.Display(line));
                 }
-                else if (line.TrimStart().StartsWith("Unknown command ", StringComparison.OrdinalIgnoreCase) ||
-                    (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal)))
+                else if (line.TrimStart().StartsWith("Unknown command ", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (pendingUnknown is { } command && line.Contains($"'{command}'", StringComparison.OrdinalIgnoreCase))
+                    {
+                        pendingUnknown = null;
+                        report(HCSL.Core.ServerConsoleRules.Display(line));
+                    }
+                }
+                else if (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal))
                     report(HCSL.Core.ServerConsoleRules.Display(line));
             }
 
@@ -139,6 +147,7 @@ public static class WindowsCs2DebugConsole
                 Send(input, request);
                 var sentAt = Stopwatch.GetTimestamp();
                 lastUserCommand = sentAt;
+                pendingUnknown = request.TrimStart().Split([' ', '\t', ';'], 2)[0];
                 pendingEchoes.Enqueue((request, sentAt));
             }
             Send(input, "quit");
