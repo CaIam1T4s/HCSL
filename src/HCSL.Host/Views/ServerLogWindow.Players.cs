@@ -107,6 +107,8 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         var roster = model.Server.LivePlayerRoster;
         if (!model.Server.Active)
         {
+            rows.Clear();
+            rosterFailureNotified = false;
             playerPage.ShowUnavailable("服务器未运行，无法查看玩家");
             return;
         }

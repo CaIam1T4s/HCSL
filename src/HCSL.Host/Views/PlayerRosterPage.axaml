@@ -34,7 +34,6 @@
                   <arc:DataTableColumn.CellTemplate>
                     <DataTemplate x:DataType="vm:PlayerRow">
                       <arc:Badge Size="Small" Tone="{Binding IdentityTone}" Content="{Binding Identity}"
-                                 arc:Tooltip.Tip="{Binding IdentityTooltip}"
                                  HorizontalAlignment="Left" VerticalAlignment="Center">
                         <arc:Badge.Icon>
                           <lucide:LucideIcon Kind="{Binding IdentityIcon}"/>
