@@ -27,6 +27,10 @@ public sealed partial class WindowsServerRuntime
             {
                 if (session.ClientRconPassword is null)
                 {
+                    if (System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint =>
+                        endpoint.Port == session.ClientPort && (System.Net.IPAddress.IsLoopback(endpoint.Address) ||
+                            endpoint.Address.Equals(System.Net.IPAddress.Any) || endpoint.Address.Equals(System.Net.IPAddress.IPv6Any))))
+                        throw new ServerException("HCSL-PLAYERS-PORT-IN-USE", $"TCP {session.ClientPort} 已有监听，无法启用本机 RCON。请停服后换用空闲端口（如 27025）并重新部署。");
                     var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
                     await session.Process.StandardInput.WriteLineAsync($"\u001frcon:{password}".AsMemory(), deadline.Token);
                     await session.Process.StandardInput.FlushAsync(deadline.Token);
@@ -35,8 +39,7 @@ public sealed partial class WindowsServerRuntime
                 }
             }
             finally { session.Admission.Release(); }
-            await using var rcon = await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
-                session.ClientRconPassword, TimeSpan.FromMilliseconds(700), deadline.Token);
+            await using var rcon = await ConnectClientRconAsync(session, deadline.Token);
             var text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), deadline.Token);
             var lines = text.Split('\n');
             if (!lines.Any(line => line.Trim() == "---------players--------") || !lines.Any(line => line.Trim() == "#end"))
@@ -50,6 +53,21 @@ public sealed partial class WindowsServerRuntime
         catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException)
         {
             throw new ServerException("HCSL-PLAYERS-TRANSPORT", "无法通过本机 RCON 查询客户端玩家。");
+        }
+    }
+
+    private static async Task<RconClient> ConnectClientRconAsync(ConsoleSession session, CancellationToken ct)
+    {
+        // The first password command is delivered asynchronously; CS2 may not have opened TCP yet.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
+                    session.ClientRconPassword!, TimeSpan.FromMilliseconds(700), ct);
+            }
+            catch (ServerException error) when (error.Code == "HCSL-PLAYERS-TRANSPORT" && attempt < 2)
+            { await Task.Delay(350, ct); }
         }
     }
 
