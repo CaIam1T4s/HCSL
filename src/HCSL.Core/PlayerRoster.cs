@@ -41,6 +41,15 @@ public static class PlayerRosterRules
         "^\\s*(?<id>\\d{1,5})\\s+(?<time>BOT|\\d{1,4}:\\d{2}(?::\\d{2})?)\\s+(?<ping>\\d{1,5})\\s+(?<loss>\\d{1,5})\\s+(?<state>\\S+)\\s+(?<rate>\\d{1,12})(?:\\s+(?<adr>[^\\s']+))?\\s+'(?<name>[^']*)'\\s*$",
         RegexOptions.CultureInvariant);
 
+    /// <summary>Hints only: refresh the authoritative roster rather than adding or removing a player from log text.</summary>
+    public static bool IsRosterChangeHint(string line) =>
+        line.Contains("ClientPutInServer create new player controller [", StringComparison.Ordinal) ||
+        line.Contains("STEAM USERID validated", StringComparison.Ordinal) ||
+        line.Contains("Dropped client ", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Disconnect client ", StringComparison.OrdinalIgnoreCase) ||
+        (line.Contains("NETWORK_DISCONNECT_", StringComparison.Ordinal) &&
+            line.Contains("client", StringComparison.OrdinalIgnoreCase));
+
     public static string SteamId64FromAccount(long accountId) =>
         (SteamId64Base + accountId).ToString(CultureInfo.InvariantCulture);
 

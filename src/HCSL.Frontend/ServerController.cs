@@ -47,6 +47,8 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
     private Guid? rosterRun, rosterPollRun;
     private PlayerRoster? livePlayerRoster;
     private long lastRosterPoll;
+    private Guid? rosterHintRun;
+    private long rosterHintSequence, handledRosterHint;
     private int rosterRequestInFlight;
     private bool rosterFailed;
     /// <summary>True only after a roster query actually failed; a roster that was never fetched is not a failure.</summary>
@@ -494,11 +496,14 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                     // Refresh player counts independently of the UI selection and without the host's Busy gate.
                     // Ordinary status/log snapshots do not contain a roster. Never disconnect log polling on RCON failure.
                     if (logsVisible && result is { Active: true, State: ServerState.Running, RunId: { } rosterId, InstanceId: { } target }
-                        && (rosterPollRun != rosterId || System.Diagnostics.Stopwatch.GetElapsedTime(lastRosterPoll) >= TimeSpan.FromSeconds(5))
+                        && (rosterPollRun != rosterId || System.Diagnostics.Stopwatch.GetElapsedTime(lastRosterPoll) >= TimeSpan.FromSeconds(5) ||
+                            (rosterHintRun == rosterId && rosterHintSequence > handledRosterHint &&
+                             System.Diagnostics.Stopwatch.GetElapsedTime(lastRosterPoll) >= TimeSpan.FromMilliseconds(750)))
                         && Interlocked.CompareExchange(ref rosterRequestInFlight, 1, 0) == 0)
                     {
                         rosterPollRun = rosterId;
                         lastRosterPoll = System.Diagnostics.Stopwatch.GetTimestamp();
+                        handledRosterHint = rosterHintRun == rosterId ? rosterHintSequence : 0;
                         _ = RefreshPlayerRosterAsync(current, rosterId, target, ct);
                     }
                     // Page the log only while the operator is looking at it; the cursor keeps it incremental.
@@ -508,6 +513,17 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                         lastKind = "Logs";
                         var page = await server.SendAsync(new(ServerAction.Logs, result.InstanceId ?? attached, run,
                             run == logRun && logCursor > 0 ? logCursor : TailCursor(result.NextSequence)), null, ct);
+                        if (page.RunId == run)
+                        {
+                            if (rosterHintRun != run)
+                            {
+                                rosterHintRun = run;
+                                rosterHintSequence = handledRosterHint = 0;
+                            }
+                            foreach (var line in page.Lines)
+                                if (!line.Echo && line.Sequence > rosterHintSequence && PlayerRosterRules.IsRosterChangeHint(line.Text))
+                                    rosterHintSequence = line.Sequence;
+                        }
                         Post(() => { Apply(page, pageTicket); Notify(); }, current);
                     }
                 }
