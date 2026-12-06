@@ -151,8 +151,19 @@ public sealed partial class WindowsServerRuntime
         async Task ReadOutputAsync()
         {
             var loadingReported = false;
+            var networkReadiness = new ServerNetworkReadiness();
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
+                if (line == "HCSL_CLIENT_READY")
+                {
+                    ready.TrySetResult();
+                    continue;
+                }
+                // The GUI already adds its own receipt timestamp. Remove the native prefix only from the streamed copy.
+                line = System.Text.RegularExpressions.Regex.Replace(line, @"^\d{2}/\d{2} \d{2}:\d{2}:\d{2} ", "");
+                const string steamPrefix = "[SteamNetSockets] ";
+                networkReadiness = networkReadiness.Observe(line.StartsWith(steamPrefix, StringComparison.Ordinal)
+                    ? line[steamPrefix.Length..] : line);
                 if (!loadingReported && !ready.Task.IsCompleted &&
                     line.Contains("CNetworkGameServerBase::SetServerState (", StringComparison.Ordinal) &&
                     line.EndsWith(" -> ss_loading)", StringComparison.Ordinal))
@@ -162,8 +173,8 @@ public sealed partial class WindowsServerRuntime
                 }
                 var display = System.Text.RegularExpressions.Regex.IsMatch(line, @"(?i)password|token|steamaccount|gslt|secret")
                     ? "[redacted sensitive configuration]" : line;
-                events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", display, Preset: identity));
-                if (line.StartsWith(preset.Map + " 已就绪 · ", StringComparison.Ordinal)) ready.TrySetResult();
+                events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", display,
+                    NetworkReadiness: networkReadiness, Preset: identity));
             }
         }
     }

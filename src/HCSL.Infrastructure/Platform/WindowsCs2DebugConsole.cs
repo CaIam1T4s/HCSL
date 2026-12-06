@@ -129,7 +129,7 @@ public static class WindowsCs2DebugConsole
             if (!WaitForText(process, output, "ss_loading -> ss_active", TimeSpan.FromSeconds(60), observe: PublishConsole))
                 throw new IOException("CS2 未在 60 秒内进入地图就绪状态。");
             CheckStatus();
-            report($"{map} 已就绪 · 127.0.0.1:{port}");
+            report("HCSL_CLIENT_READY");
             while (true)
             {
                 var pending = nextCommand();
