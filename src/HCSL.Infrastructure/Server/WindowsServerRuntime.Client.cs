@@ -27,9 +27,7 @@ public sealed partial class WindowsServerRuntime
             {
                 if (session.ClientRconPassword is null)
                 {
-                    if (System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint =>
-                        endpoint.Port == session.ClientPort && (System.Net.IPAddress.IsLoopback(endpoint.Address) ||
-                            endpoint.Address.Equals(System.Net.IPAddress.Any) || endpoint.Address.Equals(System.Net.IPAddress.IPv6Any))))
+                    if (session.ClientRconPortOccupied)
                         throw new ServerException("HCSL-PLAYERS-PORT-IN-USE", $"TCP {session.ClientPort} 已有监听。");
                     var password = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
                     await session.Process.StandardInput.WriteLineAsync($"\u001frcon:{password}".AsMemory(), deadline.Token);
@@ -107,16 +105,49 @@ public sealed partial class WindowsServerRuntime
         var definition = entry.Definition!;
         var preset = ClientPreset(lease, entry);
         var target = LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, entry.Id);
+        var existing = ReadClientDeployment(lease, entry.Id, target);
         var receipt = new DeploymentReceipt(2, Guid.NewGuid(), "DeployedClient", lease.Identity.DataId, lease.Identity.LibraryId,
-            entry.Id, preset.Id, definition.Revision, preset.Revision, "", DeploymentCopyMode.SharedVpk, DateTimeOffset.UtcNow, []);
+            entry.Id, preset.Id, definition.Revision, preset.Revision, ClientExecutableHash(definition.ClientExecutable!),
+            DeploymentCopyMode.SharedVpk, DateTimeOffset.UtcNow, []);
+        var staged = existing is null ? target : Path.Combine(Path.GetDirectoryName(target)!, ".client-replacement-" + receipt.OperationId.ToString("N"));
         try
         {
-            WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, target, (stage, _) =>
+            WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, staged, (stage, _) =>
                 File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.DeploymentReceipt)), ct);
+            if (existing is not null)
+            {
+                var previous = Path.Combine(Path.GetDirectoryName(target)!, ".client-previous-" + receipt.OperationId.ToString("N"));
+                Directory.Move(target, previous);
+                try { Directory.Move(staged, target); }
+                catch { Directory.Move(previous, target); throw; }
+            }
             return receipt;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         { throw new DeploymentException("HCSL-DEPLOY-CLIENT-STAGE", error.Message); }
+    }
+
+    private static DeploymentReceipt? ReadClientDeployment(IWorkspaceLease lease, Guid instanceId, string target)
+    {
+        var marker = Path.Combine(target, ClientReceiptName);
+        LocalPaths.RejectLink(target);
+        LocalPaths.RejectLink(marker);
+        if (!Path.Exists(target)) return null;
+        if (!File.Exists(marker))
+            throw new ServerException("HCSL-SERVER-DEPLOY", "运行目录已存在，但没有客户端部署回执；不会覆盖该目录。");
+        var receipt = DeploymentFiles.Read<DeploymentReceipt>(marker);
+        if (receipt.FormatVersion != 2 || receipt.OperationId == Guid.Empty || receipt.Status != "DeployedClient" ||
+            receipt.DataId != lease.Identity.DataId || receipt.LibraryId != lease.Identity.LibraryId || receipt.InstanceId != instanceId)
+            throw new ServerException("HCSL-SERVER-DEPLOY", "客户端部署回执归属不匹配；不会覆盖该目录。");
+        return receipt;
+    }
+
+    private static string ClientExecutableHash(string path)
+    {
+        for (var part = new FileInfo(path).Directory; part is not null; part = part.Parent) LocalPaths.RejectLink(part.FullName);
+        LocalPaths.RejectLink(path);
+        using var stream = File.OpenRead(path);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
     }
 
     private async Task<ServerOutcome> RunClientAsync(IWorkspaceLease lease, InstanceEntry entry, Guid runId,
@@ -125,16 +156,19 @@ public sealed partial class WindowsServerRuntime
         var definition = entry.Definition!;
         var preset = ClientPreset(lease, entry);
         var target = LocalInstanceStore.ResolveRuntimeDirectory(lease.Layout.InstancesRoot, lease.Layout.RuntimeRoot, entry.Id);
-        var marker = Path.Combine(target, ClientReceiptName);
-        LocalPaths.RejectLink(target);
-        LocalPaths.RejectLink(marker);
-        if (!File.Exists(marker) && options.AutoDeploy) DeployClient(lease, entry, stop);
-        if (!File.Exists(marker)) throw new ServerException("HCSL-SERVER-DEPLOY", "请先部署客户端实例。");
-        var receipt = DeploymentFiles.Read<DeploymentReceipt>(marker);
-        if (receipt.Status != "DeployedClient" || receipt.DataId != lease.Identity.DataId || receipt.LibraryId != lease.Identity.LibraryId ||
-            receipt.InstanceId != entry.Id || receipt.InstanceRevision != definition.Revision || receipt.PresetId != preset.Id || receipt.PresetRevision != preset.Revision)
-            throw new ServerException("HCSL-SERVER-DEPLOY", "客户端部署与当前实例或预设不匹配，请重新准备实例。");
+        var receipt = ReadClientDeployment(lease, entry.Id, target);
         var exe = Path.Combine(target, "game", "bin", "win64", "cs2.exe");
+        // Port and supported preset settings are launch arguments, not inputs to the runtime copy.
+        var sourceHash = ClientExecutableHash(definition.ClientExecutable!);
+        var stale = receipt is not null && (!File.Exists(exe) ||
+            !string.Equals(sourceHash, ClientExecutableHash(exe), StringComparison.Ordinal) ||
+            (receipt.BuildId.Length != 0 && receipt.BuildId != sourceHash));
+        if (receipt is null || stale)
+        {
+            if (!options.AutoDeploy)
+                throw new ServerException("HCSL-SERVER-DEPLOY", stale ? "客户端来源已变化，请重新部署实例。" : "请先部署客户端实例。");
+            DeployClient(lease, entry, stop);
+        }
         var logs = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "logs");
         LocalPaths.RejectLink(logs);
         Directory.CreateDirectory(logs);
@@ -156,7 +190,13 @@ public sealed partial class WindowsServerRuntime
         using var job = WindowsServerJob.Create();
         using var helper = Process.Start(start) ?? throw new ServerException("HCSL-SERVER-START", "无法启动独立控制台进程。");
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var session = new ConsoleSession(helper, stop) { ClientPort = definition.GamePort };
+        var session = new ConsoleSession(helper, stop)
+        {
+            ClientPort = definition.GamePort,
+            ClientRconPortOccupied = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint =>
+                endpoint.Port == definition.GamePort && (System.Net.IPAddress.IsLoopback(endpoint.Address) ||
+                    endpoint.Address.Equals(System.Net.IPAddress.Any) || endpoint.Address.Equals(System.Net.IPAddress.IPv6Any)))
+        };
         try
         {
             WindowsServerJob.Attach(job, helper);
