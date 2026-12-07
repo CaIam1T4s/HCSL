@@ -170,7 +170,7 @@ try
         {
             var installation = new HCSL.Infrastructure.Steam.Cs2Installation(lease.Layout);
             installation.Begin(validation: true);
-            installation.Finish(cancelled: true);
+            installation.Finish(cancelled: true, commandMayHaveRun: false);
         }
         File.WriteAllText(native, "shared file being repaired");
         var interrupted = File.ReadAllText(state);
@@ -271,10 +271,10 @@ try
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
         var installation = new HCSL.Infrastructure.Steam.Cs2Installation(lease.Layout);
         var ready = File.ReadAllText(state);
-        installation.Finish(cancelled: true);
+        installation.Finish(cancelled: true, commandMayHaveRun: false);
         Check(File.ReadAllText(state) == ready, "cancellation before SteamCMD release must not alter the record");
         installation.Begin(validation: true);
-        installation.Finish(cancelled: true);
+        installation.Finish(cancelled: true, commandMayHaveRun: false);
         using (var record = JsonDocument.Parse(File.ReadAllText(state)))
             Check(record.RootElement.GetProperty("Status").GetString() == "ValidationInterrupted" &&
                 record.RootElement.GetProperty("BuildId").GetString() == "123", "cancelled validation lost the last verified build");
