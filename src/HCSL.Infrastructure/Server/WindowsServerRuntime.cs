@@ -19,7 +19,6 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         public long LastSend;
 #if DEBUG
         public int ClientPort { get; init; }
-        public bool ClientRconPortOccupied { get; init; }
         public string? ClientRconPassword { get; set; }
 #endif
     }
