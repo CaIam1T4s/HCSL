@@ -23,6 +23,9 @@ public static class PlayerRosterTests
             && validatedId == "76561198000000000" && validatedUser == 2, "Validated line not parsed.");
         Check(PlayerRosterRules.SteamId64FromAccount(39734272) == "76561198000000000", "SteamID64 math.");
         Check(!PlayerRosterRules.TryValidated("Client 2 'Player' signon state SIGNONSTATE_SPAWN -> SIGNONSTATE_FULL", out _, out _), "Signon line treated as identity.");
+        Check(PlayerRosterRules.IsRosterChangeHint("\"Player<2><[U:1:39734272]><TERRORIST>\" ChangeTeam() CTMDBG"), "Team change must trigger a roster refresh.");
+        Check(PlayerRosterRules.IsRosterChangeHint("RemovePlayer: removing bot controller"), "Controller removal must trigger a roster refresh.");
+        Check(!PlayerRosterRules.IsRosterChangeHint("CGameRules::ChangeTeam() was ignored"), "Unrelated ChangeTeam text must not trigger a roster refresh.");
 
         // --- status players table, including the pseudo-client row that must never become a player ---
         string[] block =

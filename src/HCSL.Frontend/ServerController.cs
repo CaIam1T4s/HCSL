@@ -543,6 +543,15 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                             foreach (var line in page.Lines)
                                 if (!line.Echo && line.Sequence > rosterHintSequence && PlayerRosterRules.IsRosterChangeHint(line.Text))
                                     rosterHintSequence = line.Sequence;
+                            if (rosterHintSequence > handledRosterHint &&
+                                Interlocked.CompareExchange(ref rosterRequestInFlight, 1, 0) == 0)
+                            {
+                                rosterPollRun = run;
+                                lastRosterPoll = System.Diagnostics.Stopwatch.GetTimestamp();
+                                handledRosterHint = rosterHintSequence;
+                                Post(() => { rosterQuerying = true; Notify(); }, current);
+                                _ = RefreshPlayerRosterAsync(current, run, result.InstanceId ?? attached, ct);
+                            }
                         }
                         Post(() => { Apply(page, pageTicket); Notify(); }, current);
                     }

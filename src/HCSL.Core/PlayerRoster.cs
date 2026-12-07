@@ -57,8 +57,12 @@ public static class PlayerRosterRules
         line.Contains("STEAM USERID validated", StringComparison.Ordinal) ||
         line.Contains("Dropped client ", StringComparison.OrdinalIgnoreCase) ||
         line.Contains("Disconnect client ", StringComparison.OrdinalIgnoreCase) ||
-        (line.Contains("NETWORK_DISCONNECT_", StringComparison.Ordinal) &&
-            line.Contains("client", StringComparison.OrdinalIgnoreCase));
+        line.Contains("ChangeTeam() CTMDBG", StringComparison.Ordinal) ||
+        line.Contains("RemovePlayer", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("NETWORK_DISCONNECT_", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("player controller", StringComparison.OrdinalIgnoreCase) &&
+            (line.Contains("remove", StringComparison.OrdinalIgnoreCase) ||
+             line.Contains("replace", StringComparison.OrdinalIgnoreCase));
 
     public static string SteamId64FromAccount(long accountId) =>
         (SteamId64Base + accountId).ToString(CultureInfo.InvariantCulture);
