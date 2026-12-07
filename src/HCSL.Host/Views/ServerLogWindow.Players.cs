@@ -117,7 +117,9 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         {
             // No roster yet: keep the last rows and stay quiet. A roster that was never fetched (for example
             // the first moments after reopening the host) is not a failure; only a failed query is.
-            if (model.Server.RosterFailed && rows.Count == 0)
+            if (model.Server.RosterQuerying && rows.Count == 0)
+                playerPage.ShowLoading();
+            else if (model.Server.RosterFailed && rows.Count == 0)
                 playerPage.ShowUnavailable(model.Server.RosterError ?? "无法读取玩家名单");
             else if (!model.Server.RosterFailed) playerPage.ShowLoading();
             if (model.Server.RosterFailed && !rosterFailureNotified)

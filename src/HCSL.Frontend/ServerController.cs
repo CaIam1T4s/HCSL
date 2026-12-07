@@ -51,8 +51,11 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
     private long rosterHintSequence, handledRosterHint;
     private int rosterRequestInFlight;
     private bool rosterFailed;
+    private bool rosterQuerying;
     /// <summary>True only after a roster query actually failed; a roster that was never fetched is not a failure.</summary>
     public bool RosterFailed => connected && rosterFailed;
+    /// <summary>True while the current run has a roster request in flight.</summary>
+    public bool RosterQuerying => connected && rosterQuerying;
     public string? RosterError { get; private set; }
 
     /// <summary>Ask the daemon for the roster now instead of waiting for the next poll (used after a kick).</summary>
@@ -61,6 +64,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
         if (disposed || !connected || snapshot is not { Active: true, State: ServerState.Running, RunId: { } run, InstanceId: { } instance })
             return Task.CompletedTask;
         if (Interlocked.CompareExchange(ref rosterRequestInFlight, 1, 0) != 0) return Task.CompletedTask;
+        Post(() => { rosterQuerying = true; Notify(); }, generation);
         return RefreshPlayerRosterAsync(generation, run, instance, life.Token);
     }
     /// <summary>Read-only roster for the actual run, never the currently selected instance.</summary>
@@ -292,7 +296,21 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
     {
         if (logsVisible == visible) return;
         logsVisible = visible;
-        if (visible && connected) _ = RefreshLogsAsync();
+        if (!visible)
+        {
+            rosterQuerying = false;
+            rosterFailed = false;
+            RosterError = null;
+            livePlayerRoster = null;
+            rosterRun = null;
+            rosterPollRun = null;
+            Notify();
+        }
+        else if (connected)
+        {
+            ResetRosterForCurrentRun();
+            _ = RefreshLogsAsync();
+        }
     }
 
     /// <summary>The daemon binds a log cursor to its run, so a run without a RunId cannot be paged.</summary>
@@ -504,6 +522,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                     {
                         rosterPollRun = rosterId;
                         lastRosterPoll = System.Diagnostics.Stopwatch.GetTimestamp();
+                        Post(() => { rosterQuerying = true; Notify(); }, current);
                         handledRosterHint = rosterHintRun == rosterId ? rosterHintSequence : 0;
                         _ = RefreshPlayerRosterAsync(current, rosterId, target, ct);
                     }
@@ -638,6 +657,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
                 if (!logsVisible || snapshot?.RunId != run || snapshot.Active != true) return;
                 rosterRun = run;
                 livePlayerRoster = roster;
+                rosterQuerying = false;
                 // A missing roster after a successful query is a real answer (no players); only a failed query is an error.
                 rosterFailed = roster is null;
                 RosterError = rosterFailed ? queryError ?? "宿主没有返回当前运行的玩家名单。" : null;
@@ -645,7 +665,31 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
             }, current);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
-        finally { Interlocked.Exchange(ref rosterRequestInFlight, 0); }
+        finally
+        {
+            Interlocked.Exchange(ref rosterRequestInFlight, 0);
+            Post(() =>
+            {
+                if (snapshot?.RunId == run && snapshot.Active && rosterRun == run)
+                {
+                    rosterQuerying = false;
+                    Notify();
+                }
+            }, current);
+        }
+    }
+
+    private void ResetRosterForCurrentRun()
+    {
+        var run = snapshot?.RunId;
+        if (snapshot is { Active: true, State: ServerState.Running } && run == rosterRun) return;
+        rosterRun = run;
+        rosterPollRun = null;
+        livePlayerRoster = null;
+        rosterFailed = false;
+        rosterQuerying = false;
+        RosterError = null;
+        lastRosterPoll = 0;
     }
 
     /// <summary>Record why the frontend stopped trusting the link, so a later read can tell a busy daemon
@@ -679,6 +723,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
         applied = ticket;
         if (snapshot?.RunId != value.RunId) { consoleHistory.Clear(); ConsoleStatus = ""; }
         snapshot = value;
+        ResetRosterForCurrentRun();
         AppendLogs(value);
     }
 
