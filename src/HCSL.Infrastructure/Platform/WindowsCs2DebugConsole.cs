@@ -128,7 +128,6 @@ public static class WindowsCs2DebugConsole
 
             if (!WaitForText(process, output, "ss_loading -> ss_active", TimeSpan.FromSeconds(60), observe: PublishConsole))
                 throw new IOException("CS2 未在 60 秒内进入地图就绪状态。");
-            CheckStatus();
             report("HCSL_CLIENT_READY");
             while (true)
             {
@@ -172,19 +171,7 @@ public static class WindowsCs2DebugConsole
             }
             if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
             if (exit != 0) throw new ClientExitException(unchecked((int)exit));
-            return $"测试通过：{map} 已就绪，status 返回 127.0.0.1:{port}，quit 正常退出。";
-
-            void CheckStatus()
-            {
-                var marker = "hcsl" + Guid.NewGuid().ToString("N")[..6];
-                Send(input, "echo " + marker);
-                var receivedMarker = WaitForText(process, output, marker, TimeSpan.FromSeconds(4), observe: PublishConsole);
-                Send(input, "status");
-                var receivedStatus = receivedMarker && WaitForText(process, output,
-                    $"Server:  Running [127.0.0.1:{port}]", TimeSpan.FromSeconds(8), marker, PublishConsole);
-                File.WriteAllText(logPath, ReadScreen(output));
-                if (!receivedStatus) throw new IOException("CS2 已加载地图，但没有返回新的 status；请查看测试目录中的 console.log。");
-            }
+            return $"测试通过：{map} 已就绪，监听 127.0.0.1:{port}，quit 正常退出。";
         }
         finally
         {

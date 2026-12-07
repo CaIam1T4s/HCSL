@@ -34,6 +34,7 @@ public sealed partial class PlayerRosterPage : UserControl
     private readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private GlassMenu? rowMenu;
     private PlayerRow? revokeTarget, grantTarget;
+    private bool adminActionsAvailable;
 
     public PlayerRosterPage()
     {
@@ -87,8 +88,9 @@ public sealed partial class PlayerRosterPage : UserControl
     }
 
     /// <summary>Admin list driving the identity badge and the group picker; rebuilt by the window on refresh.</summary>
-    public void SetAdminGroups(IReadOnlyCollection<string> groups, IReadOnlyDictionary<string, string> bySteamId)
+    public void SetAdminGroups(bool available, IReadOnlyCollection<string> groups, IReadOnlyDictionary<string, string> bySteamId)
     {
+        adminActionsAvailable = available && groups.Count > 0;
         GrantGroup.ItemsSource = groups;
         adminGroupBySteamId.Clear();
         foreach (var pair in bySteamId) adminGroupBySteamId[pair.Key] = pair.Value;
@@ -151,9 +153,9 @@ public sealed partial class PlayerRosterPage : UserControl
                 menuOrigin = AnchorLayer.PointToClient(menu.PointToScreen(default));
         }
         menu.LayoutUpdated += (_, _) => { if (menu.IsOpen) CaptureOrigin(); };
-        void Entry(string title, LucideIconKind icon, Action action, bool danger = false)
+        void Entry(string title, LucideIconKind icon, Action action, bool danger = false, bool enabled = true)
         {
-            var item = new GlassMenuItem { Content = title, Icon = Lucide.Geometry(icon), IsDestructive = danger };
+            var item = new GlassMenuItem { Content = title, Icon = Lucide.Geometry(icon), IsDestructive = danger, IsEnabled = enabled };
             item.Click += (_, _) => { CaptureOrigin(); menu.Close(); action(); };
             menu.Items.Add(item);
         }
@@ -165,8 +167,8 @@ public sealed partial class PlayerRosterPage : UserControl
                     ShowHold(menuOrigin, rowControl, "长按移除管理员", "已移除", LucideIconKind.ShieldMinus,
                         () => RevokeAdminAsync(row));
                 else OpenGrant(row);
-            }, danger: row.IsAdmin);
-        if (!row.IsAdmin) menu.Items.Add(new GlassMenuSeparator());
+            }, danger: row.IsAdmin, enabled: row.IsAdmin || adminActionsAvailable);
+        if (!row.IsAdmin && adminActionsAvailable) menu.Items.Add(new GlassMenuSeparator());
         Entry("踢出玩家", LucideIconKind.UserRoundMinus,
             () => ShowHold(menuOrigin, rowControl, "长按踢出", "已请求踢出", LucideIconKind.UserRoundMinus,
                 () => Actions?.KickAsync(row) ?? Task.CompletedTask), danger: true);
@@ -205,13 +207,13 @@ public sealed partial class PlayerRosterPage : UserControl
         grantTarget = row;
         GrantDialog.Description = "为 " + row.Name + " 选择管理组";
         GrantGroup.SelectedItem = null;
-        GrantConfirm.IsEnabled = false;
-        GrantDialog.IsOpen = true;
+        GrantConfirm.IsEnabled = adminActionsAvailable && GrantGroup.SelectedItem is string;
+        GrantDialog.IsOpen = adminActionsAvailable;
     }
 
     /// <summary>The primary action stays disabled until there is a group to apply.</summary>
     private void OnGrantGroupChanged(object? sender, SelectionChangedEventArgs e) =>
-        GrantConfirm.IsEnabled = GrantGroup.SelectedItem is string;
+        GrantConfirm.IsEnabled = adminActionsAvailable && GrantGroup.SelectedItem is string;
 
     private void CloseGrant(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => GrantDialog.IsOpen = false;
 

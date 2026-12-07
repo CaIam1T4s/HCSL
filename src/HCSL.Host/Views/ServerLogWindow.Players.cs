@@ -177,10 +177,11 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
                 if (entry.Groups.Length > 0) map[entry.SteamId64] = entry.Groups[0];
             adminGroupBySteamId.Clear();
             foreach (var pair in map) adminGroupBySteamId[pair.Key] = pair.Value;
-            playerPage.SetAdminGroups(adminGroups, adminGroupBySteamId);
+            playerPage.SetAdminGroups(snapshot.Writable && snapshot.Capabilities is not null, adminGroups, adminGroupBySteamId);
         }
         catch (Exception e) when (e is IOException or ServerException or InvalidOperationException or UnauthorizedAccessException)
         {
+            playerPage.SetAdminGroups(false, [], new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
             // The roster is still useful without admin labels.
         }
         finally { adminRefreshInFlight = false; }
