@@ -96,7 +96,7 @@ public static class PlayerRosterTests
             await using var refused = await RconClient.ConnectAsync("127.0.0.1", ClosedPort(), "hcsl-secret", TimeSpan.FromMilliseconds(400), default);
             throw new Exception("RCON connected to a closed port.");
         }
-        catch (ServerException e) when (e.Code == "HCSL-PLAYERS-TRANSPORT") { }
+        catch (ServerException e) when (e.Code is PlayerRosterErrorCodes.Transport or PlayerRosterErrorCodes.Timeout) { }
     }
 
     private static int ClosedPort()

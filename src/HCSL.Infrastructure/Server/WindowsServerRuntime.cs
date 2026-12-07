@@ -20,6 +20,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
 #if DEBUG
         public int ClientPort { get; init; }
         public string? ClientRconPassword { get; set; }
+        public PlayerIdentities Identities { get; } = new();
 #endif
     }
 

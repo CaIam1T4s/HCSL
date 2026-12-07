@@ -31,8 +31,8 @@ public sealed partial class SystemdServerRuntime
     public async Task<PlayerRoster> QueryPlayersAsync(Guid runId, CancellationToken ct = default)
     {
         if (!consoleSessions.TryGetValue(runId, out var session) || session.Stop.IsCancellationRequested)
-            throw new ServerException("HCSL-PLAYERS-STATE", "The server is not running; start it before listing players.");
-        if (session.GamePort == 0) throw new ServerException("HCSL-PLAYERS-STATE", "This run has no game port for RCON.");
+            throw new ServerException(PlayerRosterErrorCodes.State, "The server is not running; start it before listing players.");
+        if (session.GamePort == 0) throw new ServerException(PlayerRosterErrorCodes.State, "This run has no game port for RCON.");
         if (!session.RconIssued) await IssueRconPasswordAsync(runId, session, ct);
         Exception? last = null;
         foreach (var host in Candidates())
@@ -44,20 +44,24 @@ public sealed partial class SystemdServerRuntime
                 var lines = text.Replace("\r", "", StringComparison.Ordinal).Split('\n');
                 var parsed = PlayerRosterRules.ParsePlayers(lines);
                 if (parsed.Length == 0 && !text.Contains("---------players--------", StringComparison.Ordinal))
-                    throw new ServerException("HCSL-PLAYERS-PARSE", "RCON status output had no players table.");
+                    throw new ServerException(PlayerRosterErrorCodes.Parse, "RCON status output had no players table.");
                 var players = parsed
                     .Select(p => p.IsBot ? p : p with { SteamId64 = session.Identities.Resolve(p.Address, p.UserId) })
                     .ToArray();
                 return new(DateTimeOffset.UtcNow, players);
             }
-            catch (Exception e) when (e is ServerException or OperationCanceledException or IOException or System.Net.Sockets.SocketException)
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                last = new ServerException(PlayerRosterErrorCodes.Timeout, "RCON 玩家查询超时。");
+            }
+            catch (Exception e) when (e is ServerException or IOException or System.Net.Sockets.SocketException)
             {
                 if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
                 last = e;
             }
         }
         throw last as ServerException
-            ?? new ServerException("HCSL-PLAYERS-TRANSPORT", "No RCON endpoint accepted the connection for this run.");
+            ?? new ServerException(PlayerRosterErrorCodes.Transport, "No RCON endpoint accepted the connection for this run.");
     }
 
     /// <summary>RCON binds the game port on a specific address (not loopback), so candidates are probed in order.</summary>
@@ -77,10 +81,10 @@ public sealed partial class SystemdServerRuntime
             var receipt = await SendConsoleAsync(new(runId, Guid.NewGuid(), "rcon_password " + session.RconPassword), timeout.Token);
             if (receipt.Delivery == ConsoleDelivery.Written) { session.RconIssued = true; return; }
             if (receipt.Code != "HCSL-CONSOLE-RATE")
-                throw new ServerException("HCSL-PLAYERS-STATE", "The RCON password could not be applied to this run (" + receipt.Code + ").");
+                throw new ServerException(PlayerRosterErrorCodes.State, "The RCON password could not be applied to this run (" + receipt.Code + ").");
             await Task.Delay(300, ct);
         }
-        throw new ServerException("HCSL-PLAYERS-STATE", "The RCON password could not be applied: the console stayed busy (HCSL-CONSOLE-RATE).");
+        throw new ServerException(PlayerRosterErrorCodes.State, "The RCON password could not be applied: the console stayed busy (HCSL-CONSOLE-RATE).");
     }
 
     public async Task<ServerConsoleReceipt> SendConsoleAsync(ServerConsoleCommand command, CancellationToken ct = default)

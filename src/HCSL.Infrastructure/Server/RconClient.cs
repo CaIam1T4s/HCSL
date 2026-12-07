@@ -8,7 +8,7 @@ namespace HCSL.Infrastructure.Server;
 /// <summary>
 /// Minimal Source RCON client (TCP, size-prefixed packets). Only used to query the server HCSL started.
 /// Verified against CS2 1.41.9.7: single packet responses (361 KB observations never fragmented), no
-/// terminator packet, and RCON replies never appear in the game console log.
+/// terminator packet; Linux RCON replies stay outside the managed console stream, while Windows client output is isolated by the native-console collector.
 /// </summary>
 public sealed class RconClient : IAsyncDisposable
 {
@@ -31,7 +31,7 @@ public sealed class RconClient : IAsyncDisposable
     /// <summary>Connect and authenticate. Throws <see cref="ServerException"/> with a stable code on failure.</summary>
     public static async Task<RconClient> ConnectAsync(string host, int port, string password, TimeSpan timeout, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(password)) throw new ServerException("HCSL-PLAYERS-STATE", "The server has no RCON password for this run.");
+        if (string.IsNullOrEmpty(password)) throw new ServerException(PlayerRosterErrorCodes.State, "The server has no RCON password for this run.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(timeout);
         var tcp = new TcpClient { NoDelay = true };
@@ -42,14 +42,19 @@ public sealed class RconClient : IAsyncDisposable
             if (!await client.AuthenticateAsync(password, deadline.Token))
             {
                 await client.DisposeAsync();
-                throw new ServerException("HCSL-PLAYERS-AUTH", "RCON authentication was rejected.");
+                throw new ServerException(PlayerRosterErrorCodes.Auth, "RCON authentication was rejected.");
             }
             return client;
         }
-        catch (Exception e) when (e is SocketException or IOException or OperationCanceledException or ObjectDisposedException)
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
             tcp.Dispose();
-            throw new ServerException("HCSL-PLAYERS-TRANSPORT", "RCON connection to " + host + ":" + port + " failed.");
+            throw new ServerException(PlayerRosterErrorCodes.Timeout, "RCON connection to " + host + ":" + port + " timed out.");
+        }
+        catch (Exception e) when (e is SocketException or IOException or ObjectDisposedException)
+        {
+            tcp.Dispose();
+            throw new ServerException(PlayerRosterErrorCodes.Transport, "RCON connection to " + host + ":" + port + " failed.");
         }
     }
 
@@ -80,14 +85,14 @@ public sealed class RconClient : IAsyncDisposable
             try { packet = await ReceiveAsync(deadline.Token); }
             catch (OperationCanceledException) when (received && !ct.IsCancellationRequested) { break; } // no terminator: stop after a quiet read
             if (packet.id != ExecId && packet.id != -1) continue;         // junk from a previous request
-            if (packet.id == -1) throw new ServerException("HCSL-PLAYERS-AUTH", "RCON command was rejected.");
+            if (packet.id == -1) throw new ServerException(PlayerRosterErrorCodes.Auth, "RCON command was rejected.");
             if (packet.type != TypeResponse) continue;
             text.Append(Encoding.UTF8.GetString(packet.body));
             received = true;
             // Large responses were observed as one packet; also absorb extra packets if a build splits them.
             deadline.CancelAfter(TimeSpan.FromMilliseconds(150));
         }
-        if (!received) throw new ServerException("HCSL-PLAYERS-PARSE", "RCON returned no response for " + command + ".");
+        if (!received) throw new ServerException(PlayerRosterErrorCodes.Parse, "RCON returned no response for " + command + ".");
         return text.ToString();
     }
 
@@ -108,7 +113,7 @@ public sealed class RconClient : IAsyncDisposable
         var header = new byte[4];
         await stream.ReadExactlyAsync(header, ct);
         var size = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (size is < 10 or > MaxPacketBytes) throw new ServerException("HCSL-PLAYERS-PARSE", "RCON packet size is outside the accepted range.");
+        if (size is < 10 or > MaxPacketBytes) throw new ServerException(PlayerRosterErrorCodes.Parse, "RCON packet size is outside the accepted range.");
         var body = new byte[size];
         await stream.ReadExactlyAsync(body, ct);
         var id = BinaryPrimitives.ReadInt32LittleEndian(body);

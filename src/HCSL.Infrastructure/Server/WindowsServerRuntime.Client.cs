@@ -47,16 +47,19 @@ public sealed partial class WindowsServerRuntime
             finally { await SendRconStatusMarkerAsync(session, "end", CancellationToken.None); }
             var lines = text.Split('\n');
             if (!lines.Any(line => line.Trim() == "---------players--------") || !lines.Any(line => line.Trim() == "#end"))
-                throw new ServerException("HCSL-PLAYERS-PARSE", "未收到完整的客户端玩家表。");
-            return new(DateTimeOffset.UtcNow, PlayerRosterRules.ParsePlayers(lines));
+                throw new ServerException(PlayerRosterErrorCodes.Parse, "未收到完整的客户端玩家表。");
+            var players = PlayerRosterRules.ParsePlayers(lines)
+                .Select(player => player.IsBot ? player : player with { SteamId64 = session.Identities.Resolve(player.Address, player.UserId) })
+                .ToArray();
+            return new(DateTimeOffset.UtcNow, players);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new ServerException("HCSL-PLAYERS-TRANSPORT", "客户端玩家查询超时或运行已结束。");
+            throw new ServerException(PlayerRosterErrorCodes.Timeout, "客户端玩家查询超时或运行已结束。");
         }
         catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException)
         {
-            throw new ServerException("HCSL-PLAYERS-TRANSPORT", "无法通过本机 RCON 查询客户端玩家。");
+            throw new ServerException(PlayerRosterErrorCodes.Transport, "无法通过本机 RCON 查询客户端玩家。");
         }
     }
 
@@ -86,15 +89,15 @@ public sealed partial class WindowsServerRuntime
                 return await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
                     session.ClientRconPassword!, TimeSpan.FromMilliseconds(700), ct);
             }
-            catch (ServerException error) when (error.Code == "HCSL-PLAYERS-TRANSPORT")
+            catch (ServerException error) when (error.Code is PlayerRosterErrorCodes.Transport or PlayerRosterErrorCodes.Timeout)
             {
                 last = error;
                 await Task.Delay(250, ct);
             }
         }
         if (IsTcpPortListening(session.ClientPort))
-            throw new ServerException("HCSL-PLAYERS-PORT-IN-USE", $"TCP {session.ClientPort} 已有监听。");
-        throw last ?? new ServerException("HCSL-PLAYERS-TRANSPORT", "客户端 RCON 未就绪。");
+            throw new ServerException(PlayerRosterErrorCodes.PortInUse, $"TCP {session.ClientPort} 已有监听。");
+        throw last ?? new ServerException(PlayerRosterErrorCodes.Timeout, "客户端 RCON 未就绪。");
     }
 
     private static bool IsTcpPortListening(int port) =>
@@ -331,6 +334,10 @@ public sealed partial class WindowsServerRuntime
                     loadingReported = true;
                     events.Report(new(ServerState.LoadingMap, "HCSL-SERVER-MAP-LOADING", Preset: identity));
                 }
+                if (PlayerRosterRules.TrySteamNet(line, out var steamId, out var address))
+                    session.Identities.BindAddress(address, steamId);
+                else if (PlayerRosterRules.TryValidated(line, out var validatedId, out var userId))
+                    session.Identities.BindUser(userId, validatedId);
                 var display = System.Text.RegularExpressions.Regex.IsMatch(line, @"(?i)password|token|steamaccount|gslt|secret")
                     ? "[redacted sensitive configuration]" : line;
                 events.Report(new(ServerState.Starting, "HCSL-SERVER-CLIENT-CONSOLE", display,

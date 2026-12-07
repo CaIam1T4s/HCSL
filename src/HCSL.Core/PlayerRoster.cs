@@ -3,6 +3,16 @@ using System.Text.RegularExpressions;
 
 namespace HCSL.Core;
 
+public static class PlayerRosterErrorCodes
+{
+    public const string State = "HCSL-PLAYERS-STATE";
+    public const string Auth = "HCSL-PLAYERS-AUTH";
+    public const string Transport = "HCSL-PLAYERS-TRANSPORT";
+    public const string Timeout = "HCSL-PLAYERS-TIMEOUT";
+    public const string Parse = "HCSL-PLAYERS-PARSE";
+    public const string PortInUse = "HCSL-PLAYERS-PORT-IN-USE";
+}
+
 /// <summary>One client currently reported by the server's own status output.</summary>
 /// <param name="UserId">Engine userid (slot); also what <c>kickid</c> accepts.</param>
 /// <param name="Address">Remote address as printed by status; bots and pending clients have none.</param>

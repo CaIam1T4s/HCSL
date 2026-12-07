@@ -19,10 +19,10 @@ public sealed partial class HostServerController
 
     public async Task<PlayerRoster> PlayersAsync()
     {
-        if (!Server.Connected) throw new IOException("HCSL-PLAYERS-STATE: Host is disconnected.");
-        if (Selected is not { } item) throw new IOException("HCSL-PLAYERS-STATE: Select an instance first.");
+        if (!Server.Connected) throw new IOException(PlayerRosterErrorCodes.State + ": Host is disconnected.");
+        if (Selected is not { } item) throw new IOException(PlayerRosterErrorCodes.State + ": Select an instance first.");
         if (!CanQueryPlayers)
-            throw new IOException("HCSL-PLAYERS-STATE: The server is not running for this instance; start it first.");
+            throw new IOException(PlayerRosterErrorCodes.State + ": The server is not running for this instance; start it first.");
         Busy = true; Notify();
         try { return await new ServerClient(daemon!).PlayersAsync(item.Entry.Id); }
         finally { Busy = false; Notify(); }

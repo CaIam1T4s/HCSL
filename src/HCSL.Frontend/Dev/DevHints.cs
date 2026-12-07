@@ -1,3 +1,5 @@
+using HCSL.Core;
+
 namespace HCSL.Frontend.Dev;
 
 /// <summary>Maps stable HCSL codes to the next concrete action. Keep one hint per code.</summary>
@@ -39,10 +41,11 @@ public static class DevHints
         "HCSL-FRAMEWORK-RELEASE" or "HCSL-FRAMEWORK-ASSET" => "No matching official asset for this platform; download it manually and use `hcsl import`.",
         "HCSL-FRAMEWORK-HASH" => "The release has no usable SHA-256 digest or the download changed; do not install it automatically.",
         "HCSL-FRAMEWORK-BUSY" => "Stop the server/SteamCMD first: `hcsl stop`.",
-        "HCSL-PLAYERS-STATE" => "The server must be Starting/LoadingMap/Running: `hcsl start --wait`.",
-        "HCSL-PLAYERS-AUTH" => "RCON rejected the per-run password: redeploy/restart so this run re-applies it.",
-        "HCSL-PLAYERS-TRANSPORT" => "No RCON endpoint accepted the connection: check the firewall/port and that the server is still running.",
-        "HCSL-PLAYERS-PARSE" or "HCSL-PLAYERS-TIMEOUT" => "The server replied with an unexpected format: read `hcsl logs` and report the build.",
+        PlayerRosterErrorCodes.State => "The server must be Starting/LoadingMap/Running: `hcsl start --wait`.",
+        PlayerRosterErrorCodes.Auth => "RCON rejected the per-run password: redeploy/restart so this run re-applies it.",
+        PlayerRosterErrorCodes.Transport => "No RCON endpoint accepted the connection: check the firewall/port and that the server is still running.",
+        PlayerRosterErrorCodes.Timeout => "RCON did not answer before the deadline: check that the server is still running and retry.",
+        PlayerRosterErrorCodes.Parse => "The server replied with an unexpected format: read `hcsl logs` and report the build.",
         "HCSL-KICK-STATE" => "The run changed or the server is not running: `hcsl status`, then retry.",
         "HCSL-KICK-TARGET" => "That userid/SteamID is not connected any more: `hcsl players` and retry.",
         "HCSL-KICK-REASON" => "Use one line of at most 128 visible characters.",

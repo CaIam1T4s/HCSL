@@ -34,9 +34,9 @@ public sealed class ServerClient(IDaemonClient client)
     /// <summary>Point-in-time roster for a running instance. Throws with the daemon's stable code on failure.</summary>
     public async Task<PlayerRoster> PlayersAsync(Guid instanceId, WorkspacePaths? workspace = null, CancellationToken ct = default)
     {
-        if (instanceId == Guid.Empty) throw new IOException("HCSL-PLAYERS-STATE: Instance ID is required.");
+        if (instanceId == Guid.Empty) throw new IOException(PlayerRosterErrorCodes.State + ": Instance ID is required.");
         var snapshot = await SendAsync(new(ServerAction.Players, instanceId), workspace, ct);
-        return snapshot.PlayerRoster ?? throw new IOException("HCSL-PLAYERS-STATE: The daemon returned no roster.");
+        return snapshot.PlayerRoster ?? throw new IOException(PlayerRosterErrorCodes.State + ": The daemon returned no roster.");
     }
 
     /// <summary>Remove one client; the daemon re-reads the roster first so a recycled userid cannot hit another player.</summary>

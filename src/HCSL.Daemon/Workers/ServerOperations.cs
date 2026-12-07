@@ -210,9 +210,9 @@ public sealed class ServerOperations : IAsyncDisposable
             current = runId;
             current_state = state;
             if (closing || !active || current is null || (instanceId is { } running && target != Guid.Empty && running != target))
-                return Task.FromException<PlayerRoster>(new ServerException("HCSL-PLAYERS-STATE", "The server is not running for this instance."));
+                return Task.FromException<PlayerRoster>(new ServerException(PlayerRosterErrorCodes.State, "The server is not running for this instance."));
             if (current_state is not (ServerState.Starting or ServerState.LoadingMap or ServerState.Running))
-                return Task.FromException<PlayerRoster>(new ServerException("HCSL-PLAYERS-STATE", "The server is " + current_state + "; the roster is only available while it runs."));
+                return Task.FromException<PlayerRoster>(new ServerException(PlayerRosterErrorCodes.State, "The server is " + current_state + "; the roster is only available while it runs."));
         }
         return service.QueryPlayersAsync(current.Value, ct);
     }
