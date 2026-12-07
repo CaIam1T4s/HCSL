@@ -10,9 +10,8 @@ public sealed partial class HostServerController
     private AdminClient? admins;
     private AdminClient Admins => admins ??= new(daemon ?? throw new IOException("HCSL-ADMIN-REQUEST: This host has no daemon connection."));
 
-    /// <summary>Roster is meaningful only while a run is starting or running.</summary>
-    public bool CanQueryPlayers => !Busy && Server.Connected && Server.Snapshot is { Active: true } snapshot
-        && snapshot.State is ServerState.Starting or ServerState.LoadingMap or ServerState.Running;
+    /// <summary>Roster is authoritative only after the run reaches Running.</summary>
+    public bool CanQueryPlayers => !Busy && Server.Connected && Server.Snapshot is { Active: true, State: ServerState.Running };
 
     /// <summary>Admin lists may be edited while the server runs (the daemon reloads); only a busy host blocks it.</summary>
     public bool CanEditAdmins => !Busy && Server.Connected;

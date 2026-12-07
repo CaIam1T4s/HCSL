@@ -15,6 +15,7 @@ public sealed partial class SystemdServerRuntime
         internal bool RconIssued;
         internal readonly SemaphoreSlim Writer = new(1, 1);
         internal readonly SemaphoreSlim Admission = new(1, 1);
+        internal readonly SemaphoreSlim Roster = new(1, 1);
         internal readonly ConcurrentDictionary<Guid, TaskCompletionSource<bool>> Acks = new();
         internal readonly Dictionary<Guid, ServerConsoleReceipt> History = new();
         internal readonly Dictionary<Guid, string> Queries = new();
@@ -33,35 +34,44 @@ public sealed partial class SystemdServerRuntime
         if (!consoleSessions.TryGetValue(runId, out var session) || session.Stop.IsCancellationRequested)
             throw new ServerException(PlayerRosterErrorCodes.State, "The server is not running; start it before listing players.");
         if (session.GamePort == 0) throw new ServerException(PlayerRosterErrorCodes.State, "This run has no game port for RCON.");
-        if (!session.RconIssued) await IssueRconPasswordAsync(runId, session, ct);
-        Exception? last = null;
-        foreach (var host in Candidates())
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Stop);
+        deadline.CancelAfter(PlayerRosterQueryPolicy.OverallTimeout);
+        var rosterHeld = false;
+        try
         {
-            try
+            await session.Roster.WaitAsync(deadline.Token);
+            rosterHeld = true;
+            if (!session.RconIssued) await IssueRconPasswordAsync(runId, session, deadline.Token);
+            Exception? last = null;
+            foreach (var host in Candidates())
             {
-                await using var rcon = await RconClient.ConnectAsync(host, session.GamePort, session.RconPassword, TimeSpan.FromMilliseconds(700), ct);
-                var text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), ct);
-                var lines = text.Replace("\r", "", StringComparison.Ordinal).Split('\n');
-                var parsed = PlayerRosterRules.ParsePlayers(lines);
-                if (parsed.Length == 0 && !text.Contains("---------players--------", StringComparison.Ordinal))
-                    throw new ServerException(PlayerRosterErrorCodes.Parse, "RCON status output had no players table.");
-                var players = parsed
-                    .Select(p => p.IsBot ? p : p with { SteamId64 = session.Identities.Resolve(p.Address, p.UserId) })
-                    .ToArray();
-                return new(DateTimeOffset.UtcNow, players);
+                try
+                {
+                    await using var rcon = await RconClient.ConnectAsync(host, session.GamePort, session.RconPassword,
+                        PlayerRosterQueryPolicy.ConnectTimeout, deadline.Token);
+                    var text = await rcon.ExecuteAsync("status", PlayerRosterQueryPolicy.ExecuteTimeout, deadline.Token);
+                    var lines = text.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+                    if (!PlayerRosterRules.TryParsePlayers(lines, out var parsed))
+                        throw new ServerException(PlayerRosterErrorCodes.Parse, "RCON status output did not contain a complete players table.");
+                    var players = parsed
+                        .Select(p => p.IsBot ? p : p with { SteamId64 = session.Identities.Resolve(p.Address, p.UserId) })
+                        .ToArray();
+                    return new(DateTimeOffset.UtcNow, players);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    last = new ServerException(PlayerRosterErrorCodes.Timeout, "RCON 玩家查询超时。");
+                }
+                catch (Exception e) when (e is ServerException or IOException or System.Net.Sockets.SocketException)
+                {
+                    if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+                    last = e;
+                }
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-            {
-                last = new ServerException(PlayerRosterErrorCodes.Timeout, "RCON 玩家查询超时。");
-            }
-            catch (Exception e) when (e is ServerException or IOException or System.Net.Sockets.SocketException)
-            {
-                if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
-                last = e;
-            }
+            throw last as ServerException
+                ?? new ServerException(PlayerRosterErrorCodes.Transport, "No RCON endpoint accepted the connection for this run.");
         }
-        throw last as ServerException
-            ?? new ServerException(PlayerRosterErrorCodes.Transport, "No RCON endpoint accepted the connection for this run.");
+        finally { if (rosterHeld) session.Roster.Release(); }
     }
 
     /// <summary>RCON binds the game port on a specific address (not loopback), so candidates are probed in order.</summary>

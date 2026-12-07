@@ -211,7 +211,7 @@ public sealed class ServerOperations : IAsyncDisposable
             current_state = state;
             if (closing || !active || current is null || (instanceId is { } running && target != Guid.Empty && running != target))
                 return Task.FromException<PlayerRoster>(new ServerException(PlayerRosterErrorCodes.State, "The server is not running for this instance."));
-            if (current_state is not (ServerState.Starting or ServerState.LoadingMap or ServerState.Running))
+            if (current_state != ServerState.Running)
                 return Task.FromException<PlayerRoster>(new ServerException(PlayerRosterErrorCodes.State, "The server is " + current_state + "; the roster is only available while it runs."));
         }
         return service.QueryPlayersAsync(current.Value, ct);
@@ -229,7 +229,7 @@ public sealed class ServerOperations : IAsyncDisposable
             current = runId;
             if (closing || !active || current is null || current != command.RunId)
                 throw new ServerException("HCSL-KICK-STATE", "That run is no longer active; refresh the roster.");
-            if (state is not (ServerState.Starting or ServerState.LoadingMap or ServerState.Running))
+            if (state != ServerState.Running)
                 throw new ServerException("HCSL-KICK-STATE", "The server is " + state + "; there is nobody to kick.");
         }
         var console = ServerKickRules.Command(command);

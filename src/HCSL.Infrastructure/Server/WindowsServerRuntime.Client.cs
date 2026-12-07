@@ -24,9 +24,12 @@ public sealed partial class WindowsServerRuntime
     private async Task<PlayerRoster> QueryClientPlayersAsync(ConsoleSession session, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Stop);
-        deadline.CancelAfter(TimeSpan.FromSeconds(5));
+        deadline.CancelAfter(PlayerRosterQueryPolicy.OverallTimeout);
+        var rosterHeld = false;
         try
         {
+            await session.Roster.WaitAsync(deadline.Token);
+            rosterHeld = true;
             await session.Admission.WaitAsync(deadline.Token);
             try
             {
@@ -43,12 +46,12 @@ public sealed partial class WindowsServerRuntime
             await using var rcon = await ConnectClientRconAsync(session, deadline.Token);
             await SendRconStatusMarkerAsync(session, "begin", deadline.Token);
             string text;
-            try { text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), deadline.Token); }
+            try { text = await rcon.ExecuteAsync("status", PlayerRosterQueryPolicy.ExecuteTimeout, deadline.Token); }
             finally { await SendRconStatusMarkerAsync(session, "end", CancellationToken.None); }
-            var lines = text.Split('\n');
-            if (!lines.Any(line => line.Trim() == "---------players--------") || !lines.Any(line => line.Trim() == "#end"))
+            var lines = text.Replace("\r", "", StringComparison.Ordinal).Split('\n');
+            if (!PlayerRosterRules.TryParsePlayers(lines, out var parsed))
                 throw new ServerException(PlayerRosterErrorCodes.Parse, "未收到完整的客户端玩家表。");
-            var players = PlayerRosterRules.ParsePlayers(lines)
+            var players = parsed
                 .Select(player => player.IsBot ? player : player with { SteamId64 = session.Identities.Resolve(player.Address, player.UserId) })
                 .ToArray();
             return new(DateTimeOffset.UtcNow, players);
@@ -61,6 +64,7 @@ public sealed partial class WindowsServerRuntime
         {
             throw new ServerException(PlayerRosterErrorCodes.Transport, "无法通过本机 RCON 查询客户端玩家。");
         }
+        finally { if (rosterHeld) session.Roster.Release(); }
     }
 
     private static async Task SendRconStatusMarkerAsync(ConsoleSession session, string marker, CancellationToken ct)
@@ -81,13 +85,13 @@ public sealed partial class WindowsServerRuntime
     {
         // CS2 opens RCON asynchronously after accepting rcon_password; wait for the actual listener.
         ServerException? last = null;
-        var deadline = Stopwatch.GetTimestamp() + Stopwatch.Frequency * 4;
+        var deadline = Stopwatch.GetTimestamp() + PlayerRosterQueryPolicy.OverallTimeout.Ticks * Stopwatch.Frequency / TimeSpan.TicksPerSecond;
         while (Stopwatch.GetTimestamp() < deadline)
         {
             try
             {
                 return await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
-                    session.ClientRconPassword!, TimeSpan.FromMilliseconds(700), ct);
+                    session.ClientRconPassword!, PlayerRosterQueryPolicy.ConnectTimeout, ct);
             }
             catch (ServerException error) when (error.Code is PlayerRosterErrorCodes.Transport or PlayerRosterErrorCodes.Timeout)
             {

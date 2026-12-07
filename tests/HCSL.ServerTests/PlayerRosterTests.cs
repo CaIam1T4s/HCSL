@@ -53,8 +53,9 @@ public static class PlayerRosterTests
         var human = players.Single(p => !p.IsBot);
         Check(human.UserId == 2 && human.Name == "Player" && human.Address == "192.168.1.10:54456"
             && human.State == "spawning" && human.SteamId64 is null, "Human row.");
-        Check(PlayerRosterRules.ParsePlayers(["---------players--------", "  id     time ping loss      state   rate adr name"]).Length == 0, "Empty table.");
-        Check(PlayerRosterRules.ParsePlayers(["no table here"]).Length == 0, "Missing table invented rows.");
+        Check(PlayerRosterRules.TryParsePlayers(["---------players--------", "  id     time ping loss      state   rate adr name", "#end"], out var empty) && empty.Length == 0, "Empty table.");
+        Check(!PlayerRosterRules.TryParsePlayers(["---------players--------", "  id     time ping loss      state   rate adr name"], out _), "Truncated table accepted.");
+        Check(!PlayerRosterRules.TryParsePlayers(["no table here"], out _), "Missing table accepted.");
 
         // --- identity join: address first, userid as the fallback ---
         var identities = new PlayerIdentities();

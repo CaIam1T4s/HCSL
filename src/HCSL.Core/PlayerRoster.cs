@@ -13,6 +13,14 @@ public static class PlayerRosterErrorCodes
     public const string PortInUse = "HCSL-PLAYERS-PORT-IN-USE";
 }
 
+/// <summary>Shared deadlines for one authoritative RCON roster query.</summary>
+public static class PlayerRosterQueryPolicy
+{
+    public static readonly TimeSpan OverallTimeout = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan ConnectTimeout = TimeSpan.FromMilliseconds(700);
+    public static readonly TimeSpan ExecuteTimeout = TimeSpan.FromSeconds(3);
+}
+
 /// <summary>One client currently reported by the server's own status output.</summary>
 /// <param name="UserId">Engine userid (slot); also what <c>kickid</c> accepts.</param>
 /// <param name="Address">Remote address as printed by status; bots and pending clients have none.</param>
@@ -91,11 +99,12 @@ public static class PlayerRosterRules
         return true;
     }
 
-    /// <summary>Player rows between the players header and <c>#end</c>; anything else is ignored, never guessed.</summary>
-    public static RosterPlayer[] ParsePlayers(IEnumerable<string> lines)
+    /// <summary>Parse a complete <c>status</c> players table; a missing terminator is never accepted as an empty roster.</summary>
+    public static bool TryParsePlayers(IEnumerable<string> lines, out RosterPlayer[] players)
     {
-        var players = new List<RosterPlayer>();
+        var parsed = new List<RosterPlayer>();
         var inTable = false;
+        var ended = false;
         foreach (var line in lines)
         {
             var trimmed = line.Trim();
@@ -105,16 +114,22 @@ public static class PlayerRosterRules
                 continue;
             }
             if (trimmed.Length == 0) continue;
-            if (trimmed == "#end") break;
-            if (players.Count >= MaxPlayers) break;
+            if (trimmed == "#end") { ended = true; break; }
+            if (parsed.Count >= MaxPlayers) continue;
             var match = Row.Match(line);
             // Column header, the pseudo-client and any trailing block text simply do not match.
             if (!match.Success) continue;
             if (!int.TryParse(match.Groups["id"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var userId)) continue;
-            players.Add(new(userId, match.Groups["name"].Value, match.Groups["time"].Value == "BOT",
+            parsed.Add(new(userId, match.Groups["name"].Value, match.Groups["time"].Value == "BOT",
                 match.Groups["adr"].Success ? match.Groups["adr"].Value : "", match.Groups["state"].Value,
                 match.Groups["time"].Value, int.Parse(match.Groups["ping"].Value, CultureInfo.InvariantCulture)));
         }
-        return [.. players];
+        players = [.. parsed];
+        return inTable && ended;
     }
+
+    /// <summary>Compatibility projection for callers that only need rows; incomplete replies produce no rows.</summary>
+    public static RosterPlayer[] ParsePlayers(IEnumerable<string> lines) =>
+        TryParsePlayers(lines, out var players) ? players : [];
+
 }

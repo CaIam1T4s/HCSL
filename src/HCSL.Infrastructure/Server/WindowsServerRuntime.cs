@@ -15,6 +15,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         public Process Process { get; } = process;
         public CancellationToken Stop { get; } = stop;
         public SemaphoreSlim Admission { get; } = new(1, 1);
+        public SemaphoreSlim Roster { get; } = new(1, 1);
         public Dictionary<Guid, (string Query, ServerConsoleReceipt Receipt)> History { get; } = [];
         public long LastSend;
 #if DEBUG

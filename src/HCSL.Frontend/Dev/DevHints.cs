@@ -41,7 +41,7 @@ public static class DevHints
         "HCSL-FRAMEWORK-RELEASE" or "HCSL-FRAMEWORK-ASSET" => "No matching official asset for this platform; download it manually and use `hcsl import`.",
         "HCSL-FRAMEWORK-HASH" => "The release has no usable SHA-256 digest or the download changed; do not install it automatically.",
         "HCSL-FRAMEWORK-BUSY" => "Stop the server/SteamCMD first: `hcsl stop`.",
-        PlayerRosterErrorCodes.State => "The server must be Starting/LoadingMap/Running: `hcsl start --wait`.",
+        PlayerRosterErrorCodes.State => "The server must be Running: `hcsl start --wait`.",
         PlayerRosterErrorCodes.Auth => "RCON rejected the per-run password: redeploy/restart so this run re-applies it.",
         PlayerRosterErrorCodes.Transport => "No RCON endpoint accepted the connection: check the firewall/port and that the server is still running.",
         PlayerRosterErrorCodes.Timeout => "RCON did not answer before the deadline: check that the server is still running and retry.",
