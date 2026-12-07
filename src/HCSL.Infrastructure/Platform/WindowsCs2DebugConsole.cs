@@ -61,6 +61,7 @@ public static class WindowsCs2DebugConsole
             var pendingEchoes = new Queue<(string Command, long Sent)>();
             long? lastUserCommand = null;
             string? pendingUnknown = null;
+            bool suppressScreenDuringRconStatus = false;
             void PublishConsole()
             {
                 while (pendingEchoes.TryPeek(out var sent) && Stopwatch.GetElapsedTime(sent.Sent) >= TimeSpan.FromSeconds(4))
@@ -99,7 +100,8 @@ public static class WindowsCs2DebugConsole
                         report(HCSL.Core.ServerConsoleRules.Display(line));
                     }
                 }
-                else if (useScreen && line.Length != 0 && !string.Equals(line.Trim(), "status", StringComparison.Ordinal))
+                else if (useScreen && !suppressScreenDuringRconStatus && line.Length != 0 &&
+                    !string.Equals(line.Trim(), "status", StringComparison.Ordinal))
                     report(HCSL.Core.ServerConsoleRules.Display(line));
             }
 
@@ -145,6 +147,8 @@ public static class WindowsCs2DebugConsole
                     if (password.Length == 48 && password.All(char.IsAsciiHexDigit)) Send(input, "rcon_password " + password);
                     continue;
                 }
+                if (request == "\u001frcon-status:begin") { suppressScreenDuringRconStatus = true; continue; }
+                if (request == "\u001frcon-status:end") { suppressScreenDuringRconStatus = false; continue; }
                 try { HCSL.Core.ServerConsoleRules.Validate(request); }
                 catch (HCSL.Core.ServerException error) { report(error.Message); continue; }
                 PublishConsole();
@@ -201,6 +205,7 @@ public static class WindowsCs2DebugConsole
         private readonly char[] buffer = new char[4096];
         private bool hasOutput;
         private bool truncated;
+        private bool suppressRconStatus;
 
         internal bool Pump(Action<string> report, bool flush = false)
         {
@@ -234,8 +239,18 @@ public static class WindowsCs2DebugConsole
             {
                 if (line.Length > 0)
                 {
-                    report(line.ToString() + (truncated ? " [truncated]" : ""));
-                    hasOutput = true;
+                    var text = line.ToString();
+                    var content = text.Length > 15 && text[2] == '/' && text[5] == ' ' ? text[15..] : text;
+                    if (content.StartsWith("[ServerLog] rcon from ", StringComparison.Ordinal) &&
+                        content.Contains("command \"status\"", StringComparison.Ordinal))
+                        suppressRconStatus = true;
+                    var endOfStatus = suppressRconStatus && content.TrimEnd().EndsWith("[Server] #end", StringComparison.Ordinal);
+                    if (!suppressRconStatus)
+                    {
+                        report(text + (truncated ? " [truncated]" : ""));
+                        hasOutput = true;
+                    }
+                    if (endOfStatus) suppressRconStatus = false;
                 }
                 line.Clear();
                 truncated = false;

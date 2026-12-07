@@ -41,7 +41,10 @@ public sealed partial class WindowsServerRuntime
             }
             finally { session.Admission.Release(); }
             await using var rcon = await ConnectClientRconAsync(session, deadline.Token);
-            var text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), deadline.Token);
+            await SendRconStatusMarkerAsync(session, "begin", deadline.Token);
+            string text;
+            try { text = await rcon.ExecuteAsync("status", TimeSpan.FromSeconds(3), deadline.Token); }
+            finally { await SendRconStatusMarkerAsync(session, "end", CancellationToken.None); }
             var lines = text.Split('\n');
             if (!lines.Any(line => line.Trim() == "---------players--------") || !lines.Any(line => line.Trim() == "#end"))
                 throw new ServerException("HCSL-PLAYERS-PARSE", "未收到完整的客户端玩家表。");
@@ -55,6 +58,20 @@ public sealed partial class WindowsServerRuntime
         {
             throw new ServerException("HCSL-PLAYERS-TRANSPORT", "无法通过本机 RCON 查询客户端玩家。");
         }
+    }
+
+    private static async Task SendRconStatusMarkerAsync(ConsoleSession session, string marker, CancellationToken ct)
+    {
+        await session.Admission.WaitAsync(ct);
+        try
+        {
+            if (!session.Process.HasExited)
+            {
+                await session.Process.StandardInput.WriteLineAsync($"\u001frcon-status:{marker}".AsMemory(), ct);
+                await session.Process.StandardInput.FlushAsync(ct);
+            }
+        }
+        finally { session.Admission.Release(); }
     }
 
     private static async Task<RconClient> ConnectClientRconAsync(ConsoleSession session, CancellationToken ct)
