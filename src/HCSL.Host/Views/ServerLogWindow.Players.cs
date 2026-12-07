@@ -113,28 +113,28 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
             return;
         }
         playerPage.ShowReady();
+        if (model.Server.RosterState == PlayerRosterState.Failed && !rosterFailureNotified)
+        {
+            rosterFailureNotified = true;
+            notifications.Show(new ToastOptions
+            {
+                Title = "无法读取玩家名单",
+                Description = model.Server.RosterError ?? "保留上次结果；服务器仍在运行时可稍后重试",
+                Kind = ToastKind.Warning
+            });
+        }
         if (roster is null)
         {
             // No roster yet: keep the last rows and stay quiet. A roster that was never fetched (for example
             // the first moments after reopening the host) is not a failure; only a failed query is.
-            if (model.Server.RosterQuerying && rows.Count == 0)
+            if (model.Server.RosterState == PlayerRosterState.Loading && rows.Count == 0)
                 playerPage.ShowLoading();
-            else if (model.Server.RosterFailed && rows.Count == 0)
+            else if (model.Server.RosterState == PlayerRosterState.Failed && rows.Count == 0)
                 playerPage.ShowUnavailable(model.Server.RosterError ?? "无法读取玩家名单");
-            else if (!model.Server.RosterFailed) playerPage.ShowLoading();
-            if (model.Server.RosterFailed && !rosterFailureNotified)
-            {
-                rosterFailureNotified = true;
-                notifications.Show(new ToastOptions
-                {
-                    Title = "无法读取玩家名单",
-                    Description = model.Server.RosterError ?? "保留上次结果；服务器仍在运行时可稍后重试",
-                    Kind = ToastKind.Warning
-                });
-            }
+            else if (model.Server.RosterState != PlayerRosterState.Failed) playerPage.ShowLoading();
             return;
         }
-        rosterFailureNotified = false;
+        if (model.Server.RosterState != PlayerRosterState.Failed) rosterFailureNotified = false;
         if (Environment.TickCount64 >= nextAdminRefreshAt)
         {
             nextAdminRefreshAt = Environment.TickCount64 + 30000;

@@ -21,6 +21,21 @@ public static class PlayerRosterQueryPolicy
     public static readonly TimeSpan ExecuteTimeout = TimeSpan.FromSeconds(3);
 }
 
+/// <summary>Frontend projection of the authoritative roster lifecycle for the current Run.</summary>
+public enum PlayerRosterState
+{
+    /// <summary>No active roster is available for the current view or server state.</summary>
+    Unavailable,
+    /// <summary>A roster query is in flight; a previous successful roster may still be shown.</summary>
+    Loading,
+    /// <summary>The latest query succeeded, including a successful empty roster.</summary>
+    Ready,
+    /// <summary>The latest query failed; a previous successful roster may still be shown.</summary>
+    Failed,
+    /// <summary>The server is leaving the run and its roster is no longer queryable.</summary>
+    Stopping
+}
+
 /// <summary>One client currently reported by the server's own status output.</summary>
 /// <param name="UserId">Engine userid (slot); also what <c>kickid</c> accepts.</param>
 /// <param name="Address">Remote address as printed by status; bots and pending clients have none.</param>

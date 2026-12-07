@@ -270,11 +270,38 @@ public static class ServerControllerTests
             controller.Attach(Instance);
             await controller.ConnectAsync();
             controller.SetLogsVisible(true);
-            Check(await WaitFor(() => controller.RosterFailed), "the failed roster query must be visible before stopping");
+            Check(await WaitFor(() => controller.RosterState == PlayerRosterState.Failed), "the failed roster query must be visible before stopping");
             stopping = true;
             Check(await WaitFor(() => controller.State == ServerState.Stopping), "stopping snapshot was not applied");
-            Check(!controller.RosterFailed && controller.RosterError is null && controller.LivePlayerRoster is null,
+            Check(controller.RosterState == PlayerRosterState.Stopping && !controller.RosterFailed && controller.RosterError is null && controller.LivePlayerRoster is null,
                 "stopping must clear the transient roster error and live roster");
+        });
+
+        await Test("controller.roster-failure-retains-last-success", async () =>
+        {
+            var fail = false;
+            var daemon = new StaticDaemon(command =>
+            {
+                if (command.Action == ServerAction.Players && fail)
+                    throw new IOException("HCSL-PLAYERS-TRANSPORT: test failure");
+                var snapshot = Snapshot(ServerState.Running, "HCSL-SERVER-RUNNING", true, Run, "de_dust2");
+                return command.Action == ServerAction.Players
+                    ? snapshot with { PlayerRoster = new PlayerRoster(DateTimeOffset.UtcNow, [new(2, "Player", false, "10.0.0.2:1234", "active", "00:12", 1)]) }
+                    : snapshot;
+            });
+            using var controller = new ServerController(daemon, action => action(), activeInterval: TimeSpan.FromHours(1));
+            controller.Attach(Instance);
+            await controller.ConnectAsync();
+            controller.SetLogsVisible(true);
+            await controller.RefreshRosterAsync();
+            Check(await WaitFor(() => controller.RosterState == PlayerRosterState.Ready), "initial roster was not loaded");
+            var previous = controller.LivePlayerRoster;
+            Check(previous is not null, "initial roster must be retained");
+            fail = true;
+            await controller.RefreshRosterAsync();
+            Check(await WaitFor(() => controller.RosterState == PlayerRosterState.Failed), "roster failure was not exposed");
+            Check(ReferenceEquals(controller.LivePlayerRoster, previous), "failed refresh must retain the last successful roster");
+            Check(controller.RosterError!.Contains("HCSL-PLAYERS-TRANSPORT"), "roster error code was lost");
         });
 
         await Test("controller.failure.keeps-daemon-code", async () =>
