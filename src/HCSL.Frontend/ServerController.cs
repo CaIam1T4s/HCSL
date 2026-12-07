@@ -53,9 +53,9 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
     private bool rosterFailed;
     private bool rosterQuerying;
     /// <summary>True only after a roster query actually failed; a roster that was never fetched is not a failure.</summary>
-    public bool RosterFailed => connected && rosterFailed;
+    public bool RosterFailed => connected && snapshot?.State == ServerState.Running && rosterFailed;
     /// <summary>True while the current run has a roster request in flight.</summary>
-    public bool RosterQuerying => connected && rosterQuerying;
+    public bool RosterQuerying => connected && snapshot?.State == ServerState.Running && rosterQuerying;
     public string? RosterError { get; private set; }
 
     /// <summary>Ask the daemon for the roster now instead of waiting for the next poll (used after a kick).</summary>
@@ -663,7 +663,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
             { queryError = e.Message; }
             Post(() =>
             {
-                if (!logsVisible || snapshot?.RunId != run || snapshot.Active != true) return;
+                if (!logsVisible || snapshot?.RunId != run || snapshot is not { Active: true, State: ServerState.Running }) return;
                 rosterRun = run;
                 livePlayerRoster = roster;
                 rosterQuerying = false;
@@ -679,7 +679,7 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
             Interlocked.Exchange(ref rosterRequestInFlight, 0);
             Post(() =>
             {
-                if (snapshot?.RunId == run && snapshot.Active && rosterRun == run)
+                if (snapshot?.RunId == run && snapshot is { Active: true, State: ServerState.Running } && rosterRun == run)
                 {
                     rosterQuerying = false;
                     Notify();

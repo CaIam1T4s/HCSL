@@ -257,6 +257,26 @@ public static class ServerControllerTests
             Check(daemon.Commands().Count(c => c.Action == ServerAction.Stop) == before, "no run id means no stop command");
         });
 
+        await Test("controller.roster-stopping-clears-transient-error", async () =>
+        {
+            var stopping = false;
+            var daemon = new StaticDaemon(command =>
+            {
+                if (stopping) return Snapshot(ServerState.Stopping, "HCSL-SERVER-STOPPING", true, Run);
+                if (command.Action == ServerAction.Players) throw new IOException("HCSL-PLAYERS-STATE: The server is stopping; the roster is only available while it runs.");
+                return Snapshot(ServerState.Running, "HCSL-SERVER-RUNNING", true, Run, "de_dust2");
+            });
+            using var controller = new ServerController(daemon, action => action(), activeInterval: TimeSpan.FromMilliseconds(20));
+            controller.Attach(Instance);
+            await controller.ConnectAsync();
+            controller.SetLogsVisible(true);
+            Check(await WaitFor(() => controller.RosterFailed), "the failed roster query must be visible before stopping");
+            stopping = true;
+            Check(await WaitFor(() => controller.State == ServerState.Stopping), "stopping snapshot was not applied");
+            Check(!controller.RosterFailed && controller.RosterError is null && controller.LivePlayerRoster is null,
+                "stopping must clear the transient roster error and live roster");
+        });
+
         await Test("controller.failure.keeps-daemon-code", async () =>
         {
             var daemon = new StaticDaemon(command => command.Action == ServerAction.Start
