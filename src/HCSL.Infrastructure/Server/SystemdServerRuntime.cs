@@ -345,7 +345,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
             throw new ServerException("HCSL-SERVER-RECOVERY", "Incomplete session journal requires inspection; no temporary record was removed.");
         if (!File.Exists(journal))
         {
-            var runtimePath = LocalInstanceStore.ResolveRuntimeDirectory(l.InstancesRoot, l.RuntimeRoot, instanceId); LocalPaths.RejectLink(runtimePath); LocalPaths.RejectLink(Marker(runtimePath));
+            var runtimePath = Path.Combine(l.RuntimeRoot, instanceId.ToString("D")); LocalPaths.RejectLink(runtimePath); LocalPaths.RejectLink(Marker(runtimePath));
             if (expectedRunId != null && !File.Exists(Marker(runtimePath)) && Empty(Unit(expectedRunId.Value)).GetAwaiter().GetResult()) return;
             throw new ServerException("HCSL-SERVER-RECOVERY", "No known server session journal; unknown runtime markers are not removed.");
         }
@@ -361,7 +361,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
         }
         catch (Exception e) when (e is ArgumentException or FileNotFoundException or DirectoryNotFoundException) { }
         if (!Empty(Unit(session.RunId)).GetAwaiter().GetResult()) throw new ServerException("HCSL-SERVER-BUSY", "Service/cgroup is active or cannot be inspected. Recovery does not kill unknown processes.");
-        var runtime = LocalInstanceStore.ResolveRuntimeDirectory(l.InstancesRoot, l.RuntimeRoot, session.InstanceId); LocalPaths.RejectLink(runtime);
+        var runtime = Path.Combine(l.RuntimeRoot, session.InstanceId.ToString("D")); LocalPaths.RejectLink(runtime);
         var marker = Marker(runtime); LocalPaths.RejectLink(marker);
         if (Directory.EnumerateFiles(runtime, ".hcsl-running.json.tmp-*").Any())
             throw new ServerException("HCSL-SERVER-RECOVERY", "Incomplete runtime marker requires inspection; nothing was removed.");
