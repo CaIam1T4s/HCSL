@@ -275,7 +275,10 @@ public sealed partial class ServerLogWindow : ArcWindow
         if (matchIndex >= 0 && matchIndex < matches.Count && SpanOf(layout, matches[matchIndex]) is { } currentSpan)
             currentSpans.Add(currentSpan);
         // The layer lives inside the scroll content, so it is positioned in text coordinates: no scroll offset at all.
-        bands.Width = layout.WidthIncludingTrailingWhitespace;
+        // Echo bands fill the visible console row even when the echoed command is shorter than the longest log line.
+        // Keep the measured text width as the upper bound so long lines remain horizontally scrollable.
+        var visibleWidth = scroll?.Viewport.Width ?? 0;
+        bands.Width = Math.Max(layout.WidthIncludingTrailingWhitespace, visibleWidth);
         bands.Height = layout.Height;
         bands.SetBands(echoRows, matchSpans, currentSpans, lineHeight, 0, 0, new Size(bands.Width, bands.Height));
     }

@@ -210,6 +210,7 @@ public sealed partial class ServerLogWindow
         MenuEntry(menu, "显示命令回执", () => { showCommandReceipts = !showCommandReceipts; }, showCommandReceipts);
         MenuEntry(menu, "自动跟随", () => { if (following) { following = false; Update(); } else JumpLatest(); }, following);
         menu.Items.Add(new GlassMenuSeparator());
+        MenuEntry(menu, "清屏", ClearConsoleDisplay, enabled: rows.Count > 0, icon: LucideIconKind.Trash, destructive: true);
         MenuEntry(menu, "跳到最新", JumpLatest, icon: LucideIconKind.ArrowDown);
         MenuEntry(menu, "加载更早的日志", async () => await TryLoadEarlierAsync(), enabled: model.Server.CanLoadEarlier, icon: LucideIconKind.ArrowUp);
         menu.Open(anchor);
@@ -225,14 +226,19 @@ public sealed partial class ServerLogWindow
             historyIndex = -1;
         }, model.Server.ConsoleHistoryEnabled);
         menu.Items.Add(new GlassMenuSeparator());
-        MenuEntry(menu, "清空显示（不删除文件）", () =>
-        {
-            model.Server.ClearConsoleDisplay(); reading.Reset(); historyNoticeShown = false; limitNoticeShown = false; JumpLatest();
-        }, enabled: rows.Count > 0, icon: LucideIconKind.Trash, destructive: true);
         MenuEntry(menu, "清空命令历史", () => { model.Server.ClearConsoleHistory(); historyIndex = -1; },
             enabled: model.Server.ConsoleHistory.Count > 0, icon: LucideIconKind.Trash, destructive: true);
         menu.Open(anchor);
     }
+    private void ClearConsoleDisplay()
+    {
+        model.Server.ClearConsoleDisplay();
+        reading.Reset();
+        historyNoticeShown = false;
+        limitNoticeShown = false;
+        JumpLatest();
+    }
+
     private async Task ExportConsoleAsync()
     {
         var content = text.Text ?? ""; // Snapshot before opening the picker; a run may change while it is open.
