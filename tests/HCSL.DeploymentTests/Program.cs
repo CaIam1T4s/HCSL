@@ -107,8 +107,9 @@ try
         Console.WriteLine("PASS invalid installation state and stale baseline have distinct codes");
         return 0;
     }
-    string Runtime(InstanceEntry e) => Path.Combine(workspace.LibraryRoot, "runtime", e.Id.ToString());
-    string Preset(InstanceEntry e) => Path.Combine(workspace.DataRoot, "instances", e.Id.ToString(), "presets", e.Definition!.SelectedPresetId.ToString());
+    string Runtime(InstanceEntry e) => LocalInstanceStore.ResolveRuntimeDirectory(Path.Combine(workspace.DataRoot, "instances"), Path.Combine(workspace.LibraryRoot, "runtime"), e.Id);
+    string Instance(InstanceEntry e) => LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(workspace.DataRoot, "instances"), e.Id);
+    string Preset(InstanceEntry e) => LocalInstanceStore.ResolvePresetDirectory(Instance(e), e.Definition!.SelectedPresetId);
     string Journal(InstanceEntry e) => Path.Combine(workspace.LibraryRoot, ".hcsl", "deployment-" + e.Id + ".json");
     var sourceHashes = Directory.GetFiles(Path.Combine(server, "game"), "*", SearchOption.AllDirectories).ToDictionary(p => p, Hash);
     if (args is ["--only", "plugin-sync"])
@@ -257,7 +258,7 @@ try
     if (args is ["--only", "cancel-validation"])
     {
         var deployed = service.Deploy(workspace, Options(first));
-        var instanceFile = Path.Combine(workspace.DataRoot, "instances", first.Id.ToString("D"), "instance.json");
+        var instanceFile = Path.Combine(Instance(first), "instance.json");
         var presetFile = Path.Combine(Preset(first), "preset.json");
         void Rename(string path)
         {
@@ -313,7 +314,7 @@ try
     {
         var plan = service.Plan(workspace, Options(first));
         Check(plan.FileCount == sourceHashes.Count && plan.LogicalBytes > 0 && plan.PersistentMappings.Length == 6, "incomplete plan");
-        var instanceRoot = Path.Combine(workspace.DataRoot, "instances", first.Id.ToString());
+        var instanceRoot = Instance(first);
         Check(plan.PersistentMappings.Single(m => m.RuntimePath == "home").PersistentPath == Path.Combine(instanceRoot, "home"), "home is not instance-scoped");
         Check(plan.PersistentMappings.Single(m => m.RuntimePath == "userdata").PersistentPath == Path.Combine(instanceRoot, "userdata"), "userdata is not instance-scoped");
         Check(!Directory.Exists(Runtime(first)) && !Directory.Exists(Path.Combine(Preset(first), "home")), "plan wrote deployment data");
@@ -727,7 +728,7 @@ try
     {
         var mod = store.Execute(workspace, new(InstanceAction.Create, Name: "ModModules", GamePort: 27806)).Instances.Single(e => e.Definition!.Name == "ModModules");
         var presetId = mod.Definition!.SelectedPresetId;
-        var presetPath = Path.Combine(workspace.DataRoot, "instances", mod.Id.ToString(), "presets", presetId.ToString());
+        var presetPath = Preset(mod);
         var framework = Path.Combine(workspace.LibraryRoot, "plugin-packages", "modsharp", "git224");
         Directory.CreateDirectory(Path.Combine(framework, "files", "sharp", "bin"));
         Directory.CreateDirectory(Path.Combine(framework, "files", "sharp", "modules", "AdminManager"));
@@ -796,7 +797,7 @@ try
     {
         var swift = store.Execute(workspace, new(InstanceAction.Create, Name: "Swiftly", GamePort: 27805)).Instances.Single(e => e.Definition!.Name == "Swiftly");
         var swiftPresetId = swift.Definition!.SelectedPresetId;
-        var swiftPreset = Path.Combine(workspace.DataRoot, "instances", swift.Id.ToString(), "presets", swiftPresetId.ToString());
+        var swiftPreset = Preset(swift);
         var package = Path.Combine(workspace.LibraryRoot, "plugin-packages", "swiftlys2", "1.5.1");
         Directory.CreateDirectory(Path.Combine(package, "files", "csgo", "addons", "swiftlys2", "bin", "linuxsteamrt64"));
         Directory.CreateDirectory(Path.Combine(package, "files", "csgo", "addons", "swiftlys2", "configs"));
