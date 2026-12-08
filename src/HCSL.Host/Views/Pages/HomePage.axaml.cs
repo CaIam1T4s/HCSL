@@ -163,7 +163,8 @@ public partial class HomePage : UserControl
         if (poolRead is { IsCompleted: false } pending) await pending;
         if (model?.Selected?.Entry.Definition is not { } current || current.Id != instance.Id || CurrentPreset?.Revision != preset.Revision || CurrentPreset?.Id != preset.Id)
             return "实例或预设已切换，请重试。";
-        if (loaded != key || failure is not null) await BeginPoolReadAsync();
+        var hasStartupMap = maps.Any(x => x.Kind == preset.MapKind && x.Value == preset.Map);
+        if (loaded != key || failure is not null || !hasStartupMap) await BeginPoolReadAsync();
         return CanLaunchSelected ? null : failure ?? "当前启动地图不可用或实例正忙，请检查预设后重试。";
     }
 
