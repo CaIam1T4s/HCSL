@@ -107,7 +107,14 @@ if (args is ["--only", "wire-json"])
 var root = Path.Combine(Path.GetTempPath(), "hcsl-steam-tests-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 var oldStateHome = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+var oldLocalAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+var oldUserProfile = Environment.GetEnvironmentVariable("USERPROFILE");
 if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "user-state"));
+else if (OperatingSystem.IsWindows())
+{
+    Environment.SetEnvironmentVariable("LOCALAPPDATA", Path.Combine(root, "local-app-data"));
+    Environment.SetEnvironmentVariable("USERPROFILE", Path.Combine(root, "user-profile"));
+}
 var solution = new DirectoryInfo(AppContext.BaseDirectory);
 while (solution is not null && !File.Exists(Path.Combine(solution.FullName, "Hello_Counter_Strike_Launcher.slnx"))) solution = solution.Parent;
 if (solution is null) throw new Exception("Run integration tests from a built source checkout.");
@@ -253,7 +260,10 @@ try
     await Run("timeout stops child tree and allows retry", async () =>
     {
         var fixture = Fixture("timeout", "hang");
-        var result = await service.ProbeAsync(new(fixture.Workspace, fixture.Executable, Timeout: TimeSpan.FromSeconds(1)));
+        var childPath = Path.Combine(Path.GetDirectoryName(fixture.Executable)!, "child.pid");
+        var probe = service.ProbeAsync(new(fixture.Workspace, fixture.Executable, Timeout: TimeSpan.FromSeconds(5)));
+        await WaitForFile(childPath);
+        var result = await probe;
         Check(result.Stage == SteamCmdStage.TimedOut, result.Code);
         CheckChildStopped(fixture.Executable);
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(fixture.Executable)!, "scenario.txt"), "success");
@@ -282,6 +292,7 @@ try
         var fixture = Fixture("child-exit", "child-exit");
         var result = await service.ProbeAsync(new(fixture.Workspace, fixture.Executable));
         Check(result.Stage == SteamCmdStage.Succeeded, result.Code);
+        await WaitForFile(Path.Combine(Path.GetDirectoryName(fixture.Executable)!, "child.pid"));
         CheckChildStopped(fixture.Executable);
     });
     await Run("official bootstrap download/extraction through injected HTTP handler", async () =>
@@ -510,6 +521,11 @@ finally
         if (SteamCmdJournal.GroupExists(group)) SteamCmdJournal.SignalGroup(group, 9);
     Directory.Delete(root, recursive: true);
     if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", oldStateHome);
+    else if (OperatingSystem.IsWindows())
+    {
+        Environment.SetEnvironmentVariable("LOCALAPPDATA", oldLocalAppData);
+        Environment.SetEnvironmentVariable("USERPROFILE", oldUserProfile);
+    }
 }
 
 WorkspaceRequest Workspace(string name)

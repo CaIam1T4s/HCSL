@@ -50,7 +50,8 @@ public static class MapPoolTests
             Check(store.Execute(workspace, new(MapPoolAction.Read, d.Id, other.Id)).Pool.Maps.SequenceEqual(saved.Pool.Maps), "Copy lost maps.");
             var next = store.Execute(workspace, draft.SaveCommand(d.Id, p.Id, copied.Definition!.Revision) with { Maps = [] });
             Check(next.Pool.Maps.Length == 0 && store.Execute(workspace, new(MapPoolAction.Read, d.Id, other.Id)).Pool.Maps.Length == 2, "Copies share mutable storage.");
-            var path = Path.Combine(workspace.DataRoot, "instances", d.Id.ToString("D"), "presets", p.Id.ToString("D"), "maps.json");
+            var path = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(
+                LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(workspace.DataRoot, "instances"), d.Id), p.Id), "maps.json");
             var baseline = File.ReadAllBytes(path);
             File.WriteAllText(path, "{\"formatVersion\":1,\"revision\":2,\"maps\":[{\"kind\":\"standard\",\"value\":\"de_nuke\"}]}");
             Reject(() => store.Execute(workspace, new(MapPoolAction.Save, d.Id, p.Id, copied.Definition.Revision, next.Pool.Revision, next.Hash, [])), "HCSL-MAPPOOL-CONFLICT");

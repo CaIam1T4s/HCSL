@@ -62,11 +62,12 @@ public static class DevCliTests
         Check(DevCommandLine.Parse(["test", "plugins"]).Positionals[0] == "plugins", "test plugins parse failed.");
 
         // The desktop/TUI share these path projections; a missing directory is reported by the caller.
-        var fake = new FakeDaemon(new("/s", "/d", "/l"));
+        var fake = new FakeDaemon(new("/s", "/d", "/l"), instanceId, presetId);
         var client = new InstanceClient(fake);
         var addons = client.PresetDirectoryAsync(instanceId, presetId, "addons").GetAwaiter().GetResult();
-        Check(addons == Path.Combine("/d", "instances", instanceId.ToString("D"), "presets", presetId.ToString("D"), "addons"), "preset addons path wrong.");
-        Check(client.RuntimeDirectoryAsync(instanceId).GetAwaiter().GetResult() == Path.Combine("/l", "runtime", instanceId.ToString("D")), "runtime path wrong.");
+        Check(addons == Path.Combine("/d", "instances", "cs_test_dust_", "presets", "Practice", "addons"), "preset addons path did not use catalog directory names.");
+        Check(client.RuntimeDirectoryAsync(instanceId).GetAwaiter().GetResult() ==
+            Path.Combine("/d", "instances", "cs_test_dust_", "runtime"), "runtime path wrong.");
         try { client.PresetDirectoryAsync(instanceId, presetId, "../escape").GetAwaiter().GetResult(); throw new Exception("Unknown preset directory accepted."); }
         catch (IOException e) when (e.Message.Contains("HCSL-PRESET-DIR", StringComparison.Ordinal)) { }
         Check(DevHints.For("HCSL-NOT-A-CODE") is null, "unknown code must not invent a hint.");
@@ -142,9 +143,20 @@ public static class DevCliTests
         Console.WriteLine("PASS dev.cli-parse-hints-projections-paths-and-selectors");
     }
 
-    private sealed class FakeDaemon(WorkspacePaths defaults) : IDaemonClient
+    private sealed class FakeDaemon(WorkspacePaths defaults, Guid instanceId, Guid presetId) : IDaemonClient
     {
-        public Task<LocalResponse> SendAsync(LocalRequest request, CancellationToken ct = default) =>
-            Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true, Defaults: defaults));
+        public Task<LocalResponse> SendAsync(LocalRequest request, CancellationToken ct = default)
+        {
+            var response = new LocalResponse(LocalProtocol.Version, request.Id, true, Defaults: defaults);
+            if (request.Kind == RequestKind.Instances)
+            {
+                var preset = new PresetDefinition(1, presetId, 1, "Practice");
+                var instance = new InstanceEntry(instanceId,
+                    new(1, instanceId, 1, "cs_test_dust_", 27015, presetId), [preset],
+                    DirectoryName: "cs_test_dust_", PresetDirectoryNames: new() { [presetId] = preset.Name });
+                return Task.FromResult(response with { InstanceCatalogJson = JsonSerializer.Serialize(new InstanceCatalog([instance])) });
+            }
+            return Task.FromResult(response);
+        }
     }
 }

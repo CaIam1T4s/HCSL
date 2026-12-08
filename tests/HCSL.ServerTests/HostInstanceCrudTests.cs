@@ -45,7 +45,9 @@ public static class HostInstanceCrudTests
             await host.Server.RefreshAsync();
             Check(await host.DeleteInstanceAsync(original.Id, 2), host.Error);
             Check(host.Instances.Count == 1 && host.Selected?.Entry.Id == second, "Delete changed another row.");
-            Check(Directory.GetDirectories(Path.Combine(root, "data", "instances", ".trash")).Length == 1, "Delete bypassed storage recycle semantics.");
+            Check(!Directory.Exists(Path.Combine(root, "data", "instances", ".trash")) &&
+                !Directory.Exists(Path.Combine(root, "data", "instances", "Renamed")),
+                "Delete must permanently remove the instance without creating a recycle directory.");
             Check(await host.DeleteInstanceAsync(second, 1), host.Error);
             Check(host.Selected is null && host.Instances.Count == 0 && host.CanCreate, "Last delete left a stale selection.");
             Console.WriteLine("PASS host.instances.crud-real-storage-revisions-selection-validation-and-runtime-guards");
@@ -62,8 +64,8 @@ public static class HostInstanceCrudTests
             await host.InitializeAsync();
             Check(await host.CreateInstanceAsync(new("Layout", 27100)), host.Error);
             var d = host.Selected!.Entry.Definition!;
-            var instance = Path.Combine(root, "data", "instances", d.Id.ToString());
-            var preset = Path.Combine(instance, "presets", d.SelectedPresetId.ToString());
+            var instance = LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(root, "data", "instances"), d.Id);
+            var preset = LocalInstanceStore.ResolvePresetDirectory(instance, d.SelectedPresetId);
             Directory.CreateDirectory(Path.Combine(preset, "home")); Directory.CreateDirectory(Path.Combine(preset, "userdata"));
             File.WriteAllText(Path.Combine(preset, "home", "marker"), "home");
             File.WriteAllText(Path.Combine(preset, "userdata", "marker"), "userdata");

@@ -260,12 +260,12 @@ try
     Test("preset copy isolates CFG and excludes plugin business data", () =>
     {
         var e = Entry(); var p = e.Presets.Single();
-        var dir = Path.Combine(eDirectory(e.Id), "presets", p.Id.ToString());
+        var dir = Path.Combine(eDirectory(e.Id), "presets", p.Name);
         File.WriteAllText(Path.Combine(dir, "cfg", "server.cfg"), "hostname original");
         File.WriteAllText(Path.Combine(dir, "addons", "database.db"), "private data");
         Run(new(InstanceAction.CopyPreset, e.Id, p.Id, e.Definition!.Revision, "Copy"));
         e = Entry(); var copy = e.Presets.Single(x => x.Id != p.Id);
-        var dest = Path.Combine(Path.GetDirectoryName(dir)!, copy.Id.ToString());
+        var dest = Path.Combine(Path.GetDirectoryName(dir)!, copy.Name);
         Check(File.ReadAllText(Path.Combine(dest, "cfg", "server.cfg")) == "hostname original", "cfg not copied");
         File.WriteAllText(Path.Combine(dest, "cfg", "server.cfg"), "changed");
         Check(File.ReadAllText(Path.Combine(dir, "cfg", "server.cfg")) == "hostname original", "cfg shared");
@@ -285,11 +285,16 @@ try
     });
     Test("interrupted staging ignored and malformed metadata visible without overwrite", () =>
     {
-        var e = Entry(); var dir = eDirectory(e.Id);
         Directory.CreateDirectory(Path.Combine(workspace.DataRoot, "instances", ".creating-abandoned"));
-        var file = Path.Combine(dir, "instance.json"); var original = File.ReadAllText(file);
-        File.WriteAllText(file, "{broken"); Check(Entry().Error == "HCSL-INSTANCE-CORRUPT", "corruption hidden");
-        Check(File.ReadAllText(file) == "{broken", "corruption overwritten"); File.WriteAllText(file, original);
+        var malformedId = Guid.NewGuid();
+        var malformed = Path.Combine(workspace.DataRoot, "instances", malformedId.ToString("D"));
+        Directory.CreateDirectory(malformed);
+        var file = Path.Combine(malformed, "instance.json");
+        File.WriteAllText(file, "{broken");
+        var damaged = Run(new(InstanceAction.List)).Instances.Single(x => x.Id == malformedId);
+        Check(damaged.Error == "HCSL-INSTANCE-CORRUPT", "corruption hidden");
+        Check(File.ReadAllText(file) == "{broken", "corruption overwritten");
+        Directory.Delete(malformed, true);
     });
     Test("workspace lease keeps listing readable but excludes mutations", () =>
     {
@@ -300,7 +305,7 @@ try
     });
     if (OperatingSystem.IsLinux()) Test("linked metadata and copied CFG rejected", () =>
     {
-        var e = Entry(); var dir = Path.Combine(eDirectory(e.Id), "presets", e.Presets[0].Id.ToString(), "cfg");
+        var e = Entry(); var dir = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(eDirectory(e.Id), e.Presets[0].Id), "cfg");
         var external = Path.Combine(root, "external"); File.WriteAllText(external, "outside");
         File.CreateSymbolicLink(Path.Combine(dir, "linked.cfg"), external);
         Reject("HCSL-INSTANCE-PATH", () => Run(new(InstanceAction.CopyPreset, e.Id, e.Presets[0].Id, e.Definition!.Revision, "unsafe")));
@@ -310,8 +315,9 @@ try
     {
         var e = Entry(); var d = e.Definition!; var p = e.Presets.Single(x => x.Id == d.SelectedPresetId);
         var instance = eDirectory(e.Id);
-        var sourceHome = Path.Combine(instance, "presets", p.Id.ToString(), "home");
-        var sourceUserdata = Path.Combine(instance, "presets", p.Id.ToString(), "userdata");
+        var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(instance, p.Id);
+        var sourceHome = Path.Combine(presetDirectory, "home");
+        var sourceUserdata = Path.Combine(presetDirectory, "userdata");
         Directory.CreateDirectory(sourceHome); Directory.CreateDirectory(sourceUserdata);
         File.WriteAllText(Path.Combine(sourceHome, "steamclient.so"), "fixture sdk");
         File.WriteAllText(Path.Combine(sourceUserdata, "settings.vcfg"), "fixture userdata");

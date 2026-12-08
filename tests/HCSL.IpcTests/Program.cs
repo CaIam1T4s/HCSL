@@ -247,11 +247,20 @@ if (timingOnly && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedExce
 var root = Path.Combine(Path.GetTempPath(), "hcsl-ipc-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 var oldConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+var oldLocalAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+var oldUserProfile = Environment.GetEnvironmentVariable("USERPROFILE");
 var configuredSettings = Path.Combine(root, "app-config", "hcsl");
 if (OperatingSystem.IsLinux())
 {
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "app-config"));
     using var initial = new LocalWorkspaceManager().Acquire(new(configuredSettings, Path.Combine(root, "saved-data"), Path.Combine(root, "saved-library")));
+}
+else if (OperatingSystem.IsWindows())
+{
+    // Windows ignores XDG variables. Isolate the daemon's LocalAppData and default library
+    // before it starts so this test cannot see or mutate the operator's real HCSL workspace.
+    Environment.SetEnvironmentVariable("LOCALAPPDATA", Path.Combine(root, "local-app-data"));
+    Environment.SetEnvironmentVariable("USERPROFILE", Path.Combine(root, "user-profile"));
 }
 var oldState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
 if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "state"));
@@ -534,6 +543,8 @@ finally
     }
     if (OperatingSystem.IsLinux()) foreach (var group in groups) Kill(-group, 9);
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", oldConfig);
+    Environment.SetEnvironmentVariable("LOCALAPPDATA", oldLocalAppData);
+    Environment.SetEnvironmentVariable("USERPROFILE", oldUserProfile);
     Directory.Delete(root, recursive: true);
     if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", oldState);
 }

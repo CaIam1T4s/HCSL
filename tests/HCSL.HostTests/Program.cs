@@ -632,7 +632,7 @@ var editor = owner.EditInstanceAsync(null, draft =>
 });
 Layout();
 var inputs = owner.FindControl<ContentControl>("DialogContent")!.GetVisualDescendants().OfType<TKCode.Arc.Input>().ToArray();
-Check(inputs.Length == 2 && string.IsNullOrEmpty(inputs[1].Text), "Creation must show only name and initially empty port fields.");
+Check(inputs.Length == 2 && inputs[1].Text == "27015", "Creation must show the name and the default 27015 port.");
 var dialogSurface = owner.FindControl<Border>("DialogSurface")!;
 var dialogOverlay = owner.FindControl<Border>("DialogOverlay")!;
 var modalPresenter = owner.GetVisualDescendants().OfType<ContentPresenter>().Single(p => p.Name == "PART_ModalPresenter");
@@ -681,9 +681,11 @@ PumpUntil(cancelEditor);
 Check(!cancelEditor.Result && saveCalls == 1, "Cancelled editor must not save.");
 var closeEditor = owner.EditInstanceAsync(null, _ => { saveCalls++; return Task.FromResult<string?>(null); });
 Layout(); Click(owner, "×"); PumpUntil(closeEditor);
-Check(!closeEditor.Result && saveCalls == 1 && !WindowModalLayer.GetIsOpen(owner) && !modalPresenter.IsVisible,
-    "The top-right close action must cancel without saving and fully release the modal layer.");
-Console.WriteLine("PASS gui.instances.editor-two-inputs-empty-port-equal-actions-shadow-gutters-modal-layer-save-and-cancel");
+Check(!closeEditor.Result && saveCalls == 1 && !WindowModalLayer.GetIsOpen(owner) &&
+      owner.FindControl<ContentControl>("DialogContent")!.Content is null &&
+      !owner.FindControl<Border>("DialogOverlay")!.IsVisible,
+    "The top-right close action must cancel without saving and clear the modal content.");
+Console.WriteLine("PASS gui.instances.editor-two-inputs-default-port-equal-actions-shadow-gutters-modal-layer-save-and-cancel");
 var presetCalls = 0;
 PresetDefinition? savedPreset = null;
 var presetEditor = owner.EditPresetAsync("新建配置预设", null, false, draft =>

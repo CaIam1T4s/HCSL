@@ -6,11 +6,19 @@ using System.Text.Json;
 using HCSL.Contracts;
 using HCSL.Frontend;
 
-if (args is ["--bootstrap-worker", var workerPipe, var workerPayload])
+if (args is ["--bootstrap-worker", var workerPipe, var workerPayload, var workerResult])
 {
-    await new DaemonBootstrapper(workerPipe, workerPayload).EnsureRunningAsync();
-    Console.WriteLine(JsonSerializer.Serialize(await Hello(workerPipe)));
-    return 0;
+    try
+    {
+        await new DaemonBootstrapper(workerPipe, workerPayload).EnsureRunningAsync();
+        await File.WriteAllTextAsync(workerResult, JsonSerializer.Serialize(await Hello(workerPipe)));
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        await File.WriteAllTextAsync(workerResult, ex.ToString());
+        return 1;
+    }
 }
 if (args is ["--inspect", var inspectPipe])
 {
@@ -23,6 +31,7 @@ var oldState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
 if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "state"));
 var daemons = new HashSet<int>();
 var workers = new List<Process>();
+var workerResults = new Dictionary<Process, string>();
 var count = 0;
 try
 {
@@ -69,12 +78,21 @@ try
         var a = StartWorker(pipe, payload);
         var b = StartWorker(pipe, payload);
         await Task.WhenAll(a.WaitForExitAsync(), b.WaitForExitAsync()).WaitAsync(TimeSpan.FromSeconds(25));
-        Check(a.ExitCode == 0 && b.ExitCode == 0, "bootstrap worker failed: " + await a.StandardError.ReadToEndAsync() + await b.StandardError.ReadToEndAsync());
-        var first = JsonSerializer.Deserialize<LocalResponse>(await a.StandardOutput.ReadToEndAsync())!;
-        var second = JsonSerializer.Deserialize<LocalResponse>(await b.StandardOutput.ReadToEndAsync())!;
+        Check(a.ExitCode == 0 && b.ExitCode == 0, "bootstrap worker failed: " + ReadWorkerResult(a) + ReadWorkerResult(b));
+        var first = JsonSerializer.Deserialize<LocalResponse>(ReadWorkerResult(a))!;
+        var second = JsonSerializer.Deserialize<LocalResponse>(ReadWorkerResult(b))!;
         daemons.Add(first.ProcessId);
         Check(first.InstanceId == second.InstanceId && first.ProcessId == second.ProcessId && first.ProcessId > 1, "duplicate daemon ownership");
         await Task.Delay(250);
+        try
+        {
+            using var daemon = Process.GetProcessById(first.ProcessId);
+            Check(!daemon.HasExited, "detached daemon exited with frontend workers");
+        }
+        catch (ArgumentException)
+        {
+            throw new Exception("detached daemon exited with frontend workers: " + ReadWorkerResult(a) + ReadWorkerResult(b));
+        }
         var current = await Hello(pipe);
         Check(current.InstanceId == first.InstanceId && current.Snapshot?.Stage == ProbeStage.Idle && current.Snapshot.Id is null,
             "daemon died with frontend or started a tool operation");
@@ -175,13 +193,33 @@ finally
 }
 Process StartWorker(string name, string payload)
 {
+    var result = Path.Combine(root, "worker-" + Guid.NewGuid().ToString("N") + ".json");
     var start = new ProcessStartInfo(Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet")
-    { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+    { UseShellExecute = false, CreateNoWindow = true };
     start.ArgumentList.Add(Assembly.GetExecutingAssembly().Location);
-    foreach (var value in new[] { "--bootstrap-worker", name, payload }) start.ArgumentList.Add(value);
-    var process = Process.Start(start)!; workers.Add(process); return process;
+    foreach (var value in new[] { "--bootstrap-worker", name, payload, result }) start.ArgumentList.Add(value);
+    var process = Process.Start(start)!; workers.Add(process); workerResults[process] = result; return process;
+}
+string ReadWorkerResult(Process worker)
+{
+    var path = workerResults[worker];
+    return File.Exists(path) ? File.ReadAllText(path) : "worker result missing (exit code " + worker.ExitCode + ")";
 }
 async Task Run(string name, Func<Task> action) { await action(); count++; Console.WriteLine("PASS: " + name); }
-static async Task<LocalResponse> Hello(string pipe) => await new DaemonClient(pipe).SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.Hello));
+static async Task<LocalResponse> Hello(string pipe)
+{
+    var deadline = Stopwatch.StartNew();
+    while (true)
+    {
+        try
+        {
+            return await new DaemonClient(pipe).SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.Hello));
+        }
+        catch (DaemonUnavailableException) when (deadline.Elapsed < TimeSpan.FromSeconds(15))
+        {
+            await Task.Delay(50);
+        }
+    }
+}
 static void Check(bool condition, string message) { if (!condition) throw new Exception(message); }
 [DllImport("libc", EntryPoint = "kill", SetLastError = true)] static extern int Kill(int pid, int signal);

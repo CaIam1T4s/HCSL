@@ -37,7 +37,8 @@ public static class PresetCfgTests
             Reject(() => Do(C(PresetCfgAction.Save, "too-big.cfg", new string('中', PresetCfgRules.MaxBytes))), "HCSL-CFG-CONTENT");
             Reject(() => Do(C(PresetCfgAction.Save, "bad.cfg", "\0")), "HCSL-CFG-CONTENT");
             Reject(() => Do(C(PresetCfgAction.Save, "bad.cfg", "\ud800")), "HCSL-CFG-CONTENT");
-            var cfg = Path.Combine(root, "data", "instances", instance.Id.ToString("D"), "presets", preset.Id.ToString("D"), "cfg");
+            var cfg = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(
+                LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(root, "data", "instances"), instance.Id), preset.Id), "cfg");
             Directory.CreateDirectory(Path.Combine(cfg, "pt", "map"));
             File.WriteAllText(Path.Combine(cfg, "pt", "pt.cfg"), "mp_freezetime 1");
             File.WriteAllText(Path.Combine(cfg, "pt", "map", "dust2.cfg"), "echo dust2");

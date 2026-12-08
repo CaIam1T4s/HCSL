@@ -61,7 +61,8 @@ public static class PluginImportTests
             WriteFile(mm, "addons/metamod/bin/linuxsteamrt64/metamod.2.cs2.so");
             WriteFile(mm, "addons/metamod/metaplugins.ini", "");
             var metamod = importer.Execute(workspace, new(Guid.Empty, Guid.Empty, mm, "metamod", "Metamod:Source", "2.0.0"));
-            Check(metamod.CurrentPlatformSupported && metamod.Files >= 3, "Metamod import not supported/complete.");
+            Check(metamod.CurrentPlatformSupported == OperatingSystem.IsLinux() && metamod.Files >= 3,
+                "Metamod import platform support or package contents are incorrect.");
             var mmPackage = Path.Combine(workspace.LibraryRoot, "plugin-packages", "metamod", "2.0.0");
             Check(File.Exists(Path.Combine(mmPackage, "plugin.json")), "plugin.json missing.");
             Check(File.Exists(Path.Combine(mmPackage, "files/csgo/addons/metamod/bin/linuxsteamrt64/metamod.2.cs2.so")), "addons tree not copied.");
@@ -77,17 +78,19 @@ public static class PluginImportTests
             var smPackage = Path.Combine(workspace.LibraryRoot, "plugin-packages", "sourcemod", "1.12.0");
             var meta = Path.Combine(smPackage, "files/csgo/addons/metamod/metaplugins.ini");
             Check(File.Exists(meta) && File.ReadAllText(meta).Contains("addons/sourcemod/bin/sourcemod_mm", StringComparison.Ordinal), "metaplugins.ini not generated.");
-            Check(sourcemod.CurrentPlatformSupported, "SourceMod binary must count as a Linux binary.");
+            Check(sourcemod.CurrentPlatformSupported == OperatingSystem.IsLinux(),
+                "The extensionless SourceMod binary must be supported on Linux only.");
             Check(sourcemod.Warnings.Any(w => w.Contains("Skipped", StringComparison.Ordinal) && w.Contains("sourcemod.cfg", StringComparison.Ordinal)),
                 "Mapped cfg files must be skipped with a warning.");
             Check(!Directory.Exists(Path.Combine(smPackage, "files/csgo/cfg")), "Skipped cfg files must not be written.");
 
-            // 3) Windows-only package imports but warns on Linux.
+            // 3) Windows-only package imports and is supported only on Windows.
             var win = Path.Combine(root, "win");
             WriteFile(win, "addons/sourcemod/bin/sourcemod_mm.dll");
             var windows = importer.Execute(workspace, new(Guid.Empty, Guid.Empty, win, "sourcemod", "SourceMod", "9.9.9"));
-            Check(!windows.CurrentPlatformSupported && windows.Warnings.Any(w => w.Contains("platform", StringComparison.OrdinalIgnoreCase)),
-                "Windows-only package must warn on Linux.");
+            Check(windows.CurrentPlatformSupported == OperatingSystem.IsWindows() &&
+                  windows.Warnings.Any(w => w.Contains("platform", StringComparison.OrdinalIgnoreCase)) == !OperatingSystem.IsWindows(),
+                "Windows-only package support and warning must match the current platform.");
             Reject("HCSL-PLUGIN-PACKAGE", () => importer.Execute(workspace, new(Guid.Empty, Guid.Empty, win, "sourcemod", "SourceMod", "9.9.9")));
             importer.Execute(workspace, new(Guid.Empty, Guid.Empty, win, "sourcemod", "SourceMod", "9.9.9", Force: true));
 
@@ -230,9 +233,11 @@ public static class PluginImportTests
             var cfgImported = importer.Execute(workspace, new(entry.Id, preset.Id, cfgAdd, "cfgadd", "Cfg Add", "1.0.0",
                 InstanceRevision: entry.Definition!.Revision, CfgIntoPreset: true));
             Check(cfgImported.ImportedCfg == 2, "Opt-in cfg import did not copy nested files: " + cfgImported.ImportedCfg + " / " + string.Join(" | ", cfgImported.Warnings));
-            var cfgRoot = Path.Combine(workspace.DataRoot, "instances", entry.Id.ToString("D"), "presets", preset.Id.ToString("D"), "cfg");
+            var instanceDirectory = LocalInstanceStore.ResolveInstanceDirectory(Path.Combine(workspace.DataRoot, "instances"), entry.Id);
+            var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(instanceDirectory, preset.Id);
+            var cfgRoot = Path.Combine(presetDirectory, "cfg");
             Check(File.ReadAllText(Path.Combine(cfgRoot, "pt", "map", "x.cfg")) == "echo plugin", "Nested cfg not imported.");
-            Check(File.Exists(Path.Combine(workspace.DataRoot, "instances", entry.Id.ToString("D"), "presets", preset.Id.ToString("D"), ".hcsl-cfg-ledger.json")), "Cfg provenance missing.");
+            Check(File.Exists(Path.Combine(presetDirectory, ".hcsl-cfg-ledger.json")), "Cfg provenance missing.");
             File.WriteAllText(Path.Combine(cfgRoot, "pt", "map", "x.cfg"), "echo user");
             var cfgAgain = importer.Execute(workspace, new(entry.Id, preset.Id, cfgAdd, "cfgadd", "Cfg Add", "1.0.0",
                 Force: true, InstanceRevision: entry.Definition!.Revision, CfgIntoPreset: true));

@@ -292,6 +292,8 @@ internal static class InstancesPageTests
             var refreshPoint = refresh.TranslatePoint(new Point(refresh.Bounds.Width / 2, refresh.Bounds.Height / 2), owner)!.Value;
             owner.MouseMove(refreshPoint); Layout();
             owner.MouseDown(refreshPoint, MouseButton.Left); owner.MouseUp(refreshPoint, MouseButton.Left); Layout();
+            Wait(() => loading.IsLoading && actions.IsVisible && refresh.IsVisible && refresh.IsFocused && refresh.IsDisabled &&
+                actions.ExpandedItem == refresh && page.FindControl<ExpandingButtonGroupItem>("CreateButton")!.IsVisible == createVisible);
             Check(loading.IsLoading && actions.IsVisible && refresh.IsVisible && refresh.IsFocused && refresh.IsDisabled &&
                   actions.ExpandedItem == refresh && page.FindControl<ExpandingButtonGroupItem>("CreateButton")!.IsVisible == createVisible,
                 "Refresh must keep toolbar geometry, focus and expansion instead of disappearing or bouncing to sort.");

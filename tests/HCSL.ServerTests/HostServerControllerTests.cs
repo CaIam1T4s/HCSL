@@ -2,6 +2,7 @@ using System.Text.Json;
 using HCSL.Contracts;
 using HCSL.Core;
 using HCSL.Frontend;
+using HCSL.Infrastructure.Storage;
 
 namespace HCSL.ServerTests;
 
@@ -100,7 +101,10 @@ public static class HostServerControllerTests
             Check(host2.CanRecoverDeployment && await host2.RecoverDeploymentAsync() && deployer.RecoverDeployments == 1
                 && host2.Server.Code == "HCSL-SERVER-DEPLOY-RECOVERED", "recover-deployment not delegated.");
             Check(await host2.OpenPresetDirectoryAsync(deployer.First, preset.Id, "addons"), "preset addons open failed.");
-            Check(opener.Last == Path.Combine(deployer.DataRoot, "instances", deployer.First.ToString("D"), "presets", preset.Id.ToString("D"), "addons"),
+            var instanceDirectory = LocalInstanceStore.ResolveInstanceDirectory(
+                Path.Combine(deployer.DataRoot, "instances"), deployer.First);
+            var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(instanceDirectory, preset.Id);
+            Check(opener.Last == Path.Combine(presetDirectory, "addons"),
                 "preset addons path wrong: " + opener.Last);
             Check(await host2.OpenRuntimeDirectoryAsync(deployer.First), "runtime open failed.");
             Check(opener.Last == Path.Combine(deployer.LibraryRoot, "runtime", deployer.First.ToString("D")), "runtime path wrong: " + opener.Last);
