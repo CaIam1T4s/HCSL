@@ -29,6 +29,8 @@ public static class ServerConsoleRules
         return false;
     }
     public static string ValidateConfirmed(ServerConsoleCommand command) => Validate(command.Text);
+    /// <summary>HCSL's local display command; it must not be forwarded to CS2.</summary>
+    public static bool IsClearCommand(string text) => string.Equals(text.Trim(), "clear", StringComparison.OrdinalIgnoreCase);
     public static bool IsSensitive(string text) => new[] { "password", "token", "steamaccount", "gslt", "secret" }
         .Any(word => text.Contains(word, StringComparison.OrdinalIgnoreCase));
     public static string Display(string text) => IsSensitive(text) ? "[redacted sensitive command]" : text;

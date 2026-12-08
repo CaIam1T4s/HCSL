@@ -8,8 +8,12 @@ public static class ServerConsoleTests
 {
     public static async Task RunAsync()
     {
-        foreach (var command in new[] { "version", "quit", "exit", "exec test.cfg", "status; quit", "sv_password secret", "changelevel de_dust2", "mp_roundtime NaN", "alias practice \"mp_roundtime 60; mp_freezetime 0\"", "  MixedCase  \"space ; text\"  ", new string('a',4096), new string('中',4096) })
+        foreach (var command in new[] { "version", "quit", "exit", "exec test.cfg", "status; quit", "sv_password secret", "changelevel de_dust2", "mp_roundtime NaN", "alias practice \"mp_roundtime 60; mp_freezetime 0\"", "  MixedCase  \"space ; text\"  ", "clear all", "status; clear", new string('a',4096), new string('中',4096) })
             if (ServerConsoleRules.Validate(command) != command || ServerConsoleRules.Parse(command).IsMutation) throw new Exception("General console modified or rejected text.");
+        foreach (var clear in new[] { "clear", " CLEAR ", "Clear" })
+            if (!ServerConsoleRules.IsClearCommand(clear)) throw new Exception("Local clear command was not recognized.");
+        foreach (var forwarded in new[] { "clear all", "status; clear", "clear; status" })
+            if (ServerConsoleRules.IsClearCommand(forwarded)) throw new Exception("Compound clear command was intercepted.");
         foreach (var invalid in new[] { "", " ", "status\nquit", "status\rquit", "status\0", "echo\tbad", "echo\u001bbad", "echo\u007f", "echo\u2028bad", "echo\u2029bad", "echo\ud800", "echo\udc00", new string('a',4097) })
         {
             try { ServerConsoleRules.Validate(invalid); throw new Exception("Bad transport input accepted."); }
@@ -85,6 +89,18 @@ public static class ServerConsoleTests
         if (controller.ConsoleHistory.Count != 50) throw new Exception("Unbounded history.");
         controller.ClearConsoleHistory();
         if (controller.ConsoleHistory.Count != 0) throw new Exception("Clear failed.");
+        var cursorBeforeClear = controller.LogCursor;
+        if (!controller.TryClearConsole(" CLEAR ") || fake.Sends != 58)
+            throw new Exception("Local clear command was not recognized without sending it.");
+        if (controller.ConsoleRows.Count != 0 || controller.LogLineCount != 0 || controller.ConsoleStatus.Length != 0 || controller.LogCursor != cursorBeforeClear)
+            throw new Exception("Local console display clear changed the cursor or retained rows.");
+        if (controller.TryClearConsole("clear all") || controller.TryClearConsole("status; clear"))
+            throw new Exception("Compound clear command was intercepted.");
+        fake.Lines = [new ServerLogLine(cursorBeforeClear + 1, "after clear")];
+        await controller.RefreshLogsAsync();
+        if (controller.ConsoleRows.Count != 1 || controller.ConsoleRows[0].Text != "after clear")
+            throw new Exception("New log lines did not appear after local clear.");
+        fake.Lines = [];
         fake.Run=Guid.NewGuid(); await controller.RefreshAsync();
         if (controller.ConsoleRows.Count != 0 || controller.ConsoleStatus.Length != 0) throw new Exception("Run change retained input.");
         await controller.SendConsoleAsync(fake.Run, "status");

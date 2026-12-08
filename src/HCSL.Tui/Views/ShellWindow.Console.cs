@@ -63,6 +63,14 @@ public sealed partial class ShellWindow
     {
         if (_consoleRun is not { } run || !_server.CanSendConsole) return;
         var text = _consoleInput.Text.ToString() ?? "";
+        if (_server.TryClearConsole(text))
+        {
+            _logReading.Reset();
+            _consoleInput.Text = "";
+            _consoleHistoryIndex = -1;
+            JumpToNewestLog();
+            return;
+        }
         ParsedConsoleCommand parsed;
         try { parsed = ServerConsoleRules.Parse(text); }
         catch (ServerException) { await _server.SendConsoleAsync(run, text); return; }

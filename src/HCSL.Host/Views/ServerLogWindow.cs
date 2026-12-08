@@ -41,6 +41,16 @@ public sealed partial class ServerLogWindow : ArcWindow
     {
         if (displayedRun is not { } run || !model.Server.CanSendConsole) return;
         var text = query.Text ?? "";
+        if (model.Server.TryClearConsole(text))
+        {
+            query.Text = "";
+            historyIndex = -1;
+            reading.Reset();
+            historyNoticeShown = false;
+            limitNoticeShown = false;
+            JumpLatest();
+            return;
+        }
         JumpLatest(); // Explicit submission resumes following; ordinary output respects the reader.
         var receipt = await model.Server.SendConsoleAsync(run, text);
         if (closed || displayedRun != run) return;

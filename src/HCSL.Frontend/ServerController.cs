@@ -108,6 +108,13 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
         logHistoryExhausted = false;
         Notify();
     }
+    /// <summary>Handles the exact local <c>clear</c> command without sending it to CS2.</summary>
+    public bool TryClearConsole(string text)
+    {
+        if (!ServerConsoleRules.IsClearCommand(text)) return false;
+        ClearConsoleDisplay();
+        return true;
+    }
     /// <summary>Engine lines only. The host no longer injects "&gt; command" rows or its own receipts:
     /// CS2 echoes what it received, and a locally generated sentence cannot be told apart from engine output.</summary>
     public IReadOnlyList<ConsoleLogRow> ConsoleRows =>
