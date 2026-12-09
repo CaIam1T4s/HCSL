@@ -340,7 +340,7 @@ public partial class InstancesPage : UserControl
         }), true);
         Entry("删除实例", LucideIconKind.Trash, () => row.CanEdit, () => Dispatcher.UIThread.Post(() =>
         {
-            if (!IsVisible || !container.IsAttachedToVisualTree() || operating || Model?.CanCreate != true || Current(row.Id) is not { } target) return;
+            if (!IsVisible || !container.IsAttachedToVisualTree() || operating || !row.CanEdit || Model?.CanCreate != true || Current(row.Id) is not { } target) return;
             if (row.Item.Entry.Definition?.Revision != target.Revision)
             {
                 Error("实例信息已变化", "请刷新列表后重试。");
@@ -379,7 +379,7 @@ public partial class InstancesPage : UserControl
     {
         if (operating || Model is not { CanCreate: true } model || Owner is not { } owner) return;
         var original = row is null ? null : Current(row.Id);
-        if (row is not null && original is null) return;
+        if (row is not null && (original is null || model.Server.LiveInstanceId == row.Id)) return;
         operating = true; Update();
         try
         {

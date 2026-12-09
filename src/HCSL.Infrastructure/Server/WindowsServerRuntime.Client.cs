@@ -160,6 +160,11 @@ public sealed partial class WindowsServerRuntime
             WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, staged, (stage, _) =>
                 File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.WindowsClientDeploymentReceipt)),
                 ct, (completed, total) => progress?.Report(new("ClientRuntimeFiles", completed, total)));
+            var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
+                LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
+            var presetCfg = Path.Combine(presetDirectory, "cfg");
+            WindowsClientCfg.Seed(definition.ClientExecutable!, presetCfg);
+            WindowsClientCfg.Publish(presetCfg, staged);
             if (existing is not null)
             {
                 var previous = Path.Combine(parent.FullName, ".client-previous-" + entry.Id.ToString("N") + "-" + operationId.ToString("N"));
@@ -244,6 +249,12 @@ public sealed partial class WindowsServerRuntime
             events.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOYING"));
             DeployClientReceipt(lease, entry, stop, DeploymentProgress(events));
         }
+        var presetCfg = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(
+            LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id), "cfg");
+        WindowsClientCfg.Seed(definition.ClientExecutable!, presetCfg);
+        WindowsClientCfg.Publish(presetCfg, target);
+        var runMarker = Path.Combine(target, ".hcsl-client-running.json");
+        LocalPaths.RejectLink(runMarker);
         var logs = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "logs");
         LocalPaths.RejectLink(logs);
         Directory.CreateDirectory(logs);
@@ -269,8 +280,12 @@ public sealed partial class WindowsServerRuntime
         {
             ClientPort = definition.GamePort
         };
+        var runMarkerCreated = false;
         try
         {
+            if (File.Exists(runMarker)) throw new ServerException("HCSL-SERVER-BUSY", "客户端运行目录已有活动会话标记。");
+            File.WriteAllText(runMarker, runId.ToString("D"));
+            runMarkerCreated = true;
             WindowsServerJob.Attach(job, helper);
             await helper.StandardInput.WriteLineAsync("start");
             await helper.StandardInput.FlushAsync();
@@ -314,6 +329,9 @@ public sealed partial class WindowsServerRuntime
                 try { if (!helper.WaitForExit(1000)) helper.Kill(entireProcessTree: true); }
                 catch (InvalidOperationException) when (helper.HasExited) { }
             }
+            if (runMarkerCreated && !IsAlive(helper) && File.Exists(runMarker) &&
+                string.Equals(File.ReadAllText(runMarker), runId.ToString("D"), StringComparison.Ordinal))
+                File.Delete(runMarker);
         }
 
         async Task ReadOutputAsync()

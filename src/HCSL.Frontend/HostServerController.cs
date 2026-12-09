@@ -59,9 +59,10 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
         Server.State is not (ServerState.Preparing or ServerState.Starting or ServerState.LoadingMap);
     public bool Busy { get; private set; }
     public string Error { get; private set; } = "";
-    public bool CanCreate => !Busy && !Server.Busy && Server.Connected && !Server.Active
-        && Server.State is not (ServerState.RecoveryRequired or ServerState.Preparing or ServerState.Starting or ServerState.LoadingMap or ServerState.Stopping);
-    public bool CanMutate => CanCreate && Selected?.Entry.Definition is not null;
+    public bool CanCreate => !Busy && !Server.Busy && Server.Connected
+        && Server.State != ServerState.RecoveryRequired && !(Server.Active && Server.LiveInstanceId is null);
+    public bool CanMutate => CanCreate && Selected?.Entry.Definition is not null
+        && Server.LiveInstanceId != Selected.Entry.Id;
     public string Header
     {
         get
@@ -91,6 +92,8 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
     private void Notify() { if (!disposed) PropertyChanged?.Invoke(this, new(null)); }
     private void ServerChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (daemon is InstanceLibraryDaemonClient library && Server.State is ServerState.Idle or ServerState.Stopped or ServerState.Failed)
+            library.RunWorkspace = null;
         if (!userSelected && Server.LiveInstanceId is { } id && Instances.FirstOrDefault(x => x.Entry.Id == id) is { } item) Select(item);
         Notify();
     }
@@ -165,9 +168,10 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
 #endif
     private async Task<bool> WriteInstanceAsync(InstanceCommand command, HostInstanceDraft? draft = null)
     {
-        if (!CanCreate || (command.Action != InstanceAction.Create && !Instances.Any(i => i.Entry.Id == command.InstanceId && i.Entry.Definition is not null)))
+        if (!CanCreate || (command.Action != InstanceAction.Create && !Instances.Any(i => i.Entry.Id == command.InstanceId && i.Entry.Definition is not null))
+            || (command.Action != InstanceAction.Create && Server.LiveInstanceId == command.InstanceId))
         {
-            Error = "当前不能修改实例：请连接宿主，先停服并完成恢复检查。"; Notify(); return false;
+            Error = "当前不能修改此实例：请连接宿主，并确认该实例未在运行中。"; Notify(); return false;
         }
         Busy = true; Error = ""; Notify();
         try

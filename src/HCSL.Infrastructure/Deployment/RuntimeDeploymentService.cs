@@ -169,6 +169,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     public DeploymentPlan Plan(WorkspaceRequest workspace, DeploymentOptions options, CancellationToken cancellationToken = default)
     {
         Platform(); using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        using var instance = LocalWorkspaceManager.AcquireInstance(workspace, options.InstanceId);
         return Plan(lease, options, cancellationToken);
     }
 
@@ -1236,6 +1237,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     public DeploymentReceipt Deploy(WorkspaceRequest workspace, DeploymentOptions options, IProgress<DeploymentEvent>? progress = null, CancellationToken cancellationToken = default)
     {
         Platform(); using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        using var instance = LocalWorkspaceManager.AcquireInstance(workspace, options.InstanceId);
         return Deploy(lease, options, progress, cancellationToken);
     }
     /// <summary>
@@ -1673,7 +1675,9 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     }
     public string Recover(WorkspaceRequest workspace, Guid instanceId)
     {
-        Platform(); using var lease = new LocalWorkspaceManager().Acquire(workspace); var l = lease.Layout;
+        Platform(); using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        using var instance = LocalWorkspaceManager.AcquireInstance(workspace, instanceId);
+        var l = lease.Layout;
         var journal = Journal(l, instanceId); LocalPaths.RejectLink(journal);
         if (!File.Exists(journal)) return "NoPendingDeployment";
         var tx = DeploymentFiles.Read<Transaction>(journal);

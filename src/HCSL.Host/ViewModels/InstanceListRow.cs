@@ -44,7 +44,8 @@ public sealed class InstanceListRow(HostInstanceItem item) : ObservableObject
         Item = item;
         IsStartupSelected = Id == startup;
         canSelect = !operating && model.CanSelectInstance && Item.Entry.Definition is not null;
-        canStart = canEdit = !operating && model.CanCreate && Item.Entry.Definition is not null;
+        canStart = !operating && model.CanCreate && !model.Server.Active && Item.Entry.Definition is not null;
+        canEdit = !operating && model.CanCreate && model.Server.LiveInstanceId != Id && Item.Entry.Definition is not null;
         canViewLogs = !operating && model.Server.Connected && model.Server.Snapshot?.InstanceId == Id && model.Server.RunId is not null;
         var snapshot = model.Server.Snapshot;
         var known = model.Server.Connected && snapshot is not null && Item.Entry.Definition is not null &&

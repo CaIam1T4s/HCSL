@@ -53,6 +53,94 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
         }
     }
 
+    internal static IDisposable AcquireInstanceIndex(WorkspaceRequest request)
+    {
+        var settings = LocalPaths.Canonicalize(request.SettingsRoot);
+        if (!File.Exists(Path.Combine(settings, "settings.json")))
+            InitializeInstanceWorkspace(request);
+        var configured = ConfiguredOrDefault(request);
+        var data = LocalPaths.Canonicalize(configured.DataRoot);
+        LocalPaths.ValidateRoots(configured.SettingsRoot, data, configured.LibraryRoot);
+        LocalPaths.CreatePrivateDirectory(data);
+        var path = Path.Combine(data, ".hcsl-instance-index.lock");
+        LocalPaths.RejectLink(path);
+        try { return LocalPaths.CreateFile(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException error) { throw new WorkspaceException("HCSL-LOCK", "Cannot acquire instance catalog lock.", error); }
+    }
+
+    private static void InitializeInstanceWorkspace(WorkspaceRequest request)
+    {
+        var config = LocalPaths.Canonicalize(request.SettingsRoot);
+        var data = LocalPaths.Canonicalize(request.DataRoot);
+        var library = LocalPaths.Canonicalize(request.LibraryRoot);
+        LocalPaths.ValidateRoots(config, data, library);
+        var roots = new[] { (Path: config, Kind: "settings", Marker: "workspace.json"),
+            (Path: data, Kind: "data", Marker: "workspace.json") };
+        foreach (var root in roots) Preflight(root.Path, root.Kind, root.Marker);
+        var libraryPath = Path.Combine(library, "library.json");
+        LocalPaths.RejectLink(libraryPath);
+        if (!File.Exists(libraryPath))
+        {
+            using var initialize = new LocalWorkspaceManager().Acquire(request);
+            return;
+        }
+        // The shared library is already owned; read its identity without taking its live server lock.
+        Preflight(library, "library", "library.json", hasLease: true);
+        var locks = new List<FileStream>();
+        try
+        {
+            foreach (var root in roots.OrderBy(r => r.Path, OperatingSystem.IsWindows()
+                         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal))
+            {
+                LocalPaths.CreatePrivateDirectory(root.Path);
+                var lockPath = Path.Combine(root.Path, LockName);
+                LocalPaths.RejectLink(lockPath);
+                locks.Add(LocalPaths.CreateFile(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None));
+            }
+            foreach (var root in roots) Preflight(root.Path, root.Kind, root.Marker, hasLease: true);
+            var configMarker = ReadMarker(config, "settings", "workspace.json");
+            var dataMarker = ReadMarker(data, "data", "workspace.json");
+            var libraryMarker = ReadMarker(library, "library", "library.json");
+            var children = new[] { Path.Combine(data, "steamcmd"), Path.Combine(data, "instances"),
+                Path.Combine(data, "operations") };
+            foreach (var child in children)
+            {
+                LocalPaths.RejectLink(child);
+                if (File.Exists(child)) throw new WorkspaceException("HCSL-PATH", "Expected a directory: " + child);
+            }
+            foreach (var (root, marker) in new[] { (config, configMarker), (data, dataMarker) })
+            {
+                var path = Path.Combine(root, "workspace.json");
+                if (!File.Exists(path)) AtomicWrite(path, marker);
+            }
+            foreach (var child in children) LocalPaths.CreatePrivateDirectory(child);
+            var settingsPath = Path.Combine(config, "settings.json");
+            LocalPaths.RejectLink(settingsPath);
+            if (!File.Exists(settingsPath)) AtomicWrite(settingsPath, new Settings(1, data, library, dataMarker.Id, libraryMarker.Id));
+        }
+        finally { for (var i = locks.Count - 1; i >= 0; i--) locks[i].Dispose(); }
+    }
+
+    // Locks live outside instance directories so rename/delete cannot replace a live lock file.
+    // Callers acquire the workspace first (when required), then the index, then the instance.
+    internal static IDisposable AcquireInstance(WorkspaceRequest request, Guid instanceId)
+    {
+        using var index = AcquireInstanceIndex(request);
+        return AcquireInstanceUnderIndex(ConfiguredOrDefault(request).DataRoot, instanceId);
+    }
+
+    internal static IDisposable AcquireInstanceUnderIndex(string dataRoot, Guid instanceId)
+    {
+        if (instanceId == Guid.Empty) throw new HCSL.Core.InstanceException("HCSL-INSTANCE-ID", "A stable instance ID is required.");
+        var directory = Path.Combine(dataRoot, ".hcsl-instance-locks");
+        LocalPaths.RejectLink(directory);
+        LocalPaths.CreatePrivateDirectory(directory);
+        var path = Path.Combine(directory, instanceId.ToString("D") + ".lock");
+        LocalPaths.RejectLink(path);
+        try { return LocalPaths.CreateFile(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException error) { throw new WorkspaceException("HCSL-LOCK", "This instance is in use: " + instanceId, error); }
+    }
+
     public IWorkspaceLease Acquire(WorkspaceRequest request) => Acquire(request, false);
     internal IWorkspaceLease AcquireForServerRecovery(WorkspaceRequest request) => Acquire(request, true);
     private IWorkspaceLease Acquire(WorkspaceRequest request, bool serverRecovery)

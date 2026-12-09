@@ -118,6 +118,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         Task.Run(() =>
         {
             using var lease = new LocalWorkspaceManager().Acquire(workspace);
+            using var instance = LocalWorkspaceManager.AcquireInstance(workspace, instanceId);
             return new RuntimeDeploymentService().Plan(lease, ExistingDeploymentOptions(lease, instanceId), ct);
         }, ct);
 
@@ -126,6 +127,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         Task.Run(() =>
         {
             using var lease = new LocalWorkspaceManager().Acquire(workspace);
+            using var instance = LocalWorkspaceManager.AcquireInstance(workspace, instanceId);
             events?.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOYING"));
             var progress = DeploymentProgress(events);
             if (ReadClient(lease, instanceId) is { Definition: { ClientExecutable: not null } } client)
@@ -144,6 +146,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         IProgress<ServerRuntimeEvent> events, CancellationToken stop)
     {
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        using var instance = LocalWorkspaceManager.AcquireInstance(workspace, options.InstanceId);
         var entry = LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), options.InstanceId);
         if (entry.Definition is not { } definition)
             throw new ServerException("HCSL-SERVER-PRESET", "The instance definition is not available.");

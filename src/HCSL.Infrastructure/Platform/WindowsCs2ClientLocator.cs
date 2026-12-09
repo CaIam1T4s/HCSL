@@ -5,6 +5,14 @@ namespace HCSL.Infrastructure.Platform;
 
 public static class WindowsCs2ClientLocator
 {
+    public static bool IsSameVolume(string runtimeRoot, string executable)
+    {
+        if (!OperatingSystem.IsWindows() || !Path.IsPathFullyQualified(runtimeRoot) || !Path.IsPathFullyQualified(executable)) return false;
+        var runtimeDrive = Path.GetPathRoot(Path.GetFullPath(runtimeRoot));
+        var clientDrive = Path.GetPathRoot(Path.GetFullPath(executable));
+        return !string.IsNullOrEmpty(runtimeDrive) && string.Equals(runtimeDrive, clientDrive, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string? Find()
     {
         if (!OperatingSystem.IsWindows()) return null;

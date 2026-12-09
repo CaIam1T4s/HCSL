@@ -10,6 +10,8 @@ namespace HCSL.Infrastructure.Server;
 internal sealed class ServerLaunch(IWorkspaceLease workspace, string runtime, string map, string executable, string[] arguments, List<Socket> ports, IServerAccessProvider access, InstancePasswordConfig.Binding? password = null) : IAsyncDisposable
 {
     internal IWorkspaceLease Workspace { get; } = workspace;
+    internal IDisposable? InstanceLease { get; set; }
+
     internal string Runtime { get; } = runtime;
     internal string Map { get; } = map;
     /// <summary>Game port, shared by the SDR socket and the RCON TCP listener.</summary>
@@ -24,7 +26,7 @@ internal sealed class ServerLaunch(IWorkspaceLease workspace, string runtime, st
     public async ValueTask DisposeAsync()
     {
         try { ReleasePorts(); await access.DisposeAsync(); }
-        finally { try { password?.Dispose(); } finally { Workspace.Dispose(); } }
+        finally { try { password?.Dispose(); } finally { try { InstanceLease?.Dispose(); } finally { Workspace.Dispose(); } } }
     }
 }
 internal static class ServerPreparation
@@ -36,8 +38,10 @@ internal static class ServerPreparation
         var ports = new List<Socket>();
         IServerAccessProvider? access = null;
         InstancePasswordConfig.Binding? password = null;
+        IDisposable? instanceLease = null;
         try
         {
+            instanceLease = LocalWorkspaceManager.AcquireInstance(request, options.InstanceId);
             var deployment = new RuntimeDeploymentService();
             var deploymentOptions = new DeploymentOptions(options.InstanceId);
             var plan = deployment.PrepareForStart(lease, deploymentOptions, ct);
@@ -81,11 +85,13 @@ internal static class ServerPreparation
                 [Path.Combine(plan.RuntimePath, "game/cs2.sh"), "-dedicated", "-console", "-insecure", "-port", entry.Definition.GamePort.ToString(),
                  "+sv_lan", "1", "+game_type", preset.GameType.ToString(), "+game_mode", preset.GameMode.ToString(), "+servercfgfile", InstancePasswordConfig.ExecName, .. mapArgs], ports, access, password) { Preset = new(preset.Id, preset.Revision, preset.Name, startupMap, startupKind), ReadinessProfile = plan.FrameworkReadiness, GamePort = entry.Definition.GamePort };
             password = null;
+            launch.InstanceLease = instanceLease;
+            instanceLease = null;
             access = null;
             return launch;
         }
-        catch (SocketException) { password?.Dispose(); await Dispose(ports, access); lease.Dispose(); throw new ServerException("HCSL-SERVER-PORT", "Configured game port is occupied (TCP or UDP) on the bind address."); }
-        catch { password?.Dispose(); await Dispose(ports, access); lease.Dispose(); throw; }
+        catch (SocketException) { password?.Dispose(); instanceLease?.Dispose(); await Dispose(ports, access); lease.Dispose(); throw new ServerException("HCSL-SERVER-PORT", "Configured game port is occupied (TCP or UDP) on the bind address."); }
+        catch { password?.Dispose(); instanceLease?.Dispose(); await Dispose(ports, access); lease.Dispose(); throw; }
     }
     private static async Task Dispose(List<Socket> ports, IServerAccessProvider? access)
     {

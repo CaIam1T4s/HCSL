@@ -306,8 +306,8 @@ public partial class MainWindow : ArcWindow
         string? clientExecutable = null;
         if (original is null && OperatingSystem.IsWindows())
         {
-            useClient = new TKCode.Arc.Checkbox { Content = "使用本机 Steam 客户端轻量开服（不下载专用服务端）" };
-            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
+            useClient = new TKCode.Arc.Checkbox { Content = "使用本机 Steam 客户端轻量开服（不下载专用服务端）", IsEnabled = false };
+            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
             var selected = new TextBlock
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -340,6 +340,16 @@ public partial class MainWindow : ArcWindow
                 var prefixLength = Math.Min(path.Length - file.Length, 18);
                 selected.Text = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
                 pathButton.IsEnabled = true;
+                var dataRoot = InstanceLibraryConnection?.Workspace?.DataRoot ??
+                    (DataContext as HCSL.Host.ViewModels.ShellViewModel)?.SteamCmd.DataRoot ?? "";
+                var sameVolume = WindowsCs2ClientLocator.IsSameVolume(dataRoot, path);
+                useClient.IsEnabled = sameVolume;
+                if (!sameVolume) useClient.IsChecked = false;
+                var tip = sameVolume ? null :
+                    "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符";
+                Tooltip.SetTip(useClient, tip);
+                Tooltip.SetShowOnDisabled(useClient, true);
+                Avalonia.Automation.AutomationProperties.SetHelpText(useClient, tip ?? "客户端模式要求实例库和 CS2 客户端位于同一盘符。");
             }
             var choose = new TKCode.Arc.Button
             {
@@ -352,16 +362,11 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
-            var discoveryAttempted = false;
-            useClient.IsCheckedChanged += async (_, _) =>
+            _ = Task.Run(WindowsCs2ClientLocator.Find).ContinueWith(task =>
             {
-                source.IsVisible = useClient.IsChecked == true;
-                if (!source.IsVisible || discoveryAttempted) return;
-                discoveryAttempted = true;
-                var detected = await Task.Run(WindowsCs2ClientLocator.Find);
-                if (clientExecutable is not null || detected is null) return;
-                ShowClientPath(detected);
-            };
+                if (task.Status == TaskStatus.RanToCompletion && clientExecutable is null && task.Result is { } detected)
+                    ShowClientPath(detected);
+            }, TaskScheduler.FromCurrentSynchronizationContext());
             choose.Click += async (_, _) =>
             {
                 try

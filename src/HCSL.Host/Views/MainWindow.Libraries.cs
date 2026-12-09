@@ -99,13 +99,19 @@ public partial class MainWindow
         if (request != libraryScan || windowClosed || DataContext is not HCSL.Host.ViewModels.ShellViewModel { IsInstances: true }) return;
         if (InstanceLibraryConnection is { } connection && Servers is { } servers)
         {
-            if (!servers.CanCreate || servers.DownloadsInProgress)
+            var previous = connection.Workspace;
+            if (servers.Busy || servers.Server.Busy || servers.Server.State == HCSL.Core.ServerState.RecoveryRequired || servers.DownloadsInProgress)
             {
                 LibrarySidebar.SelectedKey = selectedLibrary ?? "default";
-                ShowInstanceNotification("暂时不能切换实例库", "请先停止服务器并等待当前操作结束。", ToastKind.Warning);
+                ShowInstanceNotification("暂时不能切换实例库", "请完成服务器恢复检查并等待当前下载结束。", ToastKind.Warning);
                 return;
             }
-            var previous = connection.Workspace;
+            if (servers.Server.LiveInstanceId is not null && connection.RunWorkspace is null)
+            {
+                var defaults = LocalPaths.Defaults();
+                connection.RunWorkspace = connection.Workspace ?? new(defaults.SettingsRoot, defaults.DataRoot, defaults.LibraryRoot);
+            }
+            else if (servers.Server.LiveInstanceId is null) connection.RunWorkspace = null;
             connection.Workspace = path is null ? null : LibraryWorkspace(path);
             await servers.RefreshInstancesAsync();
             if (servers.Error.Length != 0)

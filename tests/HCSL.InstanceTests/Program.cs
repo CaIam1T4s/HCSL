@@ -17,6 +17,51 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "client-cfg-copy"])
+    {
+        var sourceCfg = Path.Combine(root, "source", "game", "csgo", "cfg");
+        var runtime = Path.Combine(root, "instance", "runtime");
+        Directory.CreateDirectory(sourceCfg);
+        Directory.CreateDirectory(Path.Combine(runtime, "game", "csgo", "cfg"));
+        File.WriteAllText(Path.Combine(sourceCfg, "autoexec.cfg"), "sv_cheats 0\n");
+        File.WriteAllText(Path.Combine(runtime, "game", "csgo", "cfg", "old.cfg"), "old");
+        WindowsClientCfg.Publish(sourceCfg, runtime);
+        Check(File.ReadAllText(Path.Combine(sourceCfg, "autoexec.cfg")) == "sv_cheats 0\n" &&
+            File.ReadAllText(Path.Combine(runtime, "game", "csgo", "cfg", "autoexec.cfg")) == "sv_cheats 0\n" &&
+            !File.Exists(Path.Combine(runtime, "game", "csgo", "cfg", "old.cfg")),
+            "client CFG publication must copy the preset independently and replace the runtime CFG tree atomically");
+        Console.WriteLine("PASS Windows client CFG copy is isolated from its source and replaces the runtime CFG tree");
+        return 0;
+    }
+
+    if (args is ["--only", "instance-lock"])
+    {
+        using var lease = new LocalWorkspaceManager().Acquire(workspace);
+        var otherWorkspace = new WorkspaceRequest(Path.Combine(root, "other-settings"), Path.Combine(root, "other-data"), workspace.LibraryRoot);
+        var otherStore = new LocalInstanceStore();
+        var other = otherStore.Execute(otherWorkspace, new(InstanceAction.Create, Name: "Other library", GamePort: 27018)).Instances.Single();
+        Check(other.Definition is not null, "a new library sharing the active content root should initialize and create independently");
+        var first = Run(new(InstanceAction.Create, Name: "Practice", GamePort: 27015)).Instances.Single();
+        var unrelatedId = Guid.Empty;
+        using (LocalWorkspaceManager.AcquireInstanceUnderIndex(workspace.DataRoot, first.Id))
+        {
+            try
+            {
+                Run(new(InstanceAction.Update, first.Id, Revision: first.Definition!.Revision, Name: "Locked"));
+                throw new Exception("instance lease did not exclude mutation");
+            }
+            catch (WorkspaceException error) when (error.Code == "HCSL-LOCK") { }
+            var unrelated = Run(new(InstanceAction.Create, Name: "Other", GamePort: 27016)).Instances.Single(item => item.Id != first.Id);
+            Check(unrelated.Definition is not null, "an unrelated instance should remain creatable while one instance is leased");
+            unrelatedId = unrelated.Id;
+        }
+        var unrelatedEntry = Run(new(InstanceAction.List)).Instances.Single(item => item.Id == unrelatedId);
+        Run(new(InstanceAction.Delete, unrelatedId, Revision: unrelatedEntry.Definition!.Revision));
+        Check(Run(new(InstanceAction.List)).Instances.Single().Id == first.Id, "deleting an unrelated instance must preserve the active workspace contents");
+        Console.WriteLine("PASS instance catalog lock permits unrelated create and delete during a shared workspace lease");
+        return 0;
+    }
+
     if (args is ["--only", "delete-instance"])
     {
         var first = Run(new(InstanceAction.Create, Name: "Practice")).Instances.Single();
@@ -28,6 +73,7 @@ try
         File.WriteAllText(marker, "fixture");
         var delete = new InstanceCommand(InstanceAction.Delete, first.Id, Revision: first.Definition!.Revision);
         Reject("HCSL-INSTANCE-RUNNING", () => Run(delete));
+        Reject("HCSL-INSTANCE-RUNNING", () => Run(new(InstanceAction.Update, first.Id, Revision: first.Definition!.Revision, Name: "Practice 2")));
         File.Delete(marker);
         Run(delete);
         Check(!Directory.Exists(instance) && Entry().Id == sibling.Id && Directory.Exists(eDirectory(sibling.Id)),
@@ -171,6 +217,9 @@ try
         var exe = Path.Combine(root, "steam", "game", "bin", "win64", "cs2.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
         File.WriteAllText(exe, "fixture only; never executed");
+        var clientCfg = Path.Combine(root, "steam", "game", "csgo", "cfg");
+        Directory.CreateDirectory(clientCfg);
+        File.WriteAllText(Path.Combine(clientCfg, "autoexec.cfg"), "sv_cheats 0\n");
         if (OperatingSystem.IsWindows())
         {
             Reject("HCSL-INSTANCE-CLIENT-SOURCE", () => Run(new(InstanceAction.Create, Name: "Invalid", ClientExecutable: exe + ".missing")));
@@ -179,6 +228,8 @@ try
             var id = client.Id;
             Check(Entry().Definition?.ClientExecutable == exe && Entry().Definition?.Network?.Mode == NetworkAccessMode.Lan,
                 "client source and LAN access were not persisted");
+            var presetCfg = Path.Combine(LocalInstanceStore.ResolvePresetDirectory(eDirectory(id), client.Definition!.SelectedPresetId), "cfg", "autoexec.cfg");
+            Check(File.ReadAllText(presetCfg) == "sv_cheats 0\n", "Steam game/csgo/cfg was not independently inherited into the preset");
             Run(new(InstanceAction.Update, id, Revision: client.Definition!.Revision, Name: "Renamed client"));
             Check(Entry().Definition?.ClientExecutable == exe && Entry().Definition?.Network?.Mode == NetworkAccessMode.Lan,
                 "editing the instance cleared its source or LAN access");
@@ -206,6 +257,9 @@ try
             var deployed = await new HCSL.Infrastructure.Server.WindowsServerRuntime().DeployAsync(workspace, id);
             Check(deployed.Status == "DeployedClient" && File.Exists(Path.Combine(plan.RuntimePath, "game", "bin", "win64", "cs2.exe")),
                 "Windows runtime deployment did not publish the client replica");
+            Check(File.ReadAllText(Path.Combine(plan.RuntimePath, "game", "csgo", "cfg", "autoexec.cfg")) == "sv_cheats 0\n" &&
+                File.ReadAllText(Path.Combine(clientCfg, "autoexec.cfg")) == "sv_cheats 0\n",
+                "deployment did not publish an isolated CFG copy or modified the Steam source");
             Console.WriteLine("PASS Windows client source persists, accepts LAN access, and deploys without SteamCMD");
             return 0;
         }
@@ -297,12 +351,16 @@ try
         Check(File.ReadAllText(file) == "{broken", "corruption overwritten");
         Directory.Delete(malformed, true);
     });
-    Test("workspace lease keeps listing readable but excludes mutations", () =>
+    Test("workspace lease keeps shared resources protected while instance catalog mutations use their own lock", () =>
     {
         using var lease = new LocalWorkspaceManager().Acquire(workspace);
         Check(Run(new(InstanceAction.List)).Instances.Length > 0, "list must stay readable while a session holds the lease");
-        try { Run(new(InstanceAction.Create, Name: "Blocked", GamePort: 27999)); throw new Exception("lease bypassed"); }
-        catch (WorkspaceException e) { Check(e.Code == "HCSL-LOCK", "unexpected " + e.Code); }
+        var created = Run(new(InstanceAction.Create, Name: "While running", GamePort: 27999)).Instances
+            .Single(instance => instance.Definition?.Name == "While running");
+        Check(created.Definition is not null, "an unrelated instance should be creatable while another holds the shared workspace lease");
+        Run(new(InstanceAction.Delete, created.Id, Revision: created.Definition!.Revision));
+        Check(Run(new(InstanceAction.List)).Instances.All(instance => instance.Id != created.Id),
+            "an unrelated instance should be deletable while another holds the shared workspace lease");
     });
     if (OperatingSystem.IsLinux()) Test("linked metadata and copied CFG rejected", () =>
     {

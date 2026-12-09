@@ -8,18 +8,10 @@ using HCSL.Infrastructure.Server;
 using HCSL.Infrastructure.Deployment;
 namespace HCSL.Infrastructure.Storage;
 
-// Every mutation holds the existing cross-process workspace lease, including SteamCMD exclusion.
-// Listing is read-only and deliberately lock-free: a live server session pins the lease for its whole
-// lifetime, and the daemon must still be able to show the catalog it is serving.
+// Catalog mutations take a short index lock and a stable per-instance lock. Shared installations and
+// server runs retain the workspace lease; read-only catalog access remains available during a run.
 public sealed class LocalInstanceStore : IInstanceStore
 {
-    private static bool SupportsDirectoryMigration =>
-#if DEBUG
-        OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
-#else
-        false;
-#endif
-
     private static JsonTypeInfo<T> JsonType<T>() =>
         InstanceStorageJsonContext.Default.GetTypeInfo(typeof(T)) as JsonTypeInfo<T>
         ?? throw new NotSupportedException($"Unsupported instance metadata type: {typeof(T)}.");
@@ -45,25 +37,32 @@ public sealed class LocalInstanceStore : IInstanceStore
                 RevealedPassword = InstancePasswordConfig.Read(target)
             };
         }
-        if (command.Action == InstanceAction.MigrateDirectoryNames && !SupportsDirectoryMigration)
-            throw new InstanceException("HCSL-INSTANCE-MIGRATION-UNSUPPORTED", "仅 Windows 和 Linux Debug 版支持目录命名迁移。");
-        using var lease = new LocalWorkspaceManager().Acquire(workspace);
-        var root = lease.Layout.InstancesRoot;
-        Safe(root);
-        if (command.Action is InstanceAction.Create or InstanceAction.CreatePreset or InstanceAction.CopyPreset &&
-            JsonSerializer.SerializeToUtf8Bytes(Catalog(root), InstanceSizeJsonContext.Default.InstanceCatalog).Length > 16000)
-            throw new InstanceException("HCSL-INSTANCE-LIMIT", "Catalog capacity reached; paginated management is not implemented yet.");
-#if DEBUG
-        if (command.Action == InstanceAction.MigrateDirectoryNames && (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+        if (command.Action == InstanceAction.MigrateDirectoryNames)
         {
-            var path = ResolveInstanceDirectory(root, command.InstanceId);
+#if DEBUG
+            using var lease = new LocalWorkspaceManager().Acquire(workspace);
+            using var migrationIndex = LocalWorkspaceManager.AcquireInstanceIndex(workspace);
+            using var migrationInstance = LocalWorkspaceManager.AcquireInstanceUnderIndex(lease.Layout.DataRoot, command.InstanceId);
+            var migrationRoot = lease.Layout.InstancesRoot;
+            var path = ResolveInstanceDirectory(migrationRoot, command.InstanceId);
             var entry = Load(path, command.InstanceId);
             CheckRevision(entry.Definition!.Revision, command.Revision);
             var redeployed = MigrateDirectoryNames(lease, path, entry);
-            return Catalog(root) with { MigrationRedeployed = redeployed };
-        }
+            return Catalog(migrationRoot) with { MigrationRedeployed = redeployed };
+#else
+            throw new InstanceException("HCSL-INSTANCE-MIGRATION-UNSUPPORTED", "目录迁移仅在 Debug 版可用。");
 #endif
-        Mutate(root, lease.Layout.RuntimeRoot, command);
+        }
+        using var index = LocalWorkspaceManager.AcquireInstanceIndex(workspace);
+        var configured = LocalWorkspaceManager.ConfiguredOrDefault(workspace);
+        var root = Path.Combine(configured.DataRoot, "instances");
+        Safe(root);
+        using var instance = command.Action == InstanceAction.Create ? null :
+            LocalWorkspaceManager.AcquireInstanceUnderIndex(configured.DataRoot, command.InstanceId);
+        if (command.Action is InstanceAction.Create or InstanceAction.CreatePreset or InstanceAction.CopyPreset &&
+            JsonSerializer.SerializeToUtf8Bytes(Catalog(root), InstanceSizeJsonContext.Default.InstanceCatalog).Length > 16000)
+            throw new InstanceException("HCSL-INSTANCE-LIMIT", "Catalog capacity reached; paginated management is not implemented yet.");
+        Mutate(root, Path.Combine(configured.LibraryRoot, "runtime"), command);
         return Catalog(root) with { ConnectionAddresses = LocalServerAddresses.Discover() };
     }
     /// <summary>Read-only bind address of one instance, without taking the lease a live run holds.
@@ -551,6 +550,8 @@ public sealed class LocalInstanceStore : IInstanceStore
             var stage = Path.Combine(root, ".creating-" + id); Directory.CreateDirectory(stage);
             foreach (var dir in new[] { "presets", "recordings", "logs", "backups", "home", "userdata" }) Directory.CreateDirectory(Path.Combine(stage, dir));
             CreatePreset(Path.Combine(stage, "presets", "Default"), new(1, pid, 1, "Default"));
+            if (clientExecutable is not null)
+                WindowsClientCfg.Seed(clientExecutable, Path.Combine(stage, "presets", "Default", "cfg"));
             Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable));
             Directory.Move(stage, destination); return;
         }
@@ -561,6 +562,14 @@ public sealed class LocalInstanceStore : IInstanceStore
         { throw new InstanceException("HCSL-INSTANCE-CORRUPT", "Instance metadata cannot be read; original files were preserved."); }
         var d = entry.Definition!;
         CheckRevision(d.Revision, c.Revision);
+        var runtimePath = ResolveRuntimeDirectory(root, runtimeRoot, d.Id);
+        Safe(runtimePath);
+        var activeMarker = Path.Combine(runtimePath, ".hcsl-running.json");
+        Safe(activeMarker);
+        var clientMarker = Path.Combine(runtimePath, ".hcsl-client-running.json");
+        Safe(clientMarker);
+        if (File.Exists(activeMarker) || File.Exists(clientMarker))
+            throw new InstanceException("HCSL-INSTANCE-RUNNING", "请先停止此实例，再修改实例配置。");
         var file = Path.Combine(path, "instance.json");
         if (c.Action == InstanceAction.SetPassword)
         {
