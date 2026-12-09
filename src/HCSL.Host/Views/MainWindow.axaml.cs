@@ -310,13 +310,10 @@ public partial class MainWindow : ArcWindow
             clientLabel.Classes.Add("client-mode-label");
             useClient = new TKCode.Arc.Checkbox { Content = clientLabel, IsEnabled = true };
             var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
-            var selected = new TextBlock
-            {
-                Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
-            };
             var pathButton = new TKCode.Arc.Button
             {
-                Content = selected, Variant = ButtonVariant.Ghost, IsEnabled = false,
+                Content = "-", LabelSwapMode = TKCode.Arc.Primitives.ContentSwapMode.BlurSwap,
+                Variant = ButtonVariant.Ghost, IsEnabled = false,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 0), MinWidth = 0, ClipToBounds = true
             };
             Avalonia.Automation.AutomationProperties.SetName(pathButton, "复制完整客户端路径");
@@ -340,7 +337,7 @@ public partial class MainWindow : ArcWindow
                 var root = System.IO.Path.GetPathRoot(path) ?? "";
                 var file = System.IO.Path.GetFileName(path);
                 var prefixLength = Math.Min(path.Length - file.Length, 18);
-                selected.Text = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
+                pathButton.Content = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
                 pathButton.IsEnabled = true;
                 var dataRoot = InstanceLibraryConnection?.Workspace?.DataRoot ??
                     (DataContext as HCSL.Host.ViewModels.ShellViewModel)?.SteamCmd.DataRoot ?? "";
