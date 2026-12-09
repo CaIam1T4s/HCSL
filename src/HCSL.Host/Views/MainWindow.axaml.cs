@@ -306,8 +306,15 @@ public partial class MainWindow : ArcWindow
         string? clientExecutable = null;
         if (original is null && OperatingSystem.IsWindows())
         {
-            useClient = new TKCode.Arc.Checkbox { Content = "使用本机 Steam 客户端轻量开服（不下载专用服务端）", IsEnabled = false };
+            useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端", IsEnabled = false };
             var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            var volumeTip = new TextBlock
+            {
+                Text = "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符",
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                IsVisible = false
+            };
+            volumeTip.Classes.Add("muted");
             var selected = new TextBlock
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -345,11 +352,8 @@ public partial class MainWindow : ArcWindow
                 var sameVolume = WindowsCs2ClientLocator.IsSameVolume(dataRoot, path);
                 useClient.IsEnabled = sameVolume;
                 if (!sameVolume) useClient.IsChecked = false;
-                var tip = sameVolume ? null :
-                    "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符";
-                Tooltip.SetTip(useClient, tip);
-                Tooltip.SetShowOnDisabled(useClient, true);
-                Avalonia.Automation.AutomationProperties.SetHelpText(useClient, tip ?? "客户端模式要求实例库和 CS2 客户端位于同一盘符。");
+                volumeTip.IsVisible = !sameVolume;
+                Avalonia.Automation.AutomationProperties.SetHelpText(useClient, sameVolume ? null : volumeTip.Text);
             }
             var choose = new TKCode.Arc.Button
             {
@@ -361,6 +365,7 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(pathButton);
             source.Children.Add(choose);
             content.Children.Add(useClient);
+            content.Children.Add(volumeTip);
             content.Children.Add(source);
             _ = Task.Run(WindowsCs2ClientLocator.Find).ContinueWith(task =>
             {
