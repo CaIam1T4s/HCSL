@@ -105,7 +105,7 @@ public sealed partial class LocalPluginImporter : IPluginImporter
                             generated.Add(new(overlay, "csgo/gameinfo.gi", new FileInfo(overlay).Length));
                             warnings.Add("Generated gameinfo.gi overlay from the base installation (required by this package).");
                         }
-                        else warnings.Add("No gameinfo.gi overlay was generated: install CS2 first, or the package cannot load.");
+                        else warnings.Add("No server gameinfo.gi overlay was generated: client-backed deployments generate loader paths from their own installation; managed server deployments require CS2 to be installed before import.");
                     }
                     if (generateMetaPlugins)
                     {

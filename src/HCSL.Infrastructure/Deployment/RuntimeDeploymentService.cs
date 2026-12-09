@@ -13,7 +13,7 @@ using HCSL.Infrastructure.Server;
 namespace HCSL.Infrastructure.Deployment;
 
 /// <summary>Offline only. Every operation holds the same cross-process leases as SteamCMD and instance editing.</summary>
-public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
+public sealed partial class RuntimeDeploymentService : IRuntimeDeploymentService
 {
     internal sealed record InventoryFile(string Path, long Bytes, string Sha256);
     internal sealed record Baseline(string BuildId, string EntrypointSha256, InventoryFile[] Inventory, string[] Configs);
@@ -188,11 +188,15 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                 var target = Target(layout, id);
                 try
                 {
-                    var preview = WindowsClientRuntimeStage.Inspect(executable, target, cancellationToken);
+                    var preview = WindowsClientRuntimeStage.Inspect(executable,
+                        Directory.Exists(target) ? Path.Combine(Path.GetDirectoryName(target)!, ".client-preview-" + Guid.NewGuid().ToString("N")) : target, cancellationToken);
+                    var pluginSelection = ClientPluginSelection(LocalInstanceStore.ResolvePresetDirectory(InstanceDirectory(layout, id), preset.Id), layout.LibraryRoot);
                     return new(id, definition.Revision, preset.Id, preset.Revision, "", target, DeploymentCopyMode.SharedVpk,
                         preview.Files.Length, preview.Files.Sum(file => file.Length),
                         checked(preview.CopyBytes + HCSL.Infrastructure.Platform.WindowsSharedVpkFiles.FreeSpaceReserve), 0, [],
-                        [$"预计独立复制 {preview.CopyBytes / 1048576d:F1} MiB，共享 {preview.SharedArchives} 个 VPK。", "仅预检，不部署或启动。"]);
+                        [$"预计独立复制 {preview.CopyBytes / 1048576d:F1} MiB，共享 {preview.SharedArchives} 个 VPK。", "框架和插件写入实例目录；仅预检，不部署或启动。"],
+                        PluginSetHash: pluginSelection.Hash, Framework: pluginSelection.Framework,
+                        FrameworkReadiness: FrameworkRules.ReadinessProfileFor(pluginSelection.Framework));
                 }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 {
@@ -460,7 +464,11 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     private static bool Overlaps(string left, string right) =>
         PluginRules.IsPathUnder(left, right) || PluginRules.IsPathUnder(right, left);
 
-    internal static bool HasClientPluginSelection(string presetPath, string libraryRoot) => PluginSet(presetPath, libraryRoot).Packages.Length != 0;
+    internal static (string? Hash, string? Framework) ClientPluginSelection(string presetPath, string libraryRoot)
+    {
+        var selection = PluginSet(presetPath, libraryRoot);
+        return (selection.Hash, FrameworkOf(selection.Packages));
+    }
 
     private static (string? Hash, LocalPluginStore.Package[] Packages) PluginSet(string presetPath, string libraryRoot)
     {
@@ -874,7 +882,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             && string.Equals(p.RuntimePath, root, LocalPaths.Comparison));
 
     /// <summary>Builds persistent addon/framework-plugin changes and overlays non-addon package files into staging.</summary>
-    private static PluginPlan PlanPlugins(string stage, string presetPath, LocalPluginStore.Package[] packages, string[] persistentPrefixes, string? framework)
+    private static PluginPlan PlanPlugins(string stage, string presetPath, LocalPluginStore.Package[] packages, string[] persistentPrefixes, string? framework, bool clientSource = false)
     {
         try
         {
@@ -904,7 +912,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
             var keep = new HashSet<string>(StringComparer.FromComparison(LocalPaths.Comparison));
             var dataKeep = new HashSet<string>(StringComparer.FromComparison(LocalPaths.Comparison));
             var gameInfo = InRoot(stage, "game/csgo/gameinfo.gi");
-            var mergeGameInfo = TryMergeGeneratedGameInfo(gameInfo, packages);
+            var mergeGameInfo = clientSource ? BuildClientGameInfo(gameInfo, packages) : TryMergeGeneratedGameInfo(gameInfo, packages);
             foreach (var package in packages)
             {
                 var files = new List<PluginLedgerFile>();
@@ -1249,6 +1257,13 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     {
         Platform();
         LocalPluginMigration.Run(Path.Combine(lease.Layout.LibraryRoot, "plugin-packages"));
+        if (OperatingSystem.IsWindows() && LocalInstanceStore.Load(InstanceDirectory(lease.Layout, options.InstanceId), options.InstanceId)
+            is { Definition: { ClientExecutable: not null } definition } client)
+        {
+            if (options.ExpectedRevision is { } revision && revision != definition.Revision)
+                throw new DeploymentException("HCSL-DEPLOY-CONFLICT", "Instance changed since the plan was reviewed.");
+            return WindowsServerRuntime.DeployClient(lease, client, cancellationToken, progress);
+        }
         var (plan, retainedOnly) = PrepareManualDeployment(lease, options, cancellationToken); var l = lease.Layout;
         if ((UnchangedDeployment(lease, plan, cancellationToken) ?? TrySyncPlugins(lease, plan, cancellationToken) ??
             (retainedOnly ? null : TryUpdateRotation(lease, plan, cancellationToken))) is { } updated)

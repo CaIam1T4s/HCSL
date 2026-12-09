@@ -17,7 +17,8 @@ public sealed partial class WindowsServerRuntime
 
     internal sealed record WindowsClientDeploymentReceipt(int FormatVersion, Guid OperationId, string Status,
         Guid DataId, Guid LibraryId, Guid InstanceId, Guid PresetId, long InstanceRevision, long PresetRevision,
-        string SourceExecutableSha256, DeploymentCopyMode CopyMode, DateTimeOffset CreatedAt);
+        string SourceExecutableSha256, DeploymentCopyMode CopyMode, DateTimeOffset CreatedAt,
+        string? PluginSetHash = null, string? Framework = null, DeploymentMapping[]? PluginMappings = null);
 
 
     private async Task<PlayerRoster> QueryClientPlayersAsync(ConsoleSession session, CancellationToken ct)
@@ -129,14 +130,13 @@ public sealed partial class WindowsServerRuntime
         if (pool is [var map] && (map.Kind != ServerMapKind.Standard ||
             !string.Equals(map.Value, preset.Map, StringComparison.OrdinalIgnoreCase)))
             throw ClientConfigError($"地图池：唯一的条目不是当前普通启动地图 {preset.Map}。请清空地图池或改为该地图。");
-        if (RuntimeDeploymentService.HasClientPluginSelection(path, lease.Layout.LibraryRoot))
-            throw ClientConfigError("插件：当前预设启用了框架或插件，请在预设中禁用；无需卸载共享插件。");
+        RuntimeDeploymentService.ClientPluginSelection(path, lease.Layout.LibraryRoot);
         return preset;
     }
 
     private static DeploymentException ClientConfigError(string message) => new("HCSL-DEPLOY-CLIENT-CONFIG", message);
 
-    private static DeploymentReceipt DeployClient(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct,
+    internal static DeploymentReceipt DeployClient(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct,
         IProgress<DeploymentEvent>? progress = null) =>
         ToDeploymentReceipt(DeployClientReceipt(lease, entry, ct, progress));
 
@@ -149,22 +149,48 @@ public sealed partial class WindowsServerRuntime
         var existing = ReadClientDeployment(lease, entry.Id, target);
         var operationId = Guid.NewGuid();
         var sourceHash = ClientExecutableHash(definition.ClientExecutable!);
+        var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
+            LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
+        var selection = RuntimeDeploymentService.ClientPluginSelection(presetDirectory, lease.Layout.LibraryRoot);
         var receipt = new WindowsClientDeploymentReceipt(2, operationId, "DeployedClient", lease.Identity.DataId,
             lease.Identity.LibraryId, entry.Id, preset.Id, definition.Revision, preset.Revision, sourceHash,
-            DeploymentCopyMode.SharedVpk, DateTimeOffset.UtcNow);
+            DeploymentCopyMode.SharedVpk, DateTimeOffset.UtcNow, selection.Hash, selection.Framework);
         var parent = Directory.GetParent(target) ?? throw new IOException("不能在卷根目录部署客户端实例。");
         CleanupClientTransactions(parent.FullName, target, entry.Id);
         var staged = existing is null ? target : Path.Combine(parent.FullName, ".client-replacement-" + entry.Id.ToString("N") + "-" + operationId.ToString("N"));
         try
         {
-            WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, staged, (stage, _) =>
-                File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.WindowsClientDeploymentReceipt)),
-                ct, (completed, total) => progress?.Report(new("ClientRuntimeFiles", completed, total)));
-            var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
-                LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
-            var presetCfg = Path.Combine(presetDirectory, "cfg");
-            WindowsClientCfg.Seed(definition.ClientExecutable!, presetCfg);
-            WindowsClientCfg.Publish(presetCfg, staged);
+            var previousFramework = existing?.Framework;
+            var previousMappings = existing?.PluginMappings ?? [];
+            if (existing is not null)
+            {
+                var previousPreset = LocalInstanceStore.ResolvePresetDirectory(
+                    LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), existing.PresetId);
+                RuntimeDeploymentService.PreserveClientPluginData(target, previousPreset, lease.Layout.LibraryRoot, previousFramework, previousMappings);
+            }
+            using var plugins = PrepareClientStage();
+            RuntimeDeploymentService.ClientPluginDeployment PrepareClientStage()
+            {
+                RuntimeDeploymentService.ClientPluginDeployment? deployment = null;
+                try
+                {
+                    WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, staged, (stage, _) =>
+                    {
+                        deployment = new(stage, existing?.PresetId == preset.Id ? target : "", presetDirectory,
+                            lease.Layout.LibraryRoot, LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id),
+                            existing?.PresetId == preset.Id ? existing.Framework : null);
+                        receipt = receipt with { PluginSetHash = deployment.Hash, Framework = deployment.Framework, PluginMappings = deployment.Mappings };
+                        var presetCfg = Path.Combine(presetDirectory, "cfg");
+                        WindowsClientCfg.Seed(definition.ClientExecutable!, presetCfg);
+                        WindowsClientCfg.Publish(presetCfg, stage);
+                        RuntimeDeploymentService.ValidateClientPluginMappings(stage, presetDirectory,
+                            LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), deployment.Framework, deployment.Mappings);
+                        File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.WindowsClientDeploymentReceipt));
+                    }, ct, (completed, total) => progress?.Report(new("ClientRuntimeFiles", completed, total)));
+                    return deployment!;
+                }
+                catch { deployment?.Dispose(); throw; }
+            }
             if (existing is not null)
             {
                 var previous = Path.Combine(parent.FullName, ".client-previous-" + entry.Id.ToString("N") + "-" + operationId.ToString("N"));
@@ -173,6 +199,7 @@ public sealed partial class WindowsServerRuntime
                 catch { Directory.Move(previous, target); throw; }
                 TryDeleteOwnedTree(previous);
             }
+            plugins.Commit();
             return receipt;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
@@ -200,7 +227,7 @@ public sealed partial class WindowsServerRuntime
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    private static WindowsClientDeploymentReceipt? ReadClientDeployment(IWorkspaceLease lease, Guid instanceId, string target)
+    internal static WindowsClientDeploymentReceipt? ReadClientDeployment(IWorkspaceLease lease, Guid instanceId, string target)
     {
         var marker = Path.Combine(target, ClientReceiptName);
         LocalPaths.RejectLink(target);
@@ -214,12 +241,20 @@ public sealed partial class WindowsServerRuntime
         if (receipt.FormatVersion != 2 || receipt.OperationId == Guid.Empty || receipt.Status != "DeployedClient" ||
             receipt.DataId != lease.Identity.DataId || receipt.LibraryId != lease.Identity.LibraryId || receipt.InstanceId != instanceId)
             throw new ServerException("HCSL-SERVER-DEPLOY", "客户端部署回执归属不匹配；不会覆盖该目录。");
+        if (receipt.PluginMappings is not null)
+        {
+            var instance = LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, instanceId);
+            var preset = LocalInstanceStore.ResolvePresetDirectory(instance, receipt.PresetId);
+            RuntimeDeploymentService.ValidateClientPluginMappings(target, preset, instance, receipt.Framework, receipt.PluginMappings);
+        }
         return receipt;
     }
 
     private static DeploymentReceipt ToDeploymentReceipt(WindowsClientDeploymentReceipt receipt) =>
         new(2, receipt.OperationId, receipt.Status, receipt.DataId, receipt.LibraryId, receipt.InstanceId,
-            receipt.PresetId, receipt.InstanceRevision, receipt.PresetRevision, "", receipt.CopyMode, receipt.CreatedAt, []);
+            receipt.PresetId, receipt.InstanceRevision, receipt.PresetRevision, "", receipt.CopyMode, receipt.CreatedAt,
+            receipt.PluginMappings ?? [], PluginSetHash: receipt.PluginSetHash, Framework: receipt.Framework,
+            FrameworkReadiness: FrameworkRules.ReadinessProfileFor(receipt.Framework));
 
     private static string ClientExecutableHash(string path)
     {
@@ -239,13 +274,17 @@ public sealed partial class WindowsServerRuntime
         var exe = Path.Combine(target, "game", "bin", "win64", "cs2.exe");
         // Port and supported preset settings are launch arguments, not inputs to the runtime copy.
         var sourceHash = ClientExecutableHash(definition.ClientExecutable!);
-        var stale = receipt is not null && (!File.Exists(exe) ||
+        var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
+            LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
+        var selection = RuntimeDeploymentService.ClientPluginSelection(presetDirectory, lease.Layout.LibraryRoot);
+        var stale = receipt is not null && (receipt.PresetId != preset.Id || receipt.PluginSetHash != selection.Hash ||
+            receipt.PluginMappings is null || !File.Exists(exe) ||
             !string.Equals(sourceHash, ClientExecutableHash(exe), StringComparison.Ordinal) ||
             !string.Equals(receipt.SourceExecutableSha256, sourceHash, StringComparison.Ordinal));
         if (receipt is null || stale)
         {
             if (!options.AutoDeploy)
-                throw new ServerException("HCSL-SERVER-DEPLOY", stale ? "客户端来源已变化，请重新部署实例。" : "请先部署客户端实例。");
+                throw new ServerException("HCSL-SERVER-DEPLOY", stale ? "客户端来源、预设或插件已变化，请重新部署实例。" : "请先部署客户端实例。");
             events.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOYING"));
             DeployClientReceipt(lease, entry, stop, DeploymentProgress(events));
         }

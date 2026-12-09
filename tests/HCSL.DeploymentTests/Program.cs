@@ -6,6 +6,7 @@ using HCSL.Application.Abstractions;
 using HCSL.Infrastructure.Deployment;
 using HCSL.Infrastructure.Storage;
 
+if (args is ["--only", "client-plugins"]) { await ClientPluginTests.Run(); return 0; }
 if (args is ["--only", "shared-vpk-generation"]) { WindowsSharedVpkTests.Run(); return 0; }
 #if DEBUG
 if (args is ["--only", "client-runtime-stage"])

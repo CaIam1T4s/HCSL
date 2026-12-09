@@ -130,7 +130,7 @@ public partial class MainWindow
                     VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
                     Content = new TextBlock
                     {
-                        Text = "Windows 客户端轻量开服限制：使用本机 Steam 安装文件，不会通过 SteamCMD 下载专用服务端；支持本机和局域网直连，不会自动修改防火墙。当前只支持默认竞技模式、无入服密码、单张普通地图，不支持工坊轮换、插件和框架。首次开服前请先部署客户端实例。",
+                        Text = "Windows 客户端轻量开服限制：使用本机 Steam 安装文件，不会通过 SteamCMD 下载专用服务端；支持本机和局域网直连，不会自动修改防火墙。当前只支持默认竞技模式、无入服密码、单张普通地图，不支持工坊轮换。框架和插件按当前预设部署到实例目录，实际加载兼容性需验证。首次开服前请先部署客户端实例。",
                         TextWrapping = Avalonia.Media.TextWrapping.Wrap
                     }
                 });
