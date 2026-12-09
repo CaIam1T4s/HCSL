@@ -331,13 +331,16 @@ public partial class MainWindow : ArcWindow
                     InstanceNotifications.Show(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
                 }
             };
+            string? pathLabel = null;
+            void RevealPathLabel() => HCSL.UI.Shared.Services.ContentSwapLifecycle.Reveal(pathButton, () => pathLabel);
             void ShowClientPath(string path)
             {
                 clientExecutable = path;
                 var root = System.IO.Path.GetPathRoot(path) ?? "";
                 var file = System.IO.Path.GetFileName(path);
                 var prefixLength = Math.Min(path.Length - file.Length, 18);
-                pathButton.Content = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
+                pathLabel = path.Length <= 28 ? path : $"{path[..Math.Max(root.Length, prefixLength)]}…\\{file}";
+                RevealPathLabel();
                 pathButton.IsEnabled = true;
                 var dataRoot = InstanceLibraryConnection?.Workspace?.DataRoot ??
                     (DataContext as HCSL.Host.ViewModels.ShellViewModel)?.SteamCmd.DataRoot ?? "";
@@ -365,7 +368,12 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
-            useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
+            useClient.IsCheckedChanged += (_, _) =>
+            {
+                source.IsVisible = useClient.IsChecked == true;
+                if (source.IsVisible) RevealPathLabel();
+                else pathButton.Content = "-";
+            };
             _ = Task.Run(WindowsCs2ClientLocator.Find).ContinueWith(task =>
             {
                 if (task.Status == TaskStatus.RanToCompletion && clientExecutable is null && task.Result is { } detected)

@@ -35,6 +35,11 @@ if (only is "input")
     return 0;
 }
 if (only is null) InputPointerPlacementTests.Run();
+if (only == "client-path")
+{
+    ClientPathMotionTests.Run();
+    return 0;
+}
 var daemon = new FakeDaemon();
 using var server = new ServerController(daemon, a => Dispatcher.UIThread.Post(a));
 using var model = new HostServerController(server, new InstanceClient(daemon), daemon: daemon);
