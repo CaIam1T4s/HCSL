@@ -174,7 +174,6 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
 
     internal DeploymentPlan Plan(IWorkspaceLease lease, DeploymentOptions options, CancellationToken cancellationToken = default)
     {
-#if DEBUG
         if (OperatingSystem.IsWindows())
         {
             var layout = lease.Layout;
@@ -200,7 +199,6 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
                 }
             }
         }
-#endif
         var (plan, retainedOnly) = PrepareManualDeployment(lease, options, cancellationToken);
         if (UnchangedDeployment(lease, plan, cancellationToken) is not null)
             return plan with { Scope = DeploymentScope.None };
@@ -461,9 +459,7 @@ public sealed class RuntimeDeploymentService : IRuntimeDeploymentService
     private static bool Overlaps(string left, string right) =>
         PluginRules.IsPathUnder(left, right) || PluginRules.IsPathUnder(right, left);
 
-#if DEBUG
     internal static bool HasClientPluginSelection(string presetPath, string libraryRoot) => PluginSet(presetPath, libraryRoot).Packages.Length != 0;
-#endif
 
     private static (string? Hash, LocalPluginStore.Package[] Packages) PluginSet(string presetPath, string libraryRoot)
     {

@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Reflection;
@@ -117,8 +116,6 @@ public sealed partial class WindowsServerRuntime
         var preset = entry.Presets.Single(p => p.Id == definition.SelectedPresetId);
         var path = LocalInstanceStore.ResolvePresetDirectory(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
         var pool = LocalPresetMapPoolStore.ReadForDeployment(Path.Combine(path, "maps.json")).Maps;
-        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
-            throw ClientConfigError("网络访问：请将客户端实例的网络访问改为本机回环。");
         if (entry.HasPassword)
             throw ClientConfigError("入服密码：客户端实例不支持入服密码，请清除密码后重试。");
         if (preset.MapKind != ServerMapKind.Standard)
@@ -139,10 +136,12 @@ public sealed partial class WindowsServerRuntime
 
     private static DeploymentException ClientConfigError(string message) => new("HCSL-DEPLOY-CLIENT-CONFIG", message);
 
-    private static DeploymentReceipt DeployClient(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct) =>
-        ToDeploymentReceipt(DeployClientReceipt(lease, entry, ct));
+    private static DeploymentReceipt DeployClient(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct,
+        IProgress<DeploymentEvent>? progress = null) =>
+        ToDeploymentReceipt(DeployClientReceipt(lease, entry, ct, progress));
 
-    private static WindowsClientDeploymentReceipt DeployClientReceipt(IWorkspaceLease lease, InstanceEntry entry, CancellationToken ct)
+    private static WindowsClientDeploymentReceipt DeployClientReceipt(IWorkspaceLease lease, InstanceEntry entry,
+        CancellationToken ct, IProgress<DeploymentEvent>? progress = null)
     {
         var definition = entry.Definition!;
         var preset = ClientPreset(lease, entry);
@@ -159,7 +158,8 @@ public sealed partial class WindowsServerRuntime
         try
         {
             WindowsClientRuntimeStage.Prepare(definition.ClientExecutable!, staged, (stage, _) =>
-                File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.WindowsClientDeploymentReceipt)), ct);
+                File.WriteAllText(Path.Combine(stage, ClientReceiptName), JsonSerializer.Serialize(receipt, DeploymentJsonContext.Default.WindowsClientDeploymentReceipt)),
+                ct, (completed, total) => progress?.Report(new("ClientRuntimeFiles", completed, total)));
             if (existing is not null)
             {
                 var previous = Path.Combine(parent.FullName, ".client-previous-" + entry.Id.ToString("N") + "-" + operationId.ToString("N"));
@@ -241,7 +241,8 @@ public sealed partial class WindowsServerRuntime
         {
             if (!options.AutoDeploy)
                 throw new ServerException("HCSL-SERVER-DEPLOY", stale ? "客户端来源已变化，请重新部署实例。" : "请先部署客户端实例。");
-            DeployClientReceipt(lease, entry, stop);
+            events.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOYING"));
+            DeployClientReceipt(lease, entry, stop, DeploymentProgress(events));
         }
         var logs = Path.Combine(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), "logs");
         LocalPaths.RejectLink(logs);
@@ -358,4 +359,3 @@ public sealed partial class WindowsServerRuntime
         finally { session.Admission.Release(); }
     }
 }
-#endif

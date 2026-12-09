@@ -1,4 +1,3 @@
-#if DEBUG
 using System.Diagnostics;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
@@ -6,8 +5,8 @@ using System.Text;
 
 namespace HCSL.Infrastructure.Platform;
 
-/// <summary>Runs only in the isolated debug helper process, never on the GUI's console.</summary>
-public static class WindowsCs2DebugConsole
+/// <summary>Runs the isolated helper process for a Windows Steam-client-backed server instance.</summary>
+public static class WindowsCs2ClientConsole
 {
     public sealed class ClientExitException(int exitCode) : IOException($"CS2 退出码：0x{unchecked((uint)exitCode):X8}")
     {
@@ -24,14 +23,14 @@ public static class WindowsCs2DebugConsole
         executable = Path.GetFullPath(executable);
         var game = WindowsCs2ClientSource.ResolveGameDirectory(executable);
         if (IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == port))
-            throw new IOException($"测试端口 UDP {port} 已被占用。");
+            throw new IOException($"服务器端口 UDP {port} 已被占用。");
 
         var nativePath = Path.Combine(game, "csgo", "console.log");
         HCSL.Infrastructure.Storage.LocalPaths.RejectLink(Path.GetDirectoryName(nativePath)!);
         HCSL.Infrastructure.Storage.LocalPaths.RejectLink(nativePath);
         if (File.Exists(nativePath)) File.Move(nativePath, logPath + ".previous-native.log");
         using var nativeLog = new NativeConsoleLog(nativePath);
-        var command = new StringBuilder($"\"{executable}\" -dedicated -console -condebug -insecure -nomaster -ip 127.0.0.1 -port {port} +sv_lan 1 +game_type 0 +game_mode 1 +map {map}");
+        var command = new StringBuilder(BuildCommandLine(executable, port, map));
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
         if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
@@ -175,7 +174,7 @@ public static class WindowsCs2DebugConsole
             }
             if (!GetExitCodeProcess(child.Process, out var exit)) throw NativeError("无法读取 CS2 退出码");
             if (exit != 0) throw new ClientExitException(unchecked((int)exit));
-            return $"测试通过：{map} 已就绪，监听 127.0.0.1:{port}，quit 正常退出。";
+            return $"客户端实例已启动：{map} 已就绪，已按当前局域网网络接口启动，quit 正常退出。";
         }
         finally
         {
@@ -259,6 +258,9 @@ public static class WindowsCs2DebugConsole
 
         public void Dispose() => reader?.Dispose();
     }
+
+    internal static string BuildCommandLine(string executable, int port, string map) =>
+        $"\"{executable}\" -dedicated -console -condebug -insecure -nomaster -port {port} +sv_lan 1 +game_type 0 +game_mode 1 +map {map}";
 
     private static nint OpenConsole(string name)
     {
@@ -361,4 +363,3 @@ public static class WindowsCs2DebugConsole
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool ReadConsoleOutputCharacter(nint handle, StringBuilder text, uint size, int origin, out uint read);
 }
-#endif

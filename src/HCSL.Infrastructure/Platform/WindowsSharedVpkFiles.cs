@@ -1,10 +1,9 @@
-#if DEBUG
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 namespace HCSL.Infrastructure.Platform;
 
-/// <summary>Copies private runtime files and shares immutable-for-the-test VPK data on NTFS.</summary>
+/// <summary>Copies private Steam-client runtime files and shares immutable VPK data on NTFS.</summary>
 internal static class WindowsSharedVpkFiles
 {
     internal const long FreeSpaceReserve = 5L * 1024 * 1024 * 1024;
@@ -20,7 +19,7 @@ internal static class WindowsSharedVpkFiles
         cancellationToken.ThrowIfCancellationRequested();
         var drive = new DriveInfo(Path.GetPathRoot(target)!);
         if (!drive.DriveFormat.Equals("NTFS", StringComparison.OrdinalIgnoreCase))
-            throw new IOException("共享 VPK 测试要求源目录和临时目录位于同一个 NTFS 卷。");
+            throw new IOException("客户端轻量部署要求源目录和目标目录位于同一个 NTFS 卷。");
         var files = new List<FileInfo>();
         foreach (var file in SourceFiles(game))
         {
@@ -34,17 +33,19 @@ internal static class WindowsSharedVpkFiles
             else if (file.IsReadOnly) throw new IOException("源 VPK 为只读文件，无法保证在不修改源属性的情况下清理链接。");
         }
         var linkCount = files.Count(IsVpk);
-        if (linkCount == 0) throw new IOException("未找到可共享的 VPK 文件。");
+        if (linkCount == 0) throw new IOException("客户端轻量部署至少需要一个可共享的 VPK 文件。");
         var freeBefore = drive.AvailableFreeSpace;
         if (freeBefore < checked(copyBytes + FreeSpaceReserve))
-            throw new IOException($"测试需复制约 {Size(copyBytes)}，并预留至少 5 GiB；当前可用 {Size(freeBefore)}。");
+            throw new IOException($"客户端轻量部署需要复制约 {Size(copyBytes)}，并预留至少 5 GiB；当前可用 {Size(freeBefore)}。");
 
         return new(files.ToArray(), copyBytes, linkCount, freeBefore);
     }
 
-    internal static string Populate(string game, string stage, CancellationToken cancellationToken = default)
+    internal static string Populate(string game, string stage, CancellationToken cancellationToken = default,
+        Action<int, int>? progress = null)
     {
         var plan = Inspect(game, stage, cancellationToken);
+        var completed = 0;
         foreach (var file in plan.Files)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -61,6 +62,8 @@ internal static class WindowsSharedVpkFiles
                 var copy = file.CopyTo(destination);
                 if (copy.IsReadOnly) copy.IsReadOnly = false;
             }
+            completed++;
+            if (completed % 64 == 0 || completed == plan.Files.Length) progress?.Invoke(completed, plan.Files.Length);
         }
         var diskDelta = Math.Max(0, plan.FreeBytes - new DriveInfo(Path.GetPathRoot(stage)!).AvailableFreeSpace);
         return $"共享 {plan.SharedArchives} 个 VPK，独立复制 {Size(plan.CopyBytes)}，实测新增占用约 {Size(diskDelta)}。";
@@ -71,7 +74,7 @@ internal static class WindowsSharedVpkFiles
         try { Directory.Delete(stage, recursive: true); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            throw new IOException($"测试目录未完全清理：{stage}", error);
+            throw new IOException($"客户端运行目录未完全清理：{stage}", error);
         }
     }
 
@@ -95,12 +98,12 @@ internal static class WindowsSharedVpkFiles
     {
         var directory = new DirectoryInfo(root);
         if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException("共享 VPK 测试不会跟随符号链接或目录联接。");
+            throw new IOException("客户端轻量部署不会跟随符号链接或目录联接。");
         foreach (var child in directory.EnumerateFileSystemInfos())
         {
             if (child is DirectoryInfo dir && ExcludedDirectories.Contains(dir.Name)) continue;
             if ((child.Attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException("共享 VPK 测试不会跟随符号链接或目录联接。");
+                throw new IOException("客户端轻量部署不会跟随符号链接或目录联接。");
             if (child is DirectoryInfo sub)
             {
                 foreach (var file in EnumerateGameFiles(sub.FullName)) yield return file;
@@ -130,4 +133,3 @@ internal static class WindowsSharedVpkFiles
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateHardLink(string destination, string existing, nint reserved);
 }
-#endif

@@ -399,14 +399,11 @@ public sealed class LocalInstanceStore : IInstanceStore
         var trash = Path.Combine(root, ".trash"); Safe(trash); Directory.CreateDirectory(trash);
         Directory.Move(source, Path.Combine(trash, Path.GetFileName(source) + "-" + Guid.NewGuid().ToString("N")));
     }
-    private static string? ValidateClientSource(string? executable, ServerNetwork? network)
+    private static string? ValidateClientSource(string? executable)
     {
         if (executable is null) return null;
-#if DEBUG
         if (OperatingSystem.IsWindows())
         {
-            if (InstanceRules.Resolve(network).Mode != NetworkAccessMode.Loopback)
-                throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
             try
             {
                 var game = HCSL.Infrastructure.Platform.WindowsCs2ClientSource.ResolveGameDirectory(executable);
@@ -417,8 +414,7 @@ public sealed class LocalInstanceStore : IInstanceStore
                 throw new InstanceException("HCSL-INSTANCE-CLIENT-SOURCE", "请选择有效的 Steam 客户端 game/bin/win64/cs2.exe。");
             }
         }
-#endif
-        throw new InstanceException("HCSL-INSTANCE-CLIENT-UNSUPPORTED", "仅 Windows Debug 版可以创建客户端实例。");
+        throw new InstanceException("HCSL-INSTANCE-CLIENT-UNSUPPORTED", "仅 Windows 支持从本机 CS2 客户端创建实例。");
     }
 
 #if DEBUG
@@ -548,7 +544,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Create)
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!); Port(root, c.GamePort); InstanceRules.Network(c.Network);
-            var clientExecutable = ValidateClientSource(c.ClientExecutable, c.Network);
+            var clientExecutable = ValidateClientSource(c.ClientExecutable);
             var destination = NamedPath(root, c.Name!);
             if (Path.Exists(destination)) throw new InstanceException("HCSL-INSTANCE-NAME-TAKEN", "同名目录已存在。");
             var id = Guid.NewGuid(); var pid = Guid.NewGuid();
@@ -593,10 +589,6 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Update)
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!, d.Id); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);
-            if (d.ClientExecutable is not null && InstanceRules.Resolve(c.Network ?? d.Network).Mode != NetworkAccessMode.Loopback)
-                throw new InstanceException("HCSL-INSTANCE-CLIENT-NETWORK", "客户端实例仅允许本机回环访问。");
-            // A command that omits Network leaves the stored address alone, so older callers cannot reset
-            // an instance to loopback by accident.
             var updated = d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, Revision = d.Revision + 1 };
             if (Guid.TryParseExact(Path.GetFileName(path), "D", out _) || updated.Name == d.Name)
             {

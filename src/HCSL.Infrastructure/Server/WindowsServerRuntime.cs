@@ -7,7 +7,7 @@ using HCSL.Infrastructure.Storage;
 
 namespace HCSL.Infrastructure.Server;
 
-/// <summary>Windows x64 local dedicated server backend. External networking is not enabled here.</summary>
+/// <summary>Windows x64 managed-server and Steam-client-backed LAN runtime.</summary>
 public sealed partial class WindowsServerRuntime : IServerRuntimeService
 {
     private sealed class ConsoleSession(Process process, CancellationToken stop)
@@ -18,30 +18,28 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         public SemaphoreSlim Roster { get; } = new(1, 1);
         public Dictionary<Guid, (string Query, ServerConsoleReceipt Receipt)> History { get; } = [];
         public long LastSend;
-#if DEBUG
         public int ClientPort { get; init; }
         public string? ClientRconPassword { get; set; }
         public PlayerIdentities Identities { get; } = new();
-#endif
     }
 
     private readonly ConcurrentDictionary<Guid, ConsoleSession> sessions = new();
 
+    private static IProgress<DeploymentEvent>? DeploymentProgress(IProgress<ServerRuntimeEvent>? events) => events is null
+        ? null : new Progress<DeploymentEvent>(progress => events.Report(new(ServerState.Preparing,
+            "HCSL-SERVER-DEPLOYING", $"{progress.Stage} {progress.FilesCompleted}/{progress.TotalFiles}")));
+
     public Task<PlayerRoster> QueryPlayersAsync(Guid runId, CancellationToken ct = default)
     {
-#if DEBUG
         if (clientSessions.TryGetValue(runId, out var client)) return QueryClientPlayersAsync(client, ct);
-#endif
         throw new ServerException("HCSL-PLAYERS-UNSUPPORTED", "当前 Windows 运行会话不支持玩家查询。");
     }
 
     public async Task<ServerConsoleReceipt> SendConsoleAsync(ServerConsoleCommand command, CancellationToken ct = default)
     {
         var query = ServerConsoleRules.ValidateConfirmed(command);
-#if DEBUG
         if (clientSessions.TryGetValue(command.RunId, out var client))
             return await SendClientCommandAsync(client, command, query, ct);
-#endif
         if (!sessions.TryGetValue(command.RunId, out var session))
             return new(command.RunId, command.CommandId, ConsoleDelivery.Rejected, "HCSL-CONSOLE-STALE");
         if (!await session.Admission.WaitAsync(0, ct))
@@ -128,16 +126,19 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         Task.Run(() =>
         {
             using var lease = new LocalWorkspaceManager().Acquire(workspace);
-#if DEBUG
+            events?.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOYING"));
+            var progress = DeploymentProgress(events);
             if (ReadClient(lease, instanceId) is { Definition: { ClientExecutable: not null } } client)
-                return DeployClient(lease, client, ct);
-#endif
-            return new RuntimeDeploymentService().Deploy(lease, ExistingDeploymentOptions(lease, instanceId), null, ct);
+                return DeployClient(lease, client, ct, progress);
+            return new RuntimeDeploymentService().Deploy(lease, ExistingDeploymentOptions(lease, instanceId), progress, ct);
         }, ct);
 
     public Task<string> RecoverDeploymentAsync(WorkspaceRequest workspace, Guid instanceId,
-        IProgress<ServerRuntimeEvent>? events = null, CancellationToken ct = default) =>
-        Task.Run(() => new RuntimeDeploymentService().Recover(workspace, instanceId), ct);
+        IProgress<ServerRuntimeEvent>? events = null, CancellationToken ct = default)
+    {
+        events?.Report(new(ServerState.Preparing, "HCSL-SERVER-DEPLOY-RECOVERING"));
+        return Task.Run(() => new RuntimeDeploymentService().Recover(workspace, instanceId), ct);
+    }
 
     public async Task<ServerOutcome> RunAsync(WorkspaceRequest workspace, Guid runId, ServerStartOptions options,
         IProgress<ServerRuntimeEvent> events, CancellationToken stop)
@@ -146,17 +147,16 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         var entry = LocalInstanceStore.Load(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), options.InstanceId);
         if (entry.Definition is not { } definition)
             throw new ServerException("HCSL-SERVER-PRESET", "The instance definition is not available.");
-        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
-            throw new ServerException("HCSL-SERVER-NETWORK", "Windows startup currently requires loopback access.");
-#if DEBUG
         if (definition.ClientExecutable is not null) return await RunClientAsync(lease, entry, runId, options, events, stop);
-#endif
+        if (InstanceRules.Resolve(definition.Network).Mode != NetworkAccessMode.Loopback)
+            throw new ServerException("HCSL-SERVER-NETWORK", "Windows dedicated-server startup currently requires loopback access.");
         var deployment = new RuntimeDeploymentService();
         var deploymentOptions = ExistingDeploymentOptions(lease, options.InstanceId);
         var plan = deployment.PrepareForStart(lease, deploymentOptions, stop);
         if (plan.RotationCollection is not null)
             throw new ServerException("HCSL-SERVER-WORKSHOP", "Windows startup currently supports installed maps only.");
-        if (options.AutoDeploy && plan.Scope != DeploymentScope.None) deployment.Deploy(lease, deploymentOptions, cancellationToken: stop);
+        if (options.AutoDeploy && plan.Scope != DeploymentScope.None)
+            deployment.Deploy(lease, deploymentOptions, DeploymentProgress(events), stop);
         var receipt = RuntimeDeploymentService.ValidateExisting(lease, options.InstanceId, plan.RuntimePath,
             verifyRotation: false, allowLegacy: false);
         if (receipt is null || ServerPreparation.IsStale(receipt, plan) || !RuntimeDeploymentService.RotationFileMatches(receipt, plan.RuntimePath))

@@ -71,7 +71,6 @@ public partial class MainWindow : ArcWindow
     }
 
 #if DEBUG
-    private bool windowsClientDeploymentEnabled;
     private Window? debugToolsWindow;
 
     private void AddDebugToolsEntry()
@@ -90,12 +89,6 @@ public partial class MainWindow : ArcWindow
             Title = "HCSL · 调试工具", Width = 420, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = tools
         };
-        if (OperatingSystem.IsWindows())
-        {
-            var sourceSwitch = new TKCode.Arc.Switch { Content = "Windows 客户端部署", IsChecked = windowsClientDeploymentEnabled };
-            sourceSwitch.IsCheckedChanged += (_, _) => windowsClientDeploymentEnabled = sourceSwitch.IsChecked == true;
-            tools.Children.Add(sourceSwitch);
-        }
         var migration = new TKCode.Arc.Button { Variant = ButtonVariant.Secondary };
         var detail = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
         detail.Classes.Add("muted");
@@ -309,12 +302,11 @@ public partial class MainWindow : ArcWindow
             Field("本机连接地址（自动识别，只读）", address);
             content.Children.Add(new TextBlock { Text = "本机网卡地址仅供连接参考，不保证可达或限制访问。127.0.0.1 仅供本机客户端使用；访问控制请配置防火墙。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         }
-#if DEBUG
         TKCode.Arc.Checkbox? useClient = null;
         string? clientExecutable = null;
-        if (original is null && windowsClientDeploymentEnabled)
+        if (original is null && OperatingSystem.IsWindows())
         {
-            useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端" };
+            useClient = new TKCode.Arc.Checkbox { Content = "使用本机 Steam 客户端轻量开服（不下载专用服务端）" };
             var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
             var selected = new TextBlock
             {
@@ -385,18 +377,15 @@ public partial class MainWindow : ArcWindow
                 catch (Exception e) { ShowEditorError($"无法选择客户端：{e.Message}"); }
             };
         }
-#endif
         while (await ShowOverlayAsync(content, ["取消", "保存"]) == 1)
         {
             try
             {
                 if (!int.TryParse(port.Text, out var number)) throw new InstanceException("HCSL-INSTANCE-PORT", "端口必须为 1–65535 的整数。");
                 var draft = new HCSL.Frontend.HostInstanceDraft(name.Text ?? "", number, nameOnly ? original?.Network : null);
-#if DEBUG
                 if (useClient?.IsChecked == true)
                     draft = draft with { ClientExecutable = clientExecutable ?? throw new InstanceException(
-                        "HCSL-INSTANCE-CLIENT-SOURCE", "请先选择客户端 cs2.exe。"), Network = new ServerNetwork() };
-#endif
+                        "HCSL-INSTANCE-CLIENT-SOURCE", "请先选择客户端 cs2.exe。") };
                 HCSL.Frontend.HostServerController.ValidateDraft(draft);
                 var failure = await save(draft);
                 if (failure is null) return true;

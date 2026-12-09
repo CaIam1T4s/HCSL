@@ -171,15 +171,17 @@ try
         var exe = Path.Combine(root, "steam", "game", "bin", "win64", "cs2.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
         File.WriteAllText(exe, "fixture only; never executed");
-#if DEBUG
         if (OperatingSystem.IsWindows())
         {
             Reject("HCSL-INSTANCE-CLIENT-SOURCE", () => Run(new(InstanceAction.Create, Name: "Invalid", ClientExecutable: exe + ".missing")));
-            var client = Run(new(InstanceAction.Create, Name: "Client", ClientExecutable: exe)).Instances.Single();
+            var clientNetwork = new ServerNetwork(NetworkAccessMode.Lan, "192.168.1.20");
+            var client = Run(new(InstanceAction.Create, Name: "Client", ClientExecutable: exe, Network: clientNetwork)).Instances.Single();
             var id = client.Id;
-            Check(Entry().Definition?.ClientExecutable == exe, "client source was not persisted");
+            Check(Entry().Definition?.ClientExecutable == exe && Entry().Definition?.Network?.Mode == NetworkAccessMode.Lan,
+                "client source and LAN access were not persisted");
             Run(new(InstanceAction.Update, id, Revision: client.Definition!.Revision, Name: "Renamed client"));
-            Check(Entry().Definition?.ClientExecutable == exe, "editing the instance cleared the source");
+            Check(Entry().Definition?.ClientExecutable == exe && Entry().Definition?.Network?.Mode == NetworkAccessMode.Lan,
+                "editing the instance cleared its source or LAN access");
             var maps = Path.Combine(root, "steam", "game", "csgo", "maps");
             Directory.CreateDirectory(maps);
             File.WriteAllText(Path.Combine(maps, "de_dust2.vpk"), "fixture");
@@ -204,12 +206,11 @@ try
             var deployed = await new HCSL.Infrastructure.Server.WindowsServerRuntime().DeployAsync(workspace, id);
             Check(deployed.Status == "DeployedClient" && File.Exists(Path.Combine(plan.RuntimePath, "game", "bin", "win64", "cs2.exe")),
                 "Windows runtime deployment did not publish the client replica");
-            Console.WriteLine("PASS client source persists through the normal instance store and cannot fall back to SteamCMD");
+            Console.WriteLine("PASS Windows client source persists, accepts LAN access, and deploys without SteamCMD");
             return 0;
         }
-#endif
         Reject("HCSL-INSTANCE-CLIENT-UNSUPPORTED", () => Run(new(InstanceAction.Create, Name: "Client", ClientExecutable: exe)));
-        Console.WriteLine("PASS non-Windows Debug builds reject creation of a client instance");
+        Console.WriteLine("PASS non-Windows builds reject creation of a client instance");
         return 0;
     }
     Test("create/reopen/default preset without server installation", () =>

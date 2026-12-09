@@ -7,7 +7,6 @@ using HCSL.Infrastructure.Steam;
 using HCSL.Infrastructure.Server;
 using HCSL.Infrastructure.Storage;
 
-#if DEBUG
 if (args is ["--client-console", var executable, var portText, var map, var consoleLog] && OperatingSystem.IsWindows())
 {
     if (!int.TryParse(portText, out var port) || port is < 1 or > 65535 || !HCSL.Core.ServerMapRules.TryValidateStandard(map)) return 2;
@@ -17,15 +16,14 @@ if (args is ["--client-console", var executable, var portText, var map, var cons
     try
     {
         if (await input.ReadLineAsync() != "start") return 2;
-        HCSL.Infrastructure.Platform.WindowsCs2DebugConsole.Run(executable, port, map,
+        HCSL.Infrastructure.Platform.WindowsCs2ClientConsole.Run(executable, port, map,
             () => input.ReadLineAsync(), line => output.WriteLine(line), consoleLog);
         return 0;
     }
-    catch (HCSL.Infrastructure.Platform.WindowsCs2DebugConsole.ClientExitException error)
+    catch (HCSL.Infrastructure.Platform.WindowsCs2ClientConsole.ClientExitException error)
     { output.WriteLine(error.Message); output.Flush(); return error.ExitCode; }
     catch (Exception error) { output.WriteLine(error.Message); output.Flush(); return 1; }
 }
-#endif
 if (args is ["--server-gate"]) return await ServerProcessGate.RunAsync();
 if (args is ["--process-gate"]) return SteamCmdProcessGate.Run();
 if (args is ["--help"])

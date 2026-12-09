@@ -7,6 +7,13 @@ internal static class WindowsRuntimeTests
 {
     internal static async Task RunAsync()
     {
+        var launch = HCSL.Infrastructure.Platform.WindowsCs2ClientConsole.BuildCommandLine(
+            @"C:\Steam Library\game\bin\win64\cs2.exe", 27015, "de_dust2");
+        if (!launch.Contains("+sv_lan 1", StringComparison.Ordinal) ||
+            !launch.Contains("-nomaster", StringComparison.Ordinal) ||
+            launch.Contains("-ip 127.0.0.1", StringComparison.Ordinal))
+            throw new Exception("Windows client launch must allow LAN binding without forcing loopback.");
+        Console.WriteLine("PASS windows-client.launch-allows-lan");
         if (!OperatingSystem.IsWindows())
         {
             Console.WriteLine("SKIP Windows Job Object test: Windows required");

@@ -10,9 +10,7 @@ namespace HCSL.Infrastructure.Deployment;
 [JsonSerializable(typeof(RuntimeDeploymentService.PluginLedger))]
 [JsonSerializable(typeof(RuntimeDeploymentService.Transaction))]
 [JsonSerializable(typeof(DeploymentReceipt))]
-#if DEBUG
 [JsonSerializable(typeof(WindowsServerRuntime.WindowsClientDeploymentReceipt))]
-#endif
 [JsonSerializable(typeof(SystemdServerRuntime.Session))]
 [JsonSerializable(typeof(ServerLastRun))]
 internal sealed partial class DeploymentJsonContext : JsonSerializerContext;

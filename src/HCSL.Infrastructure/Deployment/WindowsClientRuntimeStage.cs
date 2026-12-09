@@ -1,4 +1,3 @@
-#if DEBUG
 using HCSL.Infrastructure.Platform;
 using HCSL.Infrastructure.Storage;
 
@@ -36,14 +35,15 @@ internal static class WindowsClientRuntimeStage
     }
 
     internal static void Prepare(string executable, string target,
-        Action<string, CancellationToken>? configure = null, CancellationToken cancellationToken = default)
+        Action<string, CancellationToken>? configure = null, CancellationToken cancellationToken = default,
+        Action<int, int>? progress = null)
     {
         var (game, destination, parent) = Resolve(executable, target, cancellationToken);
         var stage = Path.Combine(parent.FullName, ".client-staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(stage);
         try
         {
-            WindowsSharedVpkFiles.Populate(game, stage, cancellationToken);
+            WindowsSharedVpkFiles.Populate(game, stage, cancellationToken, progress);
             cancellationToken.ThrowIfCancellationRequested();
             configure?.Invoke(stage, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -56,4 +56,3 @@ internal static class WindowsClientRuntimeStage
         }
     }
 }
-#endif
