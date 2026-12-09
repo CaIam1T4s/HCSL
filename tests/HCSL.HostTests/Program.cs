@@ -699,15 +699,27 @@ var presetEditor = owner.EditPresetAsync("新建配置预设", null, false, draf
 });
 Layout();
 var presetInputs = owner.FindControl<ContentControl>("DialogContent")!.GetVisualDescendants().OfType<TKCode.Arc.Input>().ToArray();
-Check(presetInputs.Length == 4, "Preset editor must contain name, map, game_type and game_mode.");
-presetInputs[0].Text = "Practice"; presetInputs[1].Text = "workshop/123/map";
+Check(presetInputs.Length == 1 && presetInputs[0].Label == "预设名称（1–80 字符）" &&
+      !owner.FindControl<ContentControl>("DialogContent")!.GetVisualDescendants().OfType<TKCode.Arc.Select>().Any(),
+    "Preset creation must contain only the labelled name field.");
+var presetForm = (StackPanel)owner.FindControl<ContentControl>("DialogContent")!.Content!;
+var presetButtons = presetForm.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+    .Where(b => b.Content is "取消" or "保存").ToArray();
+Check(presetForm.Classes.Contains("instance-editor") && dialogSurface.Bounds.Width == 320 &&
+      dialogSurface.Background is Avalonia.Media.ISolidColorBrush { Opacity: 0.8 } &&
+      WindowModalLayer.GetIsOpen(owner) && presetButtons.Length == 2 &&
+      presetButtons.All(b => b.Bounds.Height == 32 && b.Parent is ElevatedSurface) &&
+      presetButtons.Single(b => Equals(b.Content, "保存")).Variant == ButtonVariant.Primary,
+    "Preset creation must reuse the material, blur gate and equal elevated primary/secondary footer.");
+presetInputs[0].Text = " ";
 Click(owner, "保存");
-WaitUntil(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("HCSL-PRESET-INVALID") == true));
-Check(presetCalls == 0 && !presetEditor.IsCompleted, "Invalid map must not be saved.");
-presetInputs[1].Text = "de_mirage"; presetInputs[2].Text = "0"; presetInputs[3].Text = "2";
+WaitUntil(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("HCSL-INSTANCE-NAME") == true));
+Check(presetCalls == 0 && !presetEditor.IsCompleted, "Invalid name must not be saved.");
+presetInputs[0].Text = "Practice";
 Click(owner, "保存"); PumpUntil(presetEditor);
-Check(presetEditor.Result && savedPreset is { Name: "Practice", Map: "de_mirage", GameMode: 2 }, "Preset fields were lost.");
-var sourcePreset = savedPreset! with { Id = Guid.NewGuid(), Revision = 4, VacPreferred = false };
+Check(presetEditor.Result && savedPreset is { Name: "Practice", Map: "de_dust2", GameType: 0, GameMode: 1, MapKind: ServerMapKind.Standard },
+    "Preset creation must preserve the model defaults.");
+var sourcePreset = savedPreset! with { Id = Guid.NewGuid(), Revision = 4, VacPreferred = false, Map = "de_mirage", GameMode = 2 };
 var copyEditor = owner.EditPresetAsync("复制配置预设", sourcePreset, true, draft =>
 {
     presetCalls++; savedPreset = draft; return Task.FromResult<string?>(null);
@@ -715,7 +727,7 @@ var copyEditor = owner.EditPresetAsync("复制配置预设", sourcePreset, true,
 Layout();
 Check(owner.FindControl<ContentControl>("DialogContent")!.GetVisualDescendants().OfType<TKCode.Arc.Input>().Count() == 1, "Copy dialog must edit only the name.");
 Click(owner, "保存"); PumpUntil(copyEditor);
-Check(copyEditor.Result && savedPreset is { Revision: 4, VacPreferred: false } && savedPreset.Name.EndsWith("副本"), "Copy draft modified source settings.");
+Check(copyEditor.Result && savedPreset is { Revision: 4, VacPreferred: false, Map: "de_mirage", GameMode: 2 } && savedPreset.Name.EndsWith("副本"), "Copy draft modified source settings.");
 var cancelledPreset = owner.EditPresetAsync("编辑配置预设", sourcePreset, false, _ => { presetCalls++; return Task.FromResult<string?>(null); });
 Layout(); Click(owner, "取消"); PumpUntil(cancelledPreset);
 Check(!cancelledPreset.Result && presetCalls == 2, "Cancelled preset editor saved changes.");
