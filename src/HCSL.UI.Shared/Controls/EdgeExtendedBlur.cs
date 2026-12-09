@@ -21,6 +21,9 @@ public sealed class EdgeExtendedBlur : Decorator
         inset = Math.Ceiling(2 * radius);
         Margin = new Thickness(-inset);
         Effect = radius > 0 ? new BlurEffect { Radius = radius } : null;
+        // The modal plane (including animated toasts) is rendered outside this static window subtree.
+        // Cache the blurred result while the modal is open so each toast frame does not repeat a full-window blur.
+        CacheMode = radius > 0 ? new BitmapCache() : null;
         InvalidateMeasure();
         InvalidateVisual();
     }

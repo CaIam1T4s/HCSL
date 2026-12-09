@@ -309,7 +309,13 @@ public partial class MainWindow : ArcWindow
             var clientLabel = new TextBlock { Text = "使用现有 CS2 客户端" };
             clientLabel.Classes.Add("client-mode-label");
             useClient = new TKCode.Arc.Checkbox { Content = clientLabel, IsEnabled = true };
-            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
+            var sourceContent = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            var source = new TKCode.Arc.Primitives.PresenceHost
+            {
+                IsPresent = false,
+                Mode = TKCode.Arc.Primitives.PresenceMode.Slide,
+                Child = sourceContent
+            };
             var selected = new TextBlock
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -364,11 +370,11 @@ public partial class MainWindow : ArcWindow
             };
             Avalonia.Automation.AutomationProperties.SetName(choose, "选择 CS2 可执行文件");
             Grid.SetColumn(choose, 1);
-            source.Children.Add(pathButton);
-            source.Children.Add(choose);
+            sourceContent.Children.Add(pathButton);
+            sourceContent.Children.Add(choose);
             content.Children.Add(useClient);
             content.Children.Add(source);
-            useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
+            useClient.IsCheckedChanged += (_, _) => source.IsPresent = useClient.IsChecked == true;
             _ = Task.Run(WindowsCs2ClientLocator.Find).ContinueWith(task =>
             {
                 if (task.Status == TaskStatus.RanToCompletion && clientExecutable is null && task.Result is { } detected)
