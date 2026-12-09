@@ -133,6 +133,12 @@
   <Style Selector="arc|ArcWindow.wallpaper-shell arc|Popover.launch-configuration arc|PopoverSurface">
     <Setter Property="Background" Value="{DynamicResource FloatingSurfaceBackground}"/>
   </Style>
+  <Style Selector="TextBlock.client-mode-label">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}"/>
+  </Style>
+  <Style Selector="TextBlock.client-mode-label:disabled">
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}"/>
+  </Style>
   <Style Selector="TextBlock.instance-subtitle">
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}"/>
     <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource TypeXS}"/>

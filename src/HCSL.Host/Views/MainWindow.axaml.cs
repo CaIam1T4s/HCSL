@@ -306,15 +306,10 @@ public partial class MainWindow : ArcWindow
         string? clientExecutable = null;
         if (original is null && OperatingSystem.IsWindows())
         {
-            useClient = new TKCode.Arc.Checkbox { Content = "使用现有 CS2 客户端", IsEnabled = false };
-            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            var volumeTip = new TextBlock
-            {
-                Text = "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符",
-                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
-                IsVisible = false
-            };
-            volumeTip.Classes.Add("muted");
+            var clientLabel = new TextBlock { Text = "使用现有 CS2 客户端" };
+            clientLabel.Classes.Add("client-mode-label");
+            useClient = new TKCode.Arc.Checkbox { Content = clientLabel, IsEnabled = true };
+            var source = new Grid { MaxWidth = 272, ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, IsVisible = false };
             var selected = new TextBlock
             {
                 Text = "-", VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis
@@ -352,8 +347,15 @@ public partial class MainWindow : ArcWindow
                 var sameVolume = WindowsCs2ClientLocator.IsSameVolume(dataRoot, path);
                 useClient.IsEnabled = sameVolume;
                 if (!sameVolume) useClient.IsChecked = false;
-                volumeTip.IsVisible = !sameVolume;
-                Avalonia.Automation.AutomationProperties.SetHelpText(useClient, sameVolume ? null : volumeTip.Text);
+                Avalonia.Automation.AutomationProperties.SetHelpText(useClient, sameVolume ? null :
+                    "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符");
+                if (!sameVolume)
+                    InstanceNotifications.Show(new ToastOptions
+                    {
+                        Title = "客户端模式不可用",
+                        Description = "实例库与 CS2 客户端必须位于同一盘符。请在 Steam 库中右键 CS2，选择“管理”>“浏览本地文件”查看安装位置。",
+                        Kind = ToastKind.Warning
+                    });
             }
             var choose = new TKCode.Arc.Button
             {
@@ -365,8 +367,8 @@ public partial class MainWindow : ArcWindow
             source.Children.Add(pathButton);
             source.Children.Add(choose);
             content.Children.Add(useClient);
-            content.Children.Add(volumeTip);
             content.Children.Add(source);
+            useClient.IsCheckedChanged += (_, _) => source.IsVisible = useClient.IsChecked == true;
             _ = Task.Run(WindowsCs2ClientLocator.Find).ContinueWith(task =>
             {
                 if (task.Status == TaskStatus.RanToCompletion && clientExecutable is null && task.Result is { } detected)
