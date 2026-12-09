@@ -243,7 +243,6 @@ public partial class DownloadsPage
             Grid.SetColumn(badges, 1); row.Children.Add(badges);
             var current = catalogPresetTarget is not null && release.Version == catalogPresetVersion;
             var canReuse = catalogPresetTarget is not null && downloadedVersions.Contains(release.Version);
-            if (current) badges.Children.Add(new Badge { Content = "当前使用", Tone = BadgeTone.Info, Size = BadgeSize.Small });
             var install = new ArcButton
             {
                 Variant = ButtonVariant.Ghost, Size = ControlSize.Small, IsPressScaleEnabled = false,

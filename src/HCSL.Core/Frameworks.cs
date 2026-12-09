@@ -154,6 +154,17 @@ public static class FrameworkRules
         (left == "counterstrikesharp" && right is "swiftlys2" or "source2mod" ||
          right == "counterstrikesharp" && left is "swiftlys2" or "source2mod");
 
+    /// <summary>Only release combinations validated together on Linux are selectable.</summary>
+    public static bool SupportsCoexistence(string left, string leftVersion, string right, string rightVersion, string? metamodVersion)
+    {
+        if (!IsCoexistenceCandidate(left, right) || metamodVersion != "2.0.0-dev+1491") return false;
+        var cssVersion = left == "counterstrikesharp" ? leftVersion : rightVersion;
+        var companion = left == "counterstrikesharp" ? right : left;
+        var companionVersion = left == "counterstrikesharp" ? rightVersion : leftVersion;
+        return cssVersion == "1.0.381" &&
+            (companion == "swiftlys2" && companionVersion == "1.5.4" || companion == "source2mod" && companionVersion == "1.0.66");
+    }
+
     /// <summary>True for scripting pairs outside the Linux coexistence allowlist.</summary>
     public static bool Conflicts(string? left, string? right)
     {

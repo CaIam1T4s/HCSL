@@ -23,9 +23,11 @@ public partial class MainWindow
         content.Children.Add(currentText); content.Children.Add(cards); content.Children.Add(status);
 
         PluginResult? plugins = null;
-        string? current = null;
         string? busyId = null;
         var generation = 0;
+
+        FrameworkRules.SelectedFramework[] activeFrameworks = [];
+        string? metamodVersion = null;
 
         string? LocalVersion(PluginResult result, string id) =>
             FrameworkRules.OrderVersions(id, result.Available.Where(p => p.Id == id && p.FrameworkPayload).Select(p => p.Version)).FirstOrDefault();
@@ -33,20 +35,31 @@ public partial class MainWindow
         async Task Refresh()
         {
             var gen = ++generation;
-            plugins = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id));
-            current = FrameworkSelection.Current(plugins);
-            var metamod = plugins.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
+            plugins = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id, PackageMetadataOnly: true));
+            activeFrameworks = plugins.Selected.Where(s => s.Enabled)
+                .Select(s => plugins.Available.FirstOrDefault(p => p.Id == s.Id && p.Version == s.Version) is { FrameworkPayload: true, Framework: { } id } package
+                    ? new FrameworkRules.SelectedFramework(package.Id, id, true, package.Version) : null)
+                .Where(s => s?.Framework is not null && FrameworkRules.Find(s.Framework)?.Kind == FrameworkKind.ScriptFramework)
+                .Cast<FrameworkRules.SelectedFramework>().ToArray();
+            var selectedMetamod = plugins.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
+            metamodVersion = selectedMetamod is not null && plugins.Available.Any(p => p.Id == "metamod" && p.Version == selectedMetamod.Version && p.FrameworkPayload)
+                ? selectedMetamod.Version : null;
+            var metamod = selectedMetamod;
+            var scriptSummary = activeFrameworks.Length == 0 ? "脚本框架：未启用" : "脚本框架：" + string.Join("、", activeFrameworks.Select(f =>
+                (FrameworkRules.Find(f.Framework)?.DisplayName ?? f.Framework) + "（" + f.Version + "）"));
             currentText.Text = (metamod is null ? "基础框架：Metamod:Source 未启用" : "基础框架：Metamod:Source " + metamod.Version + "（已启用）")
-                + " · "
-                + (current is null ? "脚本框架：未启用" : "脚本框架：" + FrameworkRules.Find(current)?.DisplayName + "（" + current + "）");
+                + " · " + scriptSummary;
             cards.Children.Clear();
             var checks = new List<(FrameworkDefinition Framework, Action<FrameworkVersionInfo?> Apply)>();
 
             foreach (var framework in FrameworkRules.Known.Where(f => frameworkId is null || f.Id == frameworkId))
             {
                 var script = framework.Kind == FrameworkKind.ScriptFramework;
-                var incompatible = script && current is not null && current != framework.Id;
                 var localInstalled = LocalVersion(plugins, framework.Id);
+                var selectedVersion = plugins.Selected.FirstOrDefault(s => s.Id == framework.Id && s.Enabled)?.Version;
+                var candidateVersion = selectedVersion ?? localInstalled;
+                var incompatible = script && activeFrameworks.Any(active => active.Id != framework.Id &&
+                    !FrameworkRules.SupportsCoexistence(active.Id, active.Version ?? "", framework.Id, candidateVersion ?? "", metamodVersion));
                 var stateText = new TextBlock { Text = framework.Installable ? "更新检测中…" : "手动导入（不在内置安装目录）", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 var note = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 var download = new TKCode.Arc.Button { Content = framework.Installable ? "检测中" : "手动", Variant = ButtonVariant.Secondary, IsEnabled = false };
@@ -72,18 +85,30 @@ public partial class MainWindow
                     busyId = framework.Id; status.Text = "安装中… " + framework.DisplayName; cards.IsEnabled = false;
                     try
                     {
-                        var wasCurrent = current == framework.Id;
+                        var wasCurrent = plugins?.Selected.Any(s => s.Id == framework.Id && s.Enabled) == true;
                         var result = await model.InstallFrameworkAsync(framework.Id);
                         var text = $"已安装 {result.Id} {result.Version}（{result.Files} 文件）；不会自动启用或部署。";
                         if (wasCurrent)
                         {
-                            var latest = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id));
-                            var selections = latest.Selected.Select(s => new PluginSelection(s.Id, s.Version, s.Enabled)).ToArray();
-                            var choice = FrameworkSelection.Apply(selections, framework.Id, latest);
-                            if (choice.MissingFramework is null)
+                            var latest = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id, PackageMetadataOnly: true));
+                            var companion = latest.Selected.Where(s => s.Enabled && s.Id != framework.Id)
+                                .Select(s => latest.Available.FirstOrDefault(p => p.Id == s.Id && p.Version == s.Version) is { FrameworkPayload: true, Framework: { } id } package
+                                    ? new FrameworkRules.SelectedFramework(package.Id, id, true, package.Version) : null)
+                                .FirstOrDefault(s => s?.Framework is not null && FrameworkRules.Find(s.Framework)?.Kind == FrameworkKind.ScriptFramework);
+                            var selectedBase = latest.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
+                            var baseVersion = selectedBase is not null && latest.Available.Any(p => p.Id == "metamod" && p.Version == selectedBase.Version && p.FrameworkPayload)
+                                ? selectedBase.Version : null;
+                            if (companion is not null && !FrameworkRules.SupportsCoexistence(companion.Id, companion.Version ?? "", framework.Id, result.Version, baseVersion))
+                                text += " 当前预设保留现有框架组合。";
+                            else
                             {
-                                await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, latest.Hash, choice.Selections));
-                                text += " 当前预设已切换到 " + result.Version + "；需重新部署。旧版本仍保留在内容库。";
+                                var selections = latest.Selected.Select(s => new PluginSelection(s.Id, s.Version, s.Enabled)).ToArray();
+                                var choice = FrameworkSelection.Apply(selections, framework.Id, latest);
+                                if (choice.MissingFramework is null)
+                                {
+                                    await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, latest.Hash, choice.Selections));
+                                    text += " 当前预设已切换到 " + result.Version + "；需重新部署。旧版本仍保留在内容库。";
+                                }
                             }
                         }
                         status.Text = text;
@@ -139,17 +164,20 @@ public partial class MainWindow
                         : installed is null ? "未安装"
                         : update ? $"已安装 {installed} · 可更新 {latest}"
                         : $"已安装 {installed}";
-                    note.Text = incompatible ? "与 " + FrameworkRules.Find(current)?.DisplayName + " 不兼容" : "";
+                    var conflicting = activeFrameworks.FirstOrDefault(active => active.Id != framework.Id);
+                    note.Text = incompatible ? "与 " + (FrameworkRules.Find(conflicting?.Id)?.DisplayName ?? conflicting?.Id) + " 不兼容"
+                        : OldVersionsText(framework, installed);
                     download.Content = !framework.Installable ? "手动"
                         : installed is null ? "下载最新"
                         : update ? "更新到 " + latest
                         : "已安装";
-                    download.IsEnabled = framework.Installable && !incompatible && info?.Error is null && (installed is null || update);
+                    download.IsEnabled = framework.Installable && (selectedVersion is null || !incompatible)
+                        && info?.Error is null && (installed is null || update);
                     choose.Content = framework.Kind == FrameworkKind.Base && selectedVersion is not null || currentVersion && installedPayload
                         ? "停用" : !installedPayload ? "未安装，先下载" : incompatible ? "切换到此框架" : "启用此框架";
-                    choose.IsEnabled = model.CanEditPlugins && (installedPayload || selectedVersion is not null && framework.Kind == FrameworkKind.Base)
+                    choose.IsEnabled = model.CanEditPlugins && !incompatible
+                        && (installedPayload || selectedVersion is not null && framework.Kind == FrameworkKind.Base)
                         && framework.Kind is FrameworkKind.Base or FrameworkKind.ScriptFramework;
-                    note.Text = incompatible ? "" : OldVersionsText(framework, installed);
                 }
 
                 if (!framework.Installable) { Apply(null); continue; }

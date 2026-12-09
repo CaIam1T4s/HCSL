@@ -16,6 +16,7 @@ public partial class InstanceContentPage : UserControl
     public sealed record Row(FrameworkDefinition Framework, string Name, string State, string? PresetVersion)
     {
         public bool CanDisable => PresetVersion is not null;
+        public bool CanOpen => Framework.Requires is null;
     }
     private HostServerController? observed;
     private bool loading, opening;
@@ -79,6 +80,8 @@ public partial class InstanceContentPage : UserControl
                 var conflict = enabled.FirstOrDefault(s => FrameworkRules.Conflicts(s.Id, framework.Id));
                 var state = version ?? (conflict is null ? "未安装" : "与 " +
                     (FrameworkRules.Find(conflict.Id)?.DisplayName ?? conflict.Id) + " 不兼容");
+                if (framework.Requires is not null)
+                    state += " · 依赖 " + (FrameworkRules.Find(framework.Requires)?.DisplayName ?? framework.Requires);
                 return new Row(framework, framework.DisplayName, state, version);
             }).ToArray();
         }

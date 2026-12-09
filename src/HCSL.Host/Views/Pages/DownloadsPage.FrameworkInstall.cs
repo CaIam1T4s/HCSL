@@ -417,7 +417,7 @@ public partial class DownloadsPage
         var preset = entry.Presets.FirstOrDefault(p => p.Id == target.Preset);
         if (preset is null) return;
 
-        var current = await servers.PluginsAsync(new(PluginAction.List, entry.Id, preset.Id));
+        var current = await servers.PluginsAsync(new(PluginAction.List, entry.Id, preset.Id, PackageMetadataOnly: true));
         if ((verifyPresetVersion || expectedPresetVersion is not null) && current.Selected.FirstOrDefault(s => s.Id == id && s.Enabled)?.Version != expectedPresetVersion)
             throw new IOException("预设框架已变更，请重新打开框架页确认。");
         var selections = current.Selected.Select(s => new PluginSelection(s.Id, s.Version, s.Enabled)).ToArray();

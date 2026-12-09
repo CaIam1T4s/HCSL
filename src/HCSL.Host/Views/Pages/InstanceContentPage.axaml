@@ -10,7 +10,7 @@
                   MinHeight="{arc:ArcDesignTokenResource Space12}">
             <Grid>
               <arc:Button Variant="Ghost" CornerRadius="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                          Click="OpenFramework" AutomationProperties.Name="{Binding Name}"/>
+                          IsEnabled="{Binding CanOpen}" Click="OpenFramework" AutomationProperties.Name="{Binding Name}"/>
               <Grid IsHitTestVisible="False" Margin="{DynamicResource ConsolePageInset}"
                     ColumnDefinitions="Auto,2*,3*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
                 <lucide:LucideIcon Kind="Layers" VerticalAlignment="Center"/>
