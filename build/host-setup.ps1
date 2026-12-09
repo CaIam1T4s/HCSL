@@ -8,6 +8,11 @@ param(
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Inno Setup compilation requires Windows.' }
 $Compiler = (Get-Command $Compiler -ErrorAction Stop).Source
+$requiredCompilerVersion = '6.5.4'
+$compilerVersion = (Get-Item -LiteralPath $Compiler).VersionInfo.ProductVersion
+if ($compilerVersion -notmatch "^$([regex]::Escape($requiredCompilerVersion))(?:\.|$)") {
+    throw "Inno Setup $requiredCompilerVersion is required; found '$compilerVersion'."
+}
 $version = ([xml](Get-Content -Raw (Join-Path $PSScriptRoot '../Directory.Build.props'))).Project.PropertyGroup.Version
 if ($version -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid package version.' }
 $outputDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
@@ -40,6 +45,38 @@ try {
     if ((Get-FileHash -LiteralPath $chinese -Algorithm SHA256).Hash -ne 'fc1dbf303559cfefd47cf59eec7f1ad1c5fc6266ef8fa64569c13bc754adfeb4') {
         throw 'Unexpected Inno Setup Chinese translation checksum.'
     }
+    # Keep the pinned upstream source intact for hash verification, then patch only this temporary copy:
+    # remove four stale keys and add messages introduced by the Inno Setup 6.5.4 compiler.
+    $obsoleteMessage = '^(ExtractionLabel|DownloadingLabel|ErrorFileHash1|ErrorFileHash2)='
+    $translationLines = [Collections.Generic.List[string]]::new()
+    foreach ($line in Get-Content -LiteralPath $chinese -Encoding utf8) {
+        if ($line -notmatch $obsoleteMessage) { $translationLines.Add($line) }
+    }
+    $missingTranslations = @(
+        'ArchiveIncorrectPassword=压缩包密码不正确'
+        'ArchiveIsCorrupted=压缩包已损坏'
+        'ArchiveUnsupportedFormat=不支持此压缩包格式'
+        'DownloadingLabel2=正在下载文件...'
+        'ErrorDownloading=下载文件时发生错误：'
+        'ErrorExtracting=解压缩时发生错误：'
+        'ExtractingLabel=正在解压文件...'
+        'RetryCancelCancel=取消'
+        'RetryCancelRetry=重试(&R)'
+        'RetryCancelSelectAction=请选择操作'
+        'SourceVerificationFailed=源文件验证失败：%1'
+        'StatusDownloadFiles=正在下载文件...'
+        'VerificationFileHashIncorrect=文件哈希值不正确'
+        'VerificationFileNameIncorrect=文件名不正确'
+        'VerificationFileSizeIncorrect=文件大小不正确'
+        'VerificationFileTagIncorrect=文件标记不正确'
+        'VerificationKeyNotFound=签名文件“%1”使用了未知密钥'
+        'VerificationSignatureDoesntExist=签名文件“%1”不存在'
+        'VerificationSignatureInvalid=签名文件“%1”无效'
+    )
+    $customMessagesIndex = $translationLines.IndexOf('[CustomMessages]')
+    if ($customMessagesIndex -lt 0) { throw 'Chinese translation has no [CustomMessages] section.' }
+    $translationLines.InsertRange($customMessagesIndex, [string[]]$missingTranslations)
+    [IO.File]::WriteAllLines($chinese, $translationLines, [Text.UTF8Encoding]::new($false))
     $bundled = Expand-Payload 'self-contained'
     $system = Expand-Payload 'framework-dependent'
     $cleanup = Join-Path $temp 'cleanup.iss'
