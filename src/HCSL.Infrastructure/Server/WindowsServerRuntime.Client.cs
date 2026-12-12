@@ -306,6 +306,7 @@ public sealed partial class WindowsServerRuntime
         var presetDirectory = LocalInstanceStore.ResolvePresetDirectory(
             LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, entry.Id), preset.Id);
         var selection = RuntimeDeploymentService.ClientPluginSelection(presetDirectory, lease.Layout.LibraryRoot);
+        var mapTracker = new ServerMapTracker(FrameworkRules.ReadinessProfileFor(selection.Framework));
         var stale = receipt is not null && (receipt.PresetId != preset.Id || receipt.PluginSetHash != selection.Hash ||
             receipt.PluginMappings is null || !File.Exists(exe) ||
             !string.Equals(sourceHash, ClientExecutableHash(exe), StringComparison.Ordinal) ||
@@ -367,7 +368,8 @@ public sealed partial class WindowsServerRuntime
             {
                 clientSessions.TryAdd(runId, session);
                 if (!stop.IsCancellationRequested && !helper.HasExited)
-                    events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity));
+                    events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity,
+                        MapProgress: new(ServerMapPhase.Ready)));
                 await Task.WhenAny(exited, stopping);
             }
             if (!helper.HasExited)
@@ -405,6 +407,7 @@ public sealed partial class WindowsServerRuntime
         async Task ReadOutputAsync()
         {
             var loadingReported = false;
+            var reportedReadyMap = ready.Task.IsCompleted ? preset.Map : null;
             var networkReadiness = new ServerNetworkReadiness();
             while (await helper.StandardOutput.ReadLineAsync() is { } line)
             {
@@ -418,12 +421,18 @@ public sealed partial class WindowsServerRuntime
                 const string steamPrefix = "[SteamNetSockets] ";
                 networkReadiness = networkReadiness.Observe(line.StartsWith(steamPrefix, StringComparison.Ordinal)
                     ? line[steamPrefix.Length..] : line);
-                if (!loadingReported && !ready.Task.IsCompleted &&
-                    line.Contains("CNetworkGameServerBase::SetServerState (", StringComparison.Ordinal) &&
-                    line.EndsWith(" -> ss_loading)", StringComparison.Ordinal))
+                var mapLoading = mapTracker.Observe(line);
+                if (mapLoading && (ready.Task.IsCompleted || !loadingReported))
                 {
                     loadingReported = true;
-                    events.Report(new(ServerState.LoadingMap, "HCSL-SERVER-MAP-LOADING", Preset: identity));
+                    events.Report(new(ServerState.LoadingMap, "HCSL-SERVER-MAP-LOADING", Preset: identity,
+                        MapProgress: mapTracker.Progress));
+                }
+                if (ready.Task.IsCompleted && mapTracker.Complete && mapTracker.Map is { } loadedMap && loadedMap != reportedReadyMap)
+                {
+                    reportedReadyMap = loadedMap;
+                    events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: loadedMap, Preset: identity,
+                        MapProgress: mapTracker.Progress));
                 }
                 if (PlayerRosterRules.TrySteamNet(line, out var steamId, out var address))
                     session.Identities.BindAddress(address, steamId);
