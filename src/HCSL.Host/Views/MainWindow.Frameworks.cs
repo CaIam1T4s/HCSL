@@ -27,7 +27,7 @@ public partial class MainWindow
         var generation = 0;
 
         FrameworkRules.SelectedFramework[] activeFrameworks = [];
-        string? metamodVersion = null;
+        string? lastConflictSignature = null;
 
         string? LocalVersion(PluginResult result, string id) =>
             FrameworkRules.OrderVersions(id, result.Available.Where(p => p.Id == id && p.FrameworkPayload).Select(p => p.Version)).FirstOrDefault();
@@ -41,10 +41,14 @@ public partial class MainWindow
                     ? new FrameworkRules.SelectedFramework(package.Id, id, true, package.Version) : null)
                 .Where(s => s?.Framework is not null && FrameworkRules.Find(s.Framework)?.Kind == FrameworkKind.ScriptFramework)
                 .Cast<FrameworkRules.SelectedFramework>().ToArray();
-            var selectedMetamod = plugins.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
-            metamodVersion = selectedMetamod is not null && plugins.Available.Any(p => p.Id == "metamod" && p.Version == selectedMetamod.Version && p.FrameworkPayload)
-                ? selectedMetamod.Version : null;
-            var metamod = selectedMetamod;
+            var conflictingIds = activeFrameworks.Where(active => activeFrameworks.Any(other => other.Id != active.Id &&
+                    !FrameworkRules.SupportsCoexistence(active.Id, other.Id)))
+                .Select(active => active.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+            var conflictSignature = string.Join("|", conflictingIds);
+            if (conflictingIds.Length > 0 && conflictSignature != lastConflictSignature)
+                ShowInstanceNotification("框架组合冲突", string.Join("、", conflictingIds.Select(id => FrameworkRules.Find(id)?.DisplayName ?? id)), ToastKind.Warning);
+            lastConflictSignature = conflictSignature;
+            var metamod = plugins.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
             var scriptSummary = activeFrameworks.Length == 0 ? "脚本框架：未启用" : "脚本框架：" + string.Join("、", activeFrameworks.Select(f =>
                 (FrameworkRules.Find(f.Framework)?.DisplayName ?? f.Framework) + "（" + f.Version + "）"));
             currentText.Text = (metamod is null ? "基础框架：Metamod:Source 未启用" : "基础框架：Metamod:Source " + metamod.Version + "（已启用）")
@@ -56,10 +60,8 @@ public partial class MainWindow
             {
                 var script = framework.Kind == FrameworkKind.ScriptFramework;
                 var localInstalled = LocalVersion(plugins, framework.Id);
-                var selectedVersion = plugins.Selected.FirstOrDefault(s => s.Id == framework.Id && s.Enabled)?.Version;
-                var candidateVersion = selectedVersion ?? localInstalled;
                 var incompatible = script && activeFrameworks.Any(active => active.Id != framework.Id &&
-                    !FrameworkRules.SupportsCoexistence(active.Id, active.Version ?? "", framework.Id, candidateVersion ?? "", metamodVersion));
+                    !FrameworkRules.SupportsCoexistence(active.Id, framework.Id));
                 var stateText = new TextBlock { Text = framework.Installable ? "更新检测中…" : "手动导入（不在内置安装目录）", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 var note = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
                 var download = new TKCode.Arc.Button { Content = framework.Installable ? "检测中" : "手动", Variant = ButtonVariant.Secondary, IsEnabled = false };
@@ -95,10 +97,7 @@ public partial class MainWindow
                                 .Select(s => latest.Available.FirstOrDefault(p => p.Id == s.Id && p.Version == s.Version) is { FrameworkPayload: true, Framework: { } id } package
                                     ? new FrameworkRules.SelectedFramework(package.Id, id, true, package.Version) : null)
                                 .FirstOrDefault(s => s?.Framework is not null && FrameworkRules.Find(s.Framework)?.Kind == FrameworkKind.ScriptFramework);
-                            var selectedBase = latest.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
-                            var baseVersion = selectedBase is not null && latest.Available.Any(p => p.Id == "metamod" && p.Version == selectedBase.Version && p.FrameworkPayload)
-                                ? selectedBase.Version : null;
-                            if (companion is not null && !FrameworkRules.SupportsCoexistence(companion.Id, companion.Version ?? "", framework.Id, result.Version, baseVersion))
+                            if (companion is not null && !FrameworkRules.SupportsCoexistence(companion.Id, framework.Id))
                                 text += " 当前预设保留现有框架组合。";
                             else
                             {
@@ -144,6 +143,8 @@ public partial class MainWindow
                         await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, plugins.Hash, choice.Selections));
                         status.Text = "已更新当前预设框架，下次部署生效。"
                             + (choice.Warnings.Length > 0 ? " " + string.Join("；", choice.Warnings) : "");
+                        if (choice.Warnings.Length > 0)
+                            ShowInstanceNotification("框架冲突已处理", string.Join("；", choice.Warnings), ToastKind.Warning);
                         await Refresh();
                     }
                     catch (Exception e) { status.Text = e.Message; }

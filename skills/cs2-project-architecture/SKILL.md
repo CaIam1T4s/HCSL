@@ -59,8 +59,6 @@ HOST 已接入已有实例选择、真实状态、启动/停服/恢复确认、�
 | `src/HCSL.Frontend` | 不依赖界面框架的本机 IPC 客户端与共享工具任务展示状态 |
 | `src/HCSL.Contracts` | 前端与宿主间的版本化 IPC 请求、响应和事件；不含具体服务实现 |
 | `src/HCSL.Daemon` | 本机宿主入口、IPC、进程生命周期和后台任务 |
-| `plugins/HCSL.AccessControl` | 独立构建的 CounterStrikeSharp 参赛授权插件 |
-| `services/HCSL.Identity` | 后续独立部署的 Steam 身份认证服务 |
 | `tests` | 领域、应用和集成测试，按实际功能增加 |
 | `docs/ui`、`build` | 界面设计文档、Windows/Linux 打包脚本 |
 

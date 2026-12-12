@@ -310,9 +310,6 @@ public sealed partial class RuntimeDeploymentService : IRuntimeDeploymentService
         }
         else if (state is not { FormatVersion: 1, AppId: 730, Status: "Ready" } || string.IsNullOrWhiteSpace(state.BuildId))
             throw new DeploymentException("HCSL-DEPLOY-INSTALL-STATE", "Ready installation must have a valid BuildId before deployment.");
-        if (pluginSet.Packages.Count(package => package.FrameworkPayload &&
-                FrameworkRules.Find(package.Framework)?.Kind == FrameworkKind.ScriptFramework) > 1 && state.BuildId != "26879581")
-            throw new DeploymentException("HCSL-DEPLOY-FRAMEWORK-BUILD", "多框架组合仅在 CS2 构建 26879581 上通过验证。");
         var activeBaseline = ActiveBaseline(l, state.BuildId!);
         if (state.BuildId != activeBaseline.BuildId)
             throw new DeploymentException("HCSL-DEPLOY-BASELINE", "Ready installation must match the verified deployment baseline. Update the baseline after a new game build.");

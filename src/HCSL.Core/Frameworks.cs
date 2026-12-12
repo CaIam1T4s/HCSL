@@ -150,22 +150,14 @@ public static class FrameworkRules
 
     public static bool IsBase(string id) => string.Equals(id, "metamod", StringComparison.Ordinal);
 
-    public static bool IsCoexistenceCandidate(string? left, string? right) => OperatingSystem.IsLinux() &&
-        (left == "counterstrikesharp" && right is "swiftlys2" or "source2mod" ||
-         right == "counterstrikesharp" && left is "swiftlys2" or "source2mod");
+    public static bool IsCoexistenceCandidate(string? left, string? right) =>
+        left == "counterstrikesharp" && right is "swiftlys2" or "source2mod" ||
+        right == "counterstrikesharp" && left is "swiftlys2" or "source2mod";
 
-    /// <summary>Only release combinations validated together on Linux are selectable.</summary>
-    public static bool SupportsCoexistence(string left, string leftVersion, string right, string rightVersion, string? metamodVersion)
-    {
-        if (!IsCoexistenceCandidate(left, right) || metamodVersion != "2.0.0-dev+1491") return false;
-        var cssVersion = left == "counterstrikesharp" ? leftVersion : rightVersion;
-        var companion = left == "counterstrikesharp" ? right : left;
-        var companionVersion = left == "counterstrikesharp" ? rightVersion : leftVersion;
-        return cssVersion == "1.0.381" &&
-            (companion == "swiftlys2" && companionVersion == "1.5.4" || companion == "source2mod" && companionVersion == "1.0.66");
-    }
+    /// <summary>Allowlisted framework pairs are selectable regardless of package version; runtime acceptance is tracked separately.</summary>
+    public static bool SupportsCoexistence(string? left, string? right) => IsCoexistenceCandidate(left, right);
 
-    /// <summary>True for scripting pairs outside the Linux coexistence allowlist.</summary>
+    /// <summary>True for scripting pairs outside the coexistence allowlist.</summary>
     public static bool Conflicts(string? left, string? right)
     {
         if (left is null || right is null || left == right) return false;
@@ -384,7 +376,7 @@ public static class FrameworkRules
     }
 
     /// <summary>
-    /// Reject unverified scripting combinations and scripting packages without their framework/base.
+    /// Reject unsupported scripting pairs and scripting packages without their framework/base.
     /// Base Metamod and unknown native plugins impose no extra requirement.
     /// </summary>
     public static void ValidateSelections(IEnumerable<SelectedFramework> enabled)
@@ -395,13 +387,9 @@ public static class FrameworkRules
             .Where(f => Find(f)?.Kind == FrameworkKind.ScriptFramework)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        if (scripts.Length > 1 && !(scripts.Length == 2 && IsCoexistenceCandidate(scripts[0], scripts[1]) &&
-            HasVersion("metamod", "2.0.0-dev+1491") && HasVersion("counterstrikesharp", "1.0.381") &&
-            (scripts.Contains("swiftlys2") ? HasVersion("swiftlys2", "1.5.4") : HasVersion("source2mod", "1.0.66"))))
+        if (scripts.Length > 1 && !(scripts.Length == 2 && SupportsCoexistence(scripts[0], scripts[1])))
             throw new InstanceException("HCSL-PLUGIN-FRAMEWORK-CONFLICT",
-                "多框架仅支持 Linux：Metamod 2.0.0-dev+1491、CounterStrikeSharp 1.0.381，另加 SwiftlyS2 1.5.4 或 Source2Mod 1.0.66。");
-
-        bool HasVersion(string id, string version) => selected.Any(x => x.Id == id && x.Framework == id && x.IsFrameworkPackage && x.Version == version);
+                "多框架仅允许 CounterStrikeSharp 搭配 SwiftlyS2 或 Source2Mod，且需启用 Metamod；框架包版本不限。");
         foreach (var script in scripts)
         {
             if (!selected.Any(x => string.Equals(x.Id, script, StringComparison.Ordinal) && x.IsFrameworkPackage))

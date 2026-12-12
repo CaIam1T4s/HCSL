@@ -631,7 +631,7 @@ try
         File.Delete(Path.Combine(workspace.LibraryRoot, "plugin-packages", "metamod", "1.0.0", "plugin.json"));
         Reject("HCSL-DEPLOY-PLUGINS", () => service.Plan(workspace, Options(first)));
     });
-    Test("deployment rejects conflicting scripting frameworks", () =>
+    Test("deployment accepts framework pairs without pinning package versions or CS2 build IDs", () =>
     {
         var presetId = first.Definition!.SelectedPresetId;
         void Package(string id, string version, string relative)
@@ -644,10 +644,23 @@ try
         Package("metamod", "1.0.0", "csgo/addons/metamod/bin/linuxsteamrt64/metamod.2.cs2.so");
         Package("counterstrikesharp", "1.0.0", "csgo/addons/counterstrikesharp/bin/linuxsteamrt64/counterstrikesharp.so");
         Package("source2mod", "1.0.0", "csgo/addons/source2mod/bin/linuxsteamrt64/source2mod.so");
+        Package("swiftlys2", "1.0.0", "csgo/addons/swiftlys2/bin/linuxsteamrt64/swiftlys2.so");
         var file = Path.Combine(Preset(first), "plugins.json");
         File.WriteAllText(file, "{\"FormatVersion\":1,\"Revision\":1,\"Plugins\":["
             + "{\"Id\":\"metamod\",\"Version\":\"1.0.0\",\"Enabled\":true},"
             + "{\"Id\":\"counterstrikesharp\",\"Version\":\"1.0.0\",\"Enabled\":true},"
+            + "{\"Id\":\"source2mod\",\"Version\":\"1.0.0\",\"Enabled\":true}]}");
+        Check(service.Plan(workspace, Options(first)).PluginSetHash is not null,
+            "Valid CSS + Source2Mod selection failed to plan on the fixture CS2 build.");
+        File.WriteAllText(file, "{\"FormatVersion\":1,\"Revision\":1,\"Plugins\":["
+            + "{\"Id\":\"metamod\",\"Version\":\"1.0.0\",\"Enabled\":true},"
+            + "{\"Id\":\"counterstrikesharp\",\"Version\":\"1.0.0\",\"Enabled\":true},"
+            + "{\"Id\":\"swiftlys2\",\"Version\":\"1.0.0\",\"Enabled\":true}]}");
+        Check(service.Plan(workspace, Options(first)).PluginSetHash is not null,
+            "Valid CSS + SwiftlyS2 selection failed to plan on the fixture CS2 build.");
+        File.WriteAllText(file, "{\"FormatVersion\":1,\"Revision\":1,\"Plugins\":["
+            + "{\"Id\":\"metamod\",\"Version\":\"1.0.0\",\"Enabled\":true},"
+            + "{\"Id\":\"swiftlys2\",\"Version\":\"1.0.0\",\"Enabled\":true},"
             + "{\"Id\":\"source2mod\",\"Version\":\"1.0.0\",\"Enabled\":true}]}");
         Reject("HCSL-PLUGIN-FRAMEWORK-CONFLICT", () => service.Plan(workspace, Options(first)));
         File.WriteAllText(file, "{\"FormatVersion\":1,\"Revision\":1,\"Plugins\":["
