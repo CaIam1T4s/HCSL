@@ -16,11 +16,12 @@ public partial class InstanceContentPage : UserControl
     public sealed record Row(FrameworkDefinition Framework, string Name, string State, string? PresetVersion)
     {
         public bool CanDisable => PresetVersion is not null;
-        public bool CanOpen => Framework.Requires is null;
+        public bool CanOpen => true;
     }
     private HostServerController? observed;
     private bool loading, opening;
     private (Guid Instance, Guid Preset)? loaded;
+    private (Guid Instance, Guid Preset)? rendered;
 
     public InstanceContentPage()
     {
@@ -67,8 +68,9 @@ public partial class InstanceContentPage : UserControl
         var key = (scope.Instance.Id, scope.Preset.Id);
         if (loaded == key) return;
         loading = true;
+        var clearPrevious = rendered != key;
         loaded = key;
-        Frameworks.ItemsSource = null;
+        if (clearPrevious) Frameworks.ItemsSource = null;
         try
         {
             var plugins = await scope.Model.PluginsAsync(new(PluginAction.List, key.Item1, key.Item2, FrameworkOverviewOnly: true));
@@ -84,6 +86,7 @@ public partial class InstanceContentPage : UserControl
                     state += " · 依赖 " + (FrameworkRules.Find(framework.Requires)?.DisplayName ?? framework.Requires);
                 return new Row(framework, framework.DisplayName, state, version);
             }).ToArray();
+            rendered = key;
         }
         catch (IOException e)
         {
@@ -105,7 +108,7 @@ public partial class InstanceContentPage : UserControl
         try
         {
             if (!scope.Model.CanEditPlugins) throw new IOException("请停止服务器并等待当前操作完成后再停用框架。");
-            var current = await scope.Model.PluginsAsync(new(PluginAction.List, scope.Instance.Id, scope.Preset.Id, PackageMetadataOnly: true));
+            var current = await scope.Model.PluginsAsync(new(PluginAction.List, scope.Instance.Id, scope.Preset.Id, FrameworkOverviewOnly: true));
             var selected = current.Selected.FirstOrDefault(p => p.Id == row.Framework.Id && p.Enabled);
             if (selected?.Version != row.PresetVersion || Scope() != scope) return;
             var disabled = new HashSet<string>(StringComparer.Ordinal) { row.Framework.Id };
@@ -129,7 +132,9 @@ public partial class InstanceContentPage : UserControl
             if (Scope() != scope) return;
             var next = current.Selected.Select(p => new PluginSelection(p.Id, p.Version, p.Enabled && !disabled.Contains(p.Id))).ToArray();
             await scope.Model.PluginsAsync(new(PluginAction.Save, scope.Instance.Id, scope.Preset.Id,
-                scope.Instance.Revision, current.Hash, next, PackageMetadataOnly: true));
+                scope.Instance.Revision, current.Hash, next, PackageMetadataOnly: true, SelectionOnly: true));
+            if (dependents.Count > 0)
+                owner.ShowInstanceNotification("框架依赖已一并停用", string.Join("、", dependents.Select(p => p.Name ?? p.Id)), ToastKind.Warning);
         }
         catch (Exception ex) when (ex is IOException or InstanceException)
         { owner.ShowInstanceNotification("无法停用框架", ex.Message); }

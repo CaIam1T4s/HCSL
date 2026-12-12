@@ -164,13 +164,18 @@ public sealed partial class LocalPluginStore : IPluginStore
             var metadata = FrameworkMetadata(packagesRoot, manifest);
             return Result(manifest, hash, metadata, [], metadata.Length);
         }
-        var (available, rejected) = Catalog(packagesRoot, metadataOnly: c.PackageMetadataOnly || c.Action == PluginAction.Save);
+        if (c.Action == PluginAction.Save)
+        {
+            if (entry.Definition.Revision != c.InstanceRevision)
+                throw new InstanceException("HCSL-INSTANCE-STALE", "Instance revision changed. Refresh before editing plugins.");
+            PluginRules.Validate(c.Plugins);
+        }
+        var (available, rejected) = c.Action == PluginAction.Save && c.SelectionOnly
+            ? CatalogSelected(packagesRoot, c.Plugins)
+            : Catalog(packagesRoot, metadataOnly: c.PackageMetadataOnly || c.Action == PluginAction.Save);
         var ordered = available.OrderBy(p => p.Id, StringComparer.Ordinal).ThenBy(p => p.Version, StringComparer.Ordinal).ToArray();
         var listed = ordered.Length > PluginRules.MaxListedPackages ? ordered[..PluginRules.MaxListedPackages] : ordered;
         if (c.Action == PluginAction.List) return Result(manifest, hash, listed, rejected, ordered.Length);
-        if (entry.Definition.Revision != c.InstanceRevision)
-            throw new InstanceException("HCSL-INSTANCE-STALE", "Instance revision changed. Refresh before editing plugins.");
-        PluginRules.Validate(c.Plugins);
         var next = c.Plugins ?? [];
         foreach (var plugin in next.Where(p => p.Enabled))
             if (!ordered.Any(p => p.Id == plugin.Id && p.Version == plugin.Version))
@@ -246,8 +251,33 @@ public sealed partial class LocalPluginStore : IPluginStore
                 catch (Exception e) when (e is InstanceException or IOException or UnauthorizedAccessException or JsonException) { }
             }
         }
-        return [.. result];
+        foreach (var selection in manifest.Plugins.Where(p => p.Enabled && FrameworkRules.Find(p.Id) is null))
+        {
+            try { result.Add(PackageInfo(LoadPackage(packagesRoot, selection.Id, selection.Version, metadataOnly: true))); }
+            catch (Exception e) when (e is InstanceException or WorkspaceException or IOException or UnauthorizedAccessException or JsonException) { }
+        }
+        return result.DistinctBy(package => (package.Id, package.Version)).ToArray();
     }
+
+    private static (PluginPackageInfo[] Available, PluginPackageRejection[] Rejected) CatalogSelected(
+        string packagesRoot, PluginSelection[]? selections)
+    {
+        var available = new List<PluginPackageInfo>();
+        var rejected = new List<PluginPackageRejection>();
+        foreach (var selection in (selections ?? []).Where(selection => selection.Enabled))
+        {
+            try { available.Add(PackageInfo(LoadPackage(packagesRoot, selection.Id, selection.Version, metadataOnly: true))); }
+            catch (InstanceException e) { rejected.Add(new(selection.Id, selection.Version, e.Code)); }
+            catch (WorkspaceException e) { rejected.Add(new(selection.Id, selection.Version, e.Code)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or OverflowException)
+            { rejected.Add(new(selection.Id, selection.Version, "HCSL-PLUGIN-IO")); }
+        }
+        return (available.ToArray(), rejected.ToArray());
+    }
+
+    private static PluginPackageInfo PackageInfo(Package package) => new(package.Id, package.Name, package.Version,
+        package.Hash, package.Files.Length, package.Bytes, package.Framework, package.FrameworkPayload,
+        FrameworkRules.CategoryFor(package.Framework, package.FrameworkPayload));
 
     private static (PluginPackageInfo[] Available, PluginPackageRejection[] Rejected) Catalog(string packagesRoot, bool metadataOnly)
     {

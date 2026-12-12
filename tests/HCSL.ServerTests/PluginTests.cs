@@ -95,7 +95,7 @@ public static class PluginTests
                 Enumerable.Range(0, 40).Select(i => new PluginPackageInfo("plugin-" + i, new string('n', 100), "1.0.0", new string('a', 64), 4096, long.MaxValue)).ToArray(),
                 Enumerable.Range(0, 32).Select(i => new PluginSelectionInfo("plugin-" + i, new string('n', 100), "1.0.0", true, true)).ToArray(), 1, new string('a', 64))));
             Check(JsonSerializer.SerializeToUtf8Bytes(frame).Length < LocalProtocol.MaxFrameBytes - 1024, "Worst-case plugin frame too large.");
-            // Framework gate: one scripting framework per preset, and its base/loader must be selected.
+            // Framework gate: allow supported pairs across versions, reject unsupported pairs and missing dependencies.
             void FrameworkPackage(string id, string version, string relative)
             {
                 var dir = Path.Combine(workspace.LibraryRoot, "plugin-packages", id, version);
@@ -105,12 +105,18 @@ public static class PluginTests
             }
             FrameworkPackage("counterstrikesharp", "1.0.0", "csgo/addons/counterstrikesharp/bin/linuxsteamrt64/counterstrikesharp.so");
             FrameworkPackage("source2mod", "1.0.0", "csgo/addons/source2mod/bin/linuxsteamrt64/source2mod.so");
+            FrameworkPackage("swiftlys2", "1.5.3", "csgo/addons/swiftlys2/bin/linuxsteamrt64/swiftlys2.so");
             FrameworkPackage("matchzy", "0.9.2", "csgo/addons/counterstrikesharp/plugins/MatchZy/MatchZy.dll");
             var gateRevision = instances.Execute(workspace, new(InstanceAction.List)).Instances.Single(x => x.Id == d.Id).Definition!.Revision;
             var gateBase = store.Execute(workspace, Read());
             var metamodSelection = gateBase.Selected.Where(s => s.Id == "metamod").Select(s => new PluginSelection(s.Id, s.Version, s.Enabled)).ToArray();
+            var paired = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, gateBase.Hash,
+                [.. metamodSelection, new("counterstrikesharp", "1.0.0"), new("source2mod", "1.0.0")]));
+            Check(paired.Selected.Count(s => s.Enabled) == 3 && store.Execute(workspace, Read()).Hash == paired.Hash,
+                "Version-independent framework pair was not saved and read back.");
+            gateBase = store.Execute(workspace, Read());
             Reject(() => store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, gateBase.Hash,
-                [.. metamodSelection, new("counterstrikesharp", "1.0.0"), new("source2mod", "1.0.0")])), "HCSL-PLUGIN-FRAMEWORK-CONFLICT");
+                [.. metamodSelection, new("swiftlys2", "1.5.3"), new("source2mod", "1.0.0")])), "HCSL-PLUGIN-FRAMEWORK-CONFLICT");
             Reject(() => store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, gateBase.Hash,
                 [.. metamodSelection, new("matchzy", "0.9.2")])), "HCSL-PLUGIN-FRAMEWORK-MISSING");
             Reject(() => store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, gateBase.Hash,
@@ -118,7 +124,19 @@ public static class PluginTests
             var cssSelection = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, gateBase.Hash,
                 [.. metamodSelection, new("counterstrikesharp", "1.0.0"), new("matchzy", "0.9.2")]));
             Check(cssSelection.Selected.Length == 3, "CSSharp selection with its plugin was rejected.");
-            var s2mSelection = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, cssSelection.Hash,
+            var frameworkOverview = store.Execute(workspace, new(PluginAction.List, d.Id, p.Id, FrameworkOverviewOnly: true));
+            Check(frameworkOverview.Available.Any(a => a.Id == "matchzy" && a.Framework == "counterstrikesharp"),
+                "Framework overview omitted the enabled plugin dependency metadata.");
+            var irrelevant = Path.Combine(workspace.LibraryRoot, "plugin-packages", "unused-invalid", "1.0.0");
+            Directory.CreateDirectory(Path.Combine(irrelevant, "files"));
+            File.WriteAllText(Path.Combine(irrelevant, "plugin.json"), "{\"FormatVersion\":1}");
+            var selectionOnly = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, cssSelection.Hash,
+                [.. cssSelection.Selected.Select(s => new PluginSelection(s.Id, s.Version, s.Enabled))],
+                PackageMetadataOnly: true, SelectionOnly: true));
+            Check(selectionOnly.Available.Length == 3 && selectionOnly.Selected.All(s => s.Available) && selectionOnly.Rejected is { Length: 0 },
+                "Selection-only save failed to validate enabled packages without scanning unrelated releases.");
+            Directory.Delete(Path.Combine(workspace.LibraryRoot, "plugin-packages", "unused-invalid"), true);
+            var s2mSelection = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, selectionOnly.Hash,
                 [.. metamodSelection, new("source2mod", "1.0.0")]));
             Check(s2mSelection.Selected.Length == 2, "Source2Mod selection with Metamod was rejected.");
             var disabledConflict = store.Execute(workspace, new(PluginAction.Save, d.Id, p.Id, gateRevision, s2mSelection.Hash,
