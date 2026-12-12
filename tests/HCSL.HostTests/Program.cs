@@ -1282,6 +1282,7 @@ sealed class FakeDaemon : IDaemonClient
     public int Deploys;
     public int RecoverDeployments;
     public bool IncludeWorkshopCollection;
+    public bool EmptyWorkshopCollection;
     public int PlanDeployments;
     public string DeployCode = "HCSL-SERVER-DEPLOYED";
     public bool CfgRunIdentity;
@@ -1354,7 +1355,7 @@ sealed class FakeDaemon : IDaemonClient
                 [new ServerMapTarget(ServerMapKind.Standard, "de_dust2")]);
             MapPoolRecord[] pools = IncludeWorkshopCollection
                 ? [pool, new(Guid.Parse("22222222-2222-2222-2222-222222222222"), "Maps by Ose",
-                    [new(ServerMapKind.WorkshopCollection, "3503819307")], [new("12345", "aim_treeni")])]
+                    [new(ServerMapKind.WorkshopCollection, "3503819307")], EmptyWorkshopCollection ? [] : [new("12345", "aim_treeni")])]
                 : [pool];
             var library = new MapPoolLibraryResult(new(1, 2, pools, new Dictionary<Guid, Guid>()), "library-hash");
             return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true,
@@ -1367,7 +1368,8 @@ sealed class FakeDaemon : IDaemonClient
                 new MapCatalogEntry("de_dust2", MapCatalogSource.Standard, null),
                 new MapCatalogEntry("de_mirage", MapCatalogSource.Standard, null),
                 new MapCatalogEntry("Workshop #3070244462", MapCatalogSource.Workshop, "3070244462", 1024),
-                new MapCatalogEntry("Workshop #3120456789", MapCatalogSource.Workshop, "3120456789", 0, null, Incomplete: true)
+                new MapCatalogEntry("Workshop #3120456789", MapCatalogSource.Workshop, "3120456789", 0, null, Incomplete: true),
+                new MapCatalogEntry("third_party", MapCatalogSource.Custom, null, 512)
             ], "fake catalog");
             return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true, MapCatalogResultJson: JsonSerializer.Serialize(catalog)));
         }
