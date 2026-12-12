@@ -16,7 +16,9 @@ public partial class InstanceAdminsPage : UserControl
     public sealed record AdminRow(string DisplayName, string SteamId, string Groups);
 
     private HostServerController? subscribed;
-    private bool operating, loaded, loading;
+    private bool operating, loaded, loading, reloadAfterLoad;
+    private string? query;
+    private CancellationTokenSource? searchDelay;
     private AdminListSnapshot? snapshot;
     private HostServerController? Model => (DataContext as ShellViewModel)?.Servers;
     private MainWindow? Owner => TopLevel.GetTopLevel(this) as MainWindow;
@@ -28,7 +30,12 @@ public partial class InstanceAdminsPage : UserControl
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible && !loaded) _ = LoadAsync(); };
-        Filters.PropertyChanged += (_, e) => { if (e.Property.Name == nameof(FilterToolbar.SearchText)) RenderRows(); };
+        Filters.PropertyChanged += (_, e) =>
+        {
+            if (e.Property.Name != nameof(FilterToolbar.SearchText)) return;
+            RenderRows();
+            ScheduleSearch();
+        };
     }
 
     private void Subscribe()
@@ -68,9 +75,22 @@ public partial class InstanceAdminsPage : UserControl
         return m.Selected?.Entry.Presets.FirstOrDefault(p => p.Id == id);
     }
 
+    private async void ScheduleSearch()
+    {
+        searchDelay?.Cancel();
+        searchDelay?.Dispose();
+        searchDelay = new CancellationTokenSource();
+        var token = searchDelay.Token;
+        try { await Task.Delay(250, token); }
+        catch (OperationCanceledException) { return; }
+        query = string.IsNullOrWhiteSpace(Filters.SearchText) ? null : Filters.SearchText.Trim();
+        loaded = false;
+        await LoadAsync();
+    }
+
     private async Task LoadAsync()
     {
-        if (loading) return;
+        if (loading) { reloadAfterLoad = true; return; }
         if (Model is not { } m || m.Selected?.Entry.Definition is not { } definition || !m.Server.Connected || operating) return;
         if (ScopedPreset(definition) is not { } preset) return;
         loading = true;
@@ -78,14 +98,23 @@ public partial class InstanceAdminsPage : UserControl
         loadedKey = (definition.Id, preset.Id);
         try
         {
-            var result = await m.AdminsAsync(definition.Id, preset.Id);
+            var result = await m.AdminsAsync(definition.Id, preset.Id, query: query);
             snapshot = result.Snapshot;
             RenderRows();
             SourceText.Text = snapshot.SourceName + (snapshot.Writable ? "" : " · 只读")
                 + " · " + preset.Name;
         }
         catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
-        finally { loading = false; Update(); }
+        finally
+        {
+            loading = false;
+            Update();
+            if (reloadAfterLoad)
+            {
+                reloadAfterLoad = false;
+                Dispatcher.UIThread.Post(() => _ = LoadAsync());
+            }
+        }
     }
 
     private void Update()
