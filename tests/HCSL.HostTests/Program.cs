@@ -838,16 +838,22 @@ if (only is null or "admins")
 // 管理员 belongs to a preset: the preset scope owns it, and the row hides when the preset has no admin framework.
 var shellForAdmins = (ShellViewModel)owner.DataContext!;
 shellForAdmins.OpenPresetScope(firstPreset.Id); Layout();
-daemon.AdminUnavailable = true;
 ((MainWindow)owner).RefreshAdminAvailability();
 for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
 var presetSidebar = owner.FindControl<TKCode.Arc.Sidebar>("PresetSidebar")!;
 var adminItem = presetSidebar.Sections.SelectMany(s => s.Items).Single(i => i.Key == "admins");
 Check(!adminItem.IsVisible, "The 管理员 section must be hidden when the preset has no admin-capable framework.");
-daemon.AdminUnavailable = false;
+var readsBeforeAvailability = daemon.AdminReads;
+daemon.AdminUnavailable = true;
+daemon.Plugins = daemon.Plugins with
+{
+    Selected = [new("counterstrikesharp", "CounterStrikeSharp", "1.0.0", true, true)]
+};
 ((MainWindow)owner).RefreshAdminAvailability();
 for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
-Check(adminItem.IsVisible, "The 管理员 section must return once an admin-capable framework is enabled.");
+Check(adminItem.IsVisible && daemon.AdminReads == readsBeforeAvailability,
+    "An enabled CSS must expose the admin section without depending on successful admin-file reads.");
+daemon.AdminUnavailable = false;
 var readsBeforeAdminPage = daemon.AdminReads;
 shellForAdmins.SelectPresetSection("admins"); Layout();
 for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
@@ -972,15 +978,15 @@ WaitUntil(() => (pluginBox = owner.GetVisualDescendants().OfType<TKCode.Arc.Chec
     b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "启用 Sample plugin")) is not null);
 var writesBefore = daemon.PluginWrites;
 Check(pluginBox!.IsEffectivelyEnabled, "Stopped test server must allow changing plugins.");
-daemon.AdminUnavailable = true;
-((MainWindow)owner).RefreshAdminAvailability();
 var pluginAdminItem = owner.FindControl<TKCode.Arc.Sidebar>("PresetSidebar")!.Sections
     .SelectMany(section => section.Items).Single(item => item.Key == "admins");
+((MainWindow)owner).RefreshAdminAvailability();
 WaitUntil(() => !pluginAdminItem.IsVisible);
-daemon.AdminUnavailable = false;
+var listsBeforePluginSave = daemon.PluginLists;
 pluginBox.IsChecked = true;
-WaitUntil(() => daemon.PluginWrites == writesBefore + 1 && pluginAdminItem.IsVisible);
-Check(daemon.Plugins.Selected.Single() is { Id: "sample", Enabled: true } && daemon.Queries == pluginQueries,
+WaitUntil(() => daemon.PluginWrites == writesBefore + 1 && daemon.PluginLists > listsBeforePluginSave);
+Check(daemon.Plugins.Selected.Single() is { Id: "sample", Enabled: true } && daemon.Queries == pluginQueries
+    && !pluginAdminItem.IsVisible,
     "Plugin save changed live game state, lost toggle, or failed to refresh admin availability.");
 pluginShell.ExitPresetScope(); Layout();
 Console.WriteLine("PASS gui.plugins.toggle-save-no-console");
@@ -1017,7 +1023,6 @@ Click(owner, "关闭"); PumpUntil(frameworkDialog);
 var frameworkShell = (ShellViewModel)owner.DataContext!;
 frameworkShell.NavigateCommand.Execute("instance");
 frameworkShell.OpenPresetScope(firstPreset.Id); Layout();
-daemon.AdminFromPluginSelection = true;
 owner.RefreshAdminAvailability();
 var frameworkAdminItem = owner.FindControl<TKCode.Arc.Sidebar>("PresetSidebar")!.Sections
     .SelectMany(section => section.Items).Single(item => item.Key == "admins");
@@ -1034,7 +1039,6 @@ Click(owner, "停用");
 WaitUntil(() => !daemon.Plugins.Selected.Any(selection => selection.Id == "counterstrikesharp" && selection.Enabled)
     && !frameworkAdminItem.IsVisible);
 Click(owner, "关闭"); PumpUntil(cssDialog);
-daemon.AdminFromPluginSelection = false;
 Console.WriteLine("PASS gui.frameworks.css-enable-disable-refreshes-admins");
 daemon.Plugins = new(
     [new("metamod", "Metamod", "1.0.0", "hash", 2, 2, "metamod", true),
@@ -1322,10 +1326,9 @@ sealed class FakeDaemon : IDaemonClient
     public int PoolWrites, PoolReads;
     public int AdminReads;
     public bool AdminUnavailable;
-    public bool AdminFromPluginSelection;
     public string StoredPassword = "";
     public bool RejectPoolWrites;
-    public int PluginWrites;
+    public int PluginWrites, PluginLists;
     public int FrameworkInstalls;
     public FrameworkCheckResult FrameworkCheck = new([
         new("metamod", "Metamod:Source", true, true, "2.0.0-dev+1490", "2.0.0-dev+1490", "mmsource-2.0.0-git1490-linux.tar.gz", false, null, null),
@@ -1406,10 +1409,9 @@ sealed class FakeDaemon : IDaemonClient
         {
             var command = JsonSerializer.Deserialize<AdminCommand>(request.AdminJson!)!;
             if (command.Action == AdminAction.List) AdminReads++;
-            if (AdminUnavailable || AdminFromPluginSelection && !Plugins.Selected.Any(selection =>
-                selection.Enabled && selection.Id is "counterstrikesharp" or "source2mod" or "swiftlys2"))
+            if (AdminUnavailable)
                 return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false,
-                    "HCSL-ADMIN-SOURCE", "No enabled framework exposes an admin list."));
+                    "HCSL-ADMIN-SOURCE", "Admin files are unavailable."));
             var adminSnapshot = new AdminListSnapshot("css", "CounterStrikeSharp", true, [], [],
                 [new AdminEntry("76561198000000000", "Admin", ["#hcsl/admin"], [], null, [])], "admin-1", [], null, 1);
             return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true,
@@ -1452,6 +1454,7 @@ sealed class FakeDaemon : IDaemonClient
         if (request.Kind == RequestKind.Plugin)
         {
             var c = JsonSerializer.Deserialize<PluginCommand>(request.PluginJson!)!;
+            if (c.Action == PluginAction.List) PluginLists++;
             if (c.Action == PluginAction.Save)
             {
                 if (!IdleForPresetTests) throw new Exception("Active plugin write admitted by GUI.");

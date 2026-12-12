@@ -54,8 +54,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// The 管理员 section only makes sense when the preset has a framework whose admin list HCSL can read. The probe runs
-    /// once per instance/preset and hides the row (switching away if it was open) when the list is unavailable.
+    /// The 管理员 section is available when the scoped preset enables a framework with an admin source. Keep this probe
+    /// independent from the admin files themselves: a missing or unreadable file should be reported inside the page.
     /// </summary>
     private async Task ProbeAdminAvailabilityAsync()
     {
@@ -65,11 +65,22 @@ public partial class MainWindow
         var key = (definition.Id, presetId);
         if (adminProbe == key) return;
         adminProbe = key;
-        var available = true;
-        try { await m.AdminsAsync(definition.Id, presetId); }
-        catch (IOException) { available = false; }
-        catch (Exception) { return; }
-        ApplyAdminAvailability(available);
+        var generation = ++adminProbeGeneration;
+        try
+        {
+            var plugins = await m.PluginsAsync(new(PluginAction.List, definition.Id, presetId, FrameworkOverviewOnly: true));
+            if (generation != adminProbeGeneration || Servers != m || m.Selected?.Entry.Id != definition.Id
+                || ((DataContext as ShellViewModel)?.ManagedPresetId ?? m.Selected.Entry.Definition?.SelectedPresetId) != presetId)
+                return;
+            var available = plugins.Selected.Any(plugin => plugin.Enabled && plugin.Id is
+                "counterstrikesharp" or "source2mod" or "swiftlys2");
+            ApplyAdminAvailability(available);
+        }
+        catch (Exception error)
+        {
+            if (generation == adminProbeGeneration) adminProbe = null;
+            HCSL.Application.Diagnostics.DiagnosticsLog.Write("admins", "availability probe failed: " + error.Message);
+        }
     }
 
     /// <summary>Called after the plugin list changes, so a newly enabled admin framework shows the section again.</summary>
@@ -91,6 +102,7 @@ public partial class MainWindow
         PresetSidebar.Sections.SelectMany(section => section.Items).FirstOrDefault(item => item.Key == key);
 
     private (Guid Instance, Guid Preset)? adminProbe;
+    private long adminProbeGeneration;
 
     /// <summary>
     /// One dispatcher for the instance sidebar: the 运行 rows are actions, the others are sections. Public so the GUI test
