@@ -13,14 +13,28 @@ public static class WindowsCs2ClientLocator
         return !string.IsNullOrEmpty(runtimeDrive) && string.Equals(runtimeDrive, clientDrive, StringComparison.OrdinalIgnoreCase);
     }
 
-    public static string? Find()
+    public static string? FindSteamRoot()
     {
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
-            var steam = key?.GetValue("SteamPath") as string;
-            if (string.IsNullOrWhiteSpace(steam)) return null;
+            var path = key?.GetValue("SteamPath") as string;
+            return !string.IsNullOrWhiteSpace(path) && Directory.Exists(path) ? Path.GetFullPath(path) : null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    public static string? Find()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            var steam = FindSteamRoot();
+            if (steam is null) return null;
             string? FindIn(string library)
             {
                 if (!Path.IsPathFullyQualified(library)) return null;

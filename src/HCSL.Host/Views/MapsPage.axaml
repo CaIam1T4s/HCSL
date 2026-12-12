@@ -46,9 +46,14 @@
       <arc:FilterToolbar.Fields>
         <arc:FilterField Id="source" Label="来源">
           <arc:FilterField.Options>
-            <arc:FilterOption Value="standard" Label="本地地图"/>
+            <arc:FilterOption Value="standard" Label="内置地图"/>
             <arc:FilterOption Value="preview" Label="预览"/>
             <arc:FilterOption Value="workshop" Label="工坊"/>
+            <arc:FilterOption Value="unknown" Label="未知"/>
+          </arc:FilterField.Options>
+        </arc:FilterField>
+        <arc:FilterField Id="status" Label="状态">
+          <arc:FilterField.Options>
             <arc:FilterOption Value="missing" Label="未下载"/>
           </arc:FilterField.Options>
         </arc:FilterField>

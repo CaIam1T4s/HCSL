@@ -1,7 +1,7 @@
 using System.Globalization;
 namespace HCSL.Core;
 
-public enum ServerMapKind { Standard, Workshop, WorkshopCollection }
+public enum ServerMapKind { Standard, Workshop, WorkshopCollection, Custom }
 public sealed record ServerMapTarget(ServerMapKind Kind, string Value);
 public static class ServerMapRules
 {
@@ -18,6 +18,7 @@ public static class ServerMapRules
         var valid = target.Kind switch
         {
             ServerMapKind.Standard => TryValidateStandard(value),
+            ServerMapKind.Custom => TryValidateStandard(value),
             ServerMapKind.Workshop => WorkshopId(value),
             ServerMapKind.WorkshopCollection => WorkshopId(value),
             _ => false
@@ -58,6 +59,7 @@ public static class ServerMapRules
     {
         ServerMapKind.Workshop => "Workshop #" + target.Value,
         ServerMapKind.WorkshopCollection => "Collection #" + target.Value,
+        ServerMapKind.Custom => "Custom map: " + target.Value,
         _ => target.Value
     };
     public static string ChangeCommand(ServerMapTarget target)
@@ -67,6 +69,7 @@ public static class ServerMapRules
         {
             ServerMapKind.Workshop => "host_workshop_map " + target.Value,
             ServerMapKind.WorkshopCollection => "host_workshop_collection " + target.Value,
+            ServerMapKind.Custom => throw new InstanceException("HCSL-MAP-CUSTOM-SOURCE", "该第三方地图没有可确认的 Workshop ID。请在 Steam Workshop 订阅或登记地图 ID 后再切换，避免其他玩家无法下载地图。"),
             _ => "changelevel " + target.Value
         };
     }

@@ -49,8 +49,8 @@ public static class MapPoolRules
     public static ServerMapTarget Parse(string value)
     {
         var fields = value.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (fields.Length != 2) throw new InstanceException("HCSL-MAPPOOL-INPUT", "Use: standard de_dust2 / workshop 12345 / collection 12345.");
-        var kind = fields[0].ToLowerInvariant() switch { "standard" => ServerMapKind.Standard, "workshop" => ServerMapKind.Workshop, "collection" => ServerMapKind.WorkshopCollection, _ => (ServerMapKind)(-1) };
+        if (fields.Length != 2) throw new InstanceException("HCSL-MAPPOOL-INPUT", "Use: standard de_dust2 / custom third_party_map / workshop 12345 / collection 12345.");
+        var kind = fields[0].ToLowerInvariant() switch { "standard" => ServerMapKind.Standard, "custom" => ServerMapKind.Custom, "workshop" => ServerMapKind.Workshop, "collection" => ServerMapKind.WorkshopCollection, _ => (ServerMapKind)(-1) };
         var target = new ServerMapTarget(kind, fields[1]); ServerMapRules.Validate(target); return target;
     }
 }

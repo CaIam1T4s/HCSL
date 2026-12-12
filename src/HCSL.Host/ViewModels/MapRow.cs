@@ -38,34 +38,48 @@ public sealed class MapRow : INotifyPropertyChanged
     }
 
     public string Key => Entry.Key;
-    public ServerMapTarget Target => Entry.Source == MapCatalogSource.Workshop
-        ? new(ServerMapKind.Workshop, Entry.WorkshopId!)
-        : new(ServerMapKind.Standard, Entry.Name);
+    public ServerMapTarget Target => Entry.Source switch
+    {
+        MapCatalogSource.Workshop => new(ServerMapKind.Workshop, Entry.WorkshopId!),
+        MapCatalogSource.Custom => new(ServerMapKind.Custom, Entry.Name),
+        _ => new(ServerMapKind.Standard, Entry.Name)
+    };
     public IReadOnlyList<PresenceStackViewer> Pools => pools;
     public string PoolText => poolName ?? "";
 
-    /// <summary>The filter chip this row answers: built-in, official preview, Workshop or not downloaded.</summary>
+    /// <summary>Stable source key consumed by the source filter.</summary>
     public string FilterSource => Entry.Source switch
     {
         MapCatalogSource.Preview => "preview",
-        MapCatalogSource.Workshop => Entry.Incomplete ? "missing" : "workshop",
+        MapCatalogSource.Workshop => "workshop",
+        MapCatalogSource.Custom => "unknown",
         _ => "standard"
+    };
+
+    public string SourceFilterText => Entry.Source switch
+    {
+        MapCatalogSource.Preview => "预览",
+        MapCatalogSource.Workshop => "工坊",
+        MapCatalogSource.Custom => "未知",
+        _ => "内置地图"
     };
 
     public string SourceText => Entry.Source switch
     {
         MapCatalogSource.Preview => "预览",
         MapCatalogSource.Workshop => Entry.Incomplete ? "未下载" : "工坊",
-        _ => "本地地图"
+        MapCatalogSource.Custom => "未知",
+        _ => "内置地图"
     };
 
-    /// <summary>Both spellings a source chip may carry: the option value and its label.</summary>
-    public IReadOnlyList<string> SourceFilterValues => [FilterSource, SourceText];
+    /// <summary>The source key and source option text accepted from FilterToolbar chips.</summary>
+    public IReadOnlyList<string> SourceFilterValues => [FilterSource, SourceFilterText];
 
     public BadgeTone SourceTone => Entry.Source switch
     {
         MapCatalogSource.Preview => BadgeTone.Neutral,
         MapCatalogSource.Workshop => Entry.Incomplete ? BadgeTone.Neutral : BadgeTone.Info,
+        MapCatalogSource.Custom => BadgeTone.Warning,
         _ => BadgeTone.Success
     };
 

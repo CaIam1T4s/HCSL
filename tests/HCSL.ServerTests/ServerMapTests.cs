@@ -136,6 +136,16 @@ public static class ServerMapTests
             runtime.Events.Report(new(ServerState.Running, "HCSL-SERVER-MAP-READY", Map: "workshop/12345/arena", MapProgress: new(ServerMapPhase.Ready)));
             var ready = JsonSerializer.Deserialize<ServerSnapshot>(JsonSerializer.Serialize(operations.Snapshot()))!;
             Check(ready.MapLoaded && ready.Map == "workshop/12345/arena" && ready.MapProgress?.Phase == ServerMapPhase.Ready, "Actual map/progress lost across daemon status/JSON.");
+            runtime.Events.Report(new(ServerState.LoadingMap, "HCSL-SERVER-MAP-LOADING", Preset: ready.Preset,
+                MapProgress: new(ServerMapPhase.Loading)));
+            var switching = operations.Snapshot();
+            Check(switching.State == ServerState.LoadingMap && !switching.MapLoaded && switching.Map is null,
+                "A live map transition retained the ready map state.");
+            runtime.Events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: "workshop/67890/arena",
+                Preset: ready.Preset, MapProgress: new(ServerMapPhase.Ready)));
+            var switched = operations.Snapshot();
+            Check(switched.State == ServerState.Running && switched.MapLoaded && switched.Map == "workshop/67890/arena",
+                "Map transition did not restore running state for player queries.");
         }
         Console.WriteLine("PASS maps.rules-legacy-json-persistence-copy-arguments-download-evidence-map-transition-run-binding-no-optimism-no-retry");
     }

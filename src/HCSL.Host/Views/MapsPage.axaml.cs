@@ -202,9 +202,11 @@ public sealed partial class MapsPage : UserControl
         var pools = snapshot?.Library.Pools ?? [];
         ClearSelection(this, new RoutedEventArgs());
         allRows.Clear();
+        customMapNames.Clear();
+        customMapNames.UnionWith(catalog.Entries.Where(entry => entry.Source == MapCatalogSource.Custom).Select(entry => entry.Name));
         foreach (var entry in catalog.Entries)
         {
-            var names = pools.Where(p => p.Maps.Any(m => MapCatalogRules.KeyOf(m) == entry.Key))
+            var names = pools.Where(p => p.Maps.Any(m => PoolKey(m) == entry.Key))
                 .Select(p => p.Name).ToArray();
             var row = new MapRow(entry, names);
             row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MapRow.IsSelected)) Choose(row); };
@@ -214,14 +216,17 @@ public sealed partial class MapsPage : UserControl
         // A pool can hold a map the catalog does not offer yet (a removed vanity pack, a Workshop id that never
         // downloaded). Show it anyway, so filtering a pool never yields "no maps" for maps that are in it.
         var known = allRows.Select(r => r.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var orphaned = pools.SelectMany(p => p.Maps).Where(m => m.Kind != ServerMapKind.WorkshopCollection && !known.Contains(MapCatalogRules.KeyOf(m))).ToArray();
+        var orphaned = pools.SelectMany(p => p.Maps).Where(m => m.Kind != ServerMapKind.WorkshopCollection && !known.Contains(PoolKey(m))).ToArray();
         foreach (var target in orphaned)
         {
-            if (!known.Add(MapCatalogRules.KeyOf(target))) continue;
-            var entry = target.Kind == ServerMapKind.Standard
-                ? new MapCatalogEntry(target.Value, MapCatalogSource.Standard, null)
-                : new MapCatalogEntry("Workshop #" + target.Value, MapCatalogSource.Workshop, target.Value, Incomplete: true);
-            var names = pools.Where(p => p.Maps.Any(m => MapCatalogRules.KeyOf(m) == entry.Key)).Select(p => p.Name).ToArray();
+            if (!known.Add(PoolKey(target))) continue;
+            var entry = target.Kind switch
+            {
+                ServerMapKind.Standard => new MapCatalogEntry(target.Value, MapCatalogSource.Standard, null),
+                ServerMapKind.Custom => new MapCatalogEntry(target.Value, MapCatalogSource.Custom, null),
+                _ => new MapCatalogEntry("Workshop #" + target.Value, MapCatalogSource.Workshop, target.Value, Incomplete: true)
+            };
+            var names = pools.Where(p => p.Maps.Any(m => PoolKey(m) == entry.Key)).Select(p => p.Name).ToArray();
             allRows.Add(new MapRow(entry, names));
         }
         Apply();
@@ -253,11 +258,15 @@ public sealed partial class MapsPage : UserControl
     {
         var query = Filters.SearchText ?? "";
         var chips = Filters.ActiveFilters ?? [];
-        // A chip may carry the option value ("standard") or its label ("本地地图"); accept either.
+        // FilterToolbar stores the option's display text in chip.Value; match both it and the stable source key.
         var sources = chips.Where(c => c.Id == "source")
             .SelectMany(c => new[] { c.Value, c.Label })
             .Where(v => v is { Length: > 0 })
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var statuses = chips.Where(c => c.Id == "status")
+            .SelectMany(c => new[] { c.Value, c.Label })
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var onlyMissing = statuses.Contains("missing") || statuses.Contains("未下载");
         var pools = chips.Where(c => c.Id == "pool").Select(c => c.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var collections = library?.Library.Pools ?? [];
         if (runningCollection is { Children: { } live })
@@ -281,7 +290,8 @@ public sealed partial class MapsPage : UserControl
                             (original?.PoolNames ?? []).Append(p.Name).Distinct().ToArray());
                         row.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MapRow.IsSelected)) Choose(row); };
                         return row;
-                    }).Where(r => sources.Count == 0 || r.SourceFilterValues.Any(sources.Contains)).ToArray())).ToArray();
+                    }).Where(r => (sources.Count == 0 || r.SourceFilterValues.Any(sources.Contains)) &&
+                        (!onlyMissing || r.Entry.Incomplete)).ToArray())).ToArray();
         var scope = context?.PoolId;
         var members = library?.Library.Pools.FirstOrDefault(p => p.Id == scope)?.Maps
             .Select(MapCatalogRules.KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -290,13 +300,14 @@ public sealed partial class MapsPage : UserControl
         {
             if (scope is not null && members?.Contains(row.Key) != true) continue;
             if (sources.Count > 0 && !row.SourceFilterValues.Any(sources.Contains)) continue;
+            if (onlyMissing && !row.Entry.Incomplete) continue;
             if (pools.Count > 0 && !row.PoolNames.Any(pools.Contains)) continue;
             if (query.Length > 0 && !row.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
                 && !(row.Entry.InternalName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
                 && !(row.WorkshopId?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)) continue;
             next.Add(row);
         }
-        var branches = collectionBranches.Where(branch => sources.Count == 0 || branch.Children.Count > 0).ToArray();
+        var branches = collectionBranches.Where(branch => sources.Count == 0 && !onlyMissing || branch.Children.Count > 0).ToArray();
         var memberKeys = branches.SelectMany(b => b.Children).Select(r => r.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var roots = next.Where(r => !memberKeys.Contains(r.Key)).ToArray();
         if (!ManagePools && selected is { } target && !roots.Contains(target) && !branches.Any(b => b.Children.Contains(target)))
@@ -346,6 +357,7 @@ public sealed partial class MapsPage : UserControl
             };
     }
 
+    private readonly HashSet<string> customMapNames = new(StringComparer.OrdinalIgnoreCase);
     private sealed record CollectionBranch(string Key, string Name, IReadOnlyList<MapRow> Children);
     private int treeMapCount;
     private bool savingPool;
@@ -375,10 +387,16 @@ public sealed partial class MapsPage : UserControl
         {
             if (pool.Maps.Any(m => m.Kind == ServerMapKind.WorkshopCollection) ||
                 (!add && context?.PoolId is { } scope && scope != pool.Id)) continue;
-            var keys = pool.Maps.Select(MapCatalogRules.KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var keys = pool.Maps.Select(m => add ? MapCatalogRules.KeyOf(m) : PoolKey(m)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (add ? !selectedKeys.IsSubsetOf(keys) : selectedKeys.Overlaps(keys)) yield return pool;
         }
     }
+
+    private string PoolKey(ServerMapTarget target) => MapCatalogRules.KeyOf(NormalizeCatalogTarget(target));
+
+    private ServerMapTarget NormalizeCatalogTarget(ServerMapTarget target) =>
+        target.Kind == ServerMapKind.Standard && customMapNames.Contains(target.Value)
+            ? new(ServerMapKind.Custom, target.Value) : target;
 
     private void OpenPoolMenu(MapsPageContext ctx, bool add)
     {
@@ -414,13 +432,14 @@ public sealed partial class MapsPage : UserControl
         MapRow[] rows, bool add)
     {
         if (savingPool || !ReferenceEquals(ctx, context) || !ReferenceEquals(snapshot, library)) return;
-        var keys = pool.Maps.Select(MapCatalogRules.KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var normalized = pool.Maps.Select(NormalizeCatalogTarget).ToArray();
+        var keys = normalized.Select(MapCatalogRules.KeyOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var selectedKeys = rows.Select(r => r.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var maps = add
-            ? pool.Maps.Concat(rows.Where(r => keys.Add(MapCatalogRules.KeyOf(r.Target)))
+            ? normalized.Concat(rows.Where(r => keys.Add(MapCatalogRules.KeyOf(r.Target)))
                 .Select(r => r.Target)).ToArray()
-            : pool.Maps.Where(m => !selectedKeys.Contains(MapCatalogRules.KeyOf(m))).ToArray();
-        if (maps.Length == pool.Maps.Length) return;
+            : normalized.Where(m => !selectedKeys.Contains(MapCatalogRules.KeyOf(m))).ToArray();
+        if (maps.SequenceEqual(pool.Maps)) return;
         var instance = ctx.Model.Instances.FirstOrDefault(i => i.Entry.Id == ctx.InstanceId)?.Entry.Definition;
         if (instance is null) return;
         savingPool = true;

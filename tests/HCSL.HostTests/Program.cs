@@ -570,9 +570,14 @@ PumpUntil(mapsPage.AttachAsync(new HCSL.Host.Views.MapsPageContext(model, mapEnt
     mapEntry.Entry.Presets.First().Id, mapToasts.Add)));
 Layout();
 var mapsTable = mapsPage.FindControl<TKCode.Arc.TreeTable>("CollectionTree")!;
-Check(mapsTable.IsVisible && mapsTable.ItemsSource!.Cast<object>().Count() == 4, "The console must use a tree even without collections.");
+Check(mapsTable.IsVisible && mapsTable.ItemsSource!.Cast<object>().Count() == 5, "The console must use a tree even without collections.");
 var mapsFilter = mapsPage.GetVisualDescendants().OfType<TKCode.Arc.FilterToolbar>().Single();
-Check(mapsFilter.IsSearchVisible && mapsFilter.Fields.Count == 2, "The map page must offer search plus source and pool filters.");
+Check(mapsFilter.IsSearchVisible && mapsFilter.Fields.Count == 3, "The map page must offer search plus source, status and pool filters.");
+var sourceOptions = mapsFilter.Fields.Single(f => f.Id == "source").Options;
+Check(sourceOptions.Select(option => option.Text).SequenceEqual(new[] { "内置地图", "预览", "工坊", "未知" }),
+    "Source filters must contain only built-in, preview, Workshop and unknown sources, not download status.");
+Check(mapsFilter.Fields.Single(f => f.Id == "status").Options.Any(option => option.Value == "missing"),
+    "Download status must have its own filter field.");
 var poolOptions = mapsFilter.Fields.Single(f => f.Id == "pool").Options;
 Check(poolOptions.Count == 1 && poolOptions[0].Hint?.Contains("张", StringComparison.Ordinal) == true,
     "The pool filter must list the instance pools with their map counts.");
@@ -586,6 +591,34 @@ Check(mapsPage.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b =>
     "The rotation rule must be reachable through a named icon button.");
 // A stopped server allows browsing and selection, but cannot switch maps.
 var mapRows = mapsTable.ItemsSource!.Cast<HCSL.Host.ViewModels.MapRow>().ToArray();
+var unconfirmedMap = mapRows.Single(row => row.Source == MapCatalogSource.Custom);
+Check(unconfirmedMap.SourceText == "未知" && unconfirmedMap.Target.Kind == ServerMapKind.Custom,
+    "An unconfirmed custom map must display as unknown and stay distinct from a standard-map target.");
+foreach (var option in sourceOptions)
+{
+    foreach (var value in new[] { option.Value, option.Text })
+    {
+        mapsFilter.AddFilter(new TKCode.Arc.FilterChip("source", "来源", value)); Layout();
+        var filteredRows = mapsTable.ItemsSource!.Cast<HCSL.Host.ViewModels.MapRow>().ToArray();
+        var expectedRows = mapRows.Where(row => row.FilterSource == option.Value).ToArray();
+        Check(filteredRows.SequenceEqual(expectedRows),
+            $"Source filter {value} must match its stable key and displayed option text, including undownloaded Workshop maps.");
+        mapsFilter.ClearFilters(); Layout();
+    }
+}
+mapsFilter.AddFilter(new TKCode.Arc.FilterChip("status", "状态", "未下载")); Layout();
+var missingFilteredRows = mapsTable.ItemsSource!.Cast<HCSL.Host.ViewModels.MapRow>().ToArray();
+Check(missingFilteredRows.Length == 1 && missingFilteredRows[0].Entry.Incomplete,
+    "The separate download-status filter must show incomplete Workshop maps.");
+mapsFilter.AddFilter(new TKCode.Arc.FilterChip("source", "来源", "工坊")); Layout();
+Check(mapsTable.ItemsSource!.Cast<object>().SequenceEqual(missingFilteredRows),
+    "Workshop source and missing-download status must intersect rather than exclude incomplete Workshop maps.");
+mapsFilter.AddFilter(new TKCode.Arc.FilterChip("source", "来源", "未知")); Layout();
+Check(!mapsTable.ItemsSource!.Cast<object>().Any(), "Source and download-status filters must combine with AND semantics.");
+mapsFilter.ClearFilters(); Layout();
+Check(mapsTable.ItemsSource!.Cast<object>().Count() == mapRows.Length, "Clearing filters must restore the full catalog.");
+try { ServerMapRules.ChangeCommand(unconfirmedMap.Target); throw new Exception("Custom map with unknown source was switchable."); }
+catch (InstanceException error) when (error.Code == "HCSL-MAP-CUSTOM-SOURCE") { }
 mapRows[1].IsSelected = true; Layout();
 Check(mapRows[1].IsSelected && !mapsSelection.Actions.Single(a => a.Key == "switch").IsEnabled,
     "Selecting a map while stopped must not enable switching it.");
@@ -602,7 +635,7 @@ editorWindow.Show(owner); Layout();
 var editorContext = new HCSL.Host.Views.MapsPageContext(model, mapEntry.Entry.Id, mapPreset.Id, mapToasts.Add, ManagePools: true);
 PumpUntil(editor.AttachAsync(editorContext)); Layout();
 var editorTable = editor.FindControl<TKCode.Arc.TreeTable>("CollectionTree")!;
-Check(editorTable.IsSelectable && editorTable.Columns.Count == 3 && editorTable.ItemsSource!.Cast<object>().Count() == 4,
+Check(editorTable.IsSelectable && editorTable.Columns.Count == 3 && editorTable.ItemsSource!.Cast<object>().Count() == 5,
     "All maps must include the full catalog with Arc checkboxes and no console selection columns.");
 Check(!editor.FindControl<StackPanel>("CatalogActions")!.IsVisible, "Console filter actions must be hidden in the pool editor.");
 editorTable.SelectedKeys = editorTable.ItemsSource!.Cast<object>().ToArray(); Layout();
@@ -619,8 +652,27 @@ Check(editorTable.ItemsSource!.Cast<object>().Count() == editorPool.Maps.Length 
 daemon.IncludeWorkshopCollection = true;
 PumpUntil(editor.AttachAsync(editorContext)); Layout();
 var collectionTree = editor.FindControl<TKCode.Arc.TreeTable>("CollectionTree")!;
-Check(collectionTree.IsVisible && collectionTree.ItemsSource!.Cast<object>().Count() == 5,
+Check(collectionTree.IsVisible && collectionTree.ItemsSource!.Cast<object>().Count() == 6,
     "Importing a collection must append a branch to the existing map editor tree without crashing.");
+var editorFilter = editor.GetVisualDescendants().OfType<TKCode.Arc.FilterToolbar>().Single();
+editorFilter.AddFilter(new TKCode.Arc.FilterChip("source", "来源", "未知")); Layout();
+Check(collectionTree.ItemsSource!.Cast<object>() is { } unknownItems &&
+      unknownItems.Count() == 1 && unknownItems.Single() is HCSL.Host.ViewModels.MapRow { Source: MapCatalogSource.Custom },
+    "Unknown-source filtering must work in the editor and hide unrelated collection branches.");
+editorFilter.ClearFilters(); Layout();
+editorFilter.AddFilter(new TKCode.Arc.FilterChip("status", "状态", "未下载")); Layout();
+var missingBranchItems = collectionTree.ItemsSource!.Cast<object>().ToArray();
+Check(missingBranchItems.Length == 2 && missingBranchItems.OfType<HCSL.Host.ViewModels.MapRow>().All(row => row.Entry.Incomplete) &&
+      missingBranchItems.Where(item => item is not HCSL.Host.ViewModels.MapRow)
+          .SelectMany(item => collectionTree.ChildrenSelector!(item)!.Cast<HCSL.Host.ViewModels.MapRow>())
+          .All(row => row.Entry.Incomplete),
+    "Download-status filtering must apply to collection children as well as root map rows.");
+daemon.EmptyWorkshopCollection = true;
+PumpUntil(editor.ReloadAsync()); Layout();
+Check(collectionTree.ItemsSource!.Cast<object>().All(item => item is HCSL.Host.ViewModels.MapRow { Entry.Incomplete: true }),
+    "Download-status filtering must hide collection branches with no matching children.");
+daemon.EmptyWorkshopCollection = false;
+editorFilter.ClearFilters(); Layout();
 PumpUntil(editor.ReloadAsync()); Layout();
 daemon.IncludeWorkshopCollection = false;
 editorWindow.Close(); Layout();
@@ -931,6 +983,12 @@ if (only is "plugins") return 0;
 
 if (only is null or "frameworks")
 {
+var cssContentRow = new HCSL.Host.Views.Pages.InstanceContentPage.Row(
+    FrameworkRules.Find("counterstrikesharp")!, "CounterStrikeSharp", "未安装", null);
+var source2ModContentRow = new HCSL.Host.Views.Pages.InstanceContentPage.Row(
+    FrameworkRules.Find("source2mod")!, "Source2Mod", "未安装", null);
+Check(cssContentRow.CanOpen && source2ModContentRow.CanOpen,
+    "Framework dependencies must not disable their management-page entry points.");
 daemon.Plugins = new(
     [new("metamod", "Metamod", "1.0.0", "hash", 2, 2, "metamod", true),
      new("counterstrikesharp", "CounterStrikeSharp", "1.0.0", "hash", 1, 1, "counterstrikesharp", true),
@@ -953,13 +1011,22 @@ Click(owner, "关闭"); PumpUntil(frameworkDialog);
 daemon.Plugins = new(
     [new("metamod", "Metamod", "1.0.0", "hash", 2, 2, "metamod", true),
      new("counterstrikesharp", "CounterStrikeSharp", "1.0.0", "hash", 1, 1, "counterstrikesharp", true),
-     new("source2mod", "Source2Mod", "1.0.0", "hash", 1, 1, "source2mod", true)],
+     new("source2mod", "Source2Mod", "1.0.0", "hash", 1, 1, "source2mod", true),
+     new("modsharp", "ModSharp", "git224", "hash", 1, 1, "modsharp", true)],
     [new("metamod", "Metamod", "1.0.0", true, true), new("counterstrikesharp", "CounterStrikeSharp", "1.0.0", true, true)], 1, "plugin-fw2");
-var compatDialog = owner.EditFrameworksAsync(model, model.Selected!.Entry.Definition!, firstPreset); Layout();
+var compatDialog = owner.EditFrameworksAsync(model, model.Selected!.Entry.Definition!, firstPreset, "source2mod"); Layout();
 WaitUntil(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("脚本框架：CounterStrikeSharp") == true));
-WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, "切换到此框架")));
+WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && Equals(b.Content, "启用此框架")));
+Click(owner, "启用此框架");
+WaitUntil(() => daemon.Plugins.Selected.Any(s => s.Id == "source2mod" && s.Enabled));
+Check(daemon.Plugins.Selected.Any(s => s.Id == "counterstrikesharp" && s.Enabled), "Enabling a companion disabled CSS.");
 Click(owner, "关闭"); PumpUntil(compatDialog);
-Console.WriteLine("PASS gui.frameworks.download-and-incompatible-card");
+var incompatibleDialog = owner.EditFrameworksAsync(model, model.Selected!.Entry.Definition!, firstPreset, "modsharp"); Layout();
+WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, "切换到此框架")));
+Check(!owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(b => b.IsEffectivelyVisible && Equals(b.Content, "切换到此框架")).IsEffectivelyEnabled,
+    "An unsupported companion was enabled.");
+Click(owner, "关闭"); PumpUntil(incompatibleDialog);
+Console.WriteLine("PASS gui.frameworks.download-version-independent-companion-and-incompatible-card");
 if (only is "frameworks") return 0;
 }
 

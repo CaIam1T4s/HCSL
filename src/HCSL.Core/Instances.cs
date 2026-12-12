@@ -41,8 +41,10 @@ public static class InstanceRules
     public static void Preset(PresetDefinition p)
     {
         Name(p.Name);
-        if (p.MapKind == ServerMapKind.WorkshopCollection)
-            throw new InstanceException("HCSL-PRESET-INVALID", "A workshop collection belongs in the map pool, not in the startup map field.");
+        if (p.MapKind is ServerMapKind.WorkshopCollection or ServerMapKind.Custom)
+            throw new InstanceException("HCSL-PRESET-INVALID", p.MapKind == ServerMapKind.Custom
+                ? "A third-party startup map needs a verified Workshop ID before it can be selected."
+                : "A workshop collection belongs in the map pool, not in the startup map field.");
         try { ServerMapRules.Validate(new(p.MapKind, p.Map)); }
         catch (InstanceException e) { throw new InstanceException("HCSL-PRESET-INVALID", e.Message); }
         if (p.GameType is < 0 or > 10 || p.GameMode is < 0 or > 100)
