@@ -972,10 +972,16 @@ WaitUntil(() => (pluginBox = owner.GetVisualDescendants().OfType<TKCode.Arc.Chec
     b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == "启用 Sample plugin")) is not null);
 var writesBefore = daemon.PluginWrites;
 Check(pluginBox!.IsEffectivelyEnabled, "Stopped test server must allow changing plugins.");
+daemon.AdminUnavailable = true;
+((MainWindow)owner).RefreshAdminAvailability();
+var pluginAdminItem = owner.FindControl<TKCode.Arc.Sidebar>("PresetSidebar")!.Sections
+    .SelectMany(section => section.Items).Single(item => item.Key == "admins");
+WaitUntil(() => !pluginAdminItem.IsVisible);
+daemon.AdminUnavailable = false;
 pluginBox.IsChecked = true;
-WaitUntil(() => daemon.PluginWrites == writesBefore + 1);
+WaitUntil(() => daemon.PluginWrites == writesBefore + 1 && pluginAdminItem.IsVisible);
 Check(daemon.Plugins.Selected.Single() is { Id: "sample", Enabled: true } && daemon.Queries == pluginQueries,
-    "Plugin save changed live game state or lost toggle.");
+    "Plugin save changed live game state, lost toggle, or failed to refresh admin availability.");
 pluginShell.ExitPresetScope(); Layout();
 Console.WriteLine("PASS gui.plugins.toggle-save-no-console");
 if (only is "plugins") return 0;

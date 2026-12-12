@@ -480,7 +480,11 @@ public partial class PresetPluginsPage : UserControl
         {
             draftScope = null;
             editing = false;
-            if (ticket == generation && success) Render(current);
+            if (ticket == generation && success)
+            {
+                Render(current);
+                Owner?.RefreshAdminAvailability();
+            }
             scope.Model.PendingPluginSelectionSave = null;
             completion.TrySetResult(success);
             SelectionChanged?.Invoke();
