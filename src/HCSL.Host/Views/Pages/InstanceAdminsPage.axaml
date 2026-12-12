@@ -1,21 +1,44 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
+             xmlns:lucide="using:TKCode.Arc.Icons.Lucide"
              xmlns:pages="using:HCSL.Host.Views.Pages"
              x:Class="HCSL.Host.Views.Pages.InstanceAdminsPage" x:CompileBindings="False" Classes="instance-admins-page">
   <Border Padding="{DynamicResource ConsolePageInset}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
       <arc:FilterToolbar x:Name="Filters" IsSearchVisible="True" SearchPlaceholder="搜索 SteamID、名字或组"
-                         Label="管理员筛选" EmptyText="当前没有筛选" AddFilterLabel="筛选"
-                         ClearAllLabel="清除筛选">
+                         Label="管理员筛选" EmptyText="没有已应用的筛选" AddFilterLabel="筛选"
+                         ClearAllLabel="清除筛选" FiltersChanged="FiltersChanged">
         <arc:FilterToolbar.Actions>
           <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
-            <arc:Button x:Name="AddButton" Content="添加管理员" Variant="Primary" Size="Small" Click="AddAdmin"/>
-            <arc:Button x:Name="EditButton" Content="编辑管理员 / 组" Variant="Secondary" Size="Small" Click="EditAdmins"/>
-            <arc:Button x:Name="ReloadButton" Content="重载权限" Variant="Secondary" Size="Small" Click="Reload"/>
-            <arc:Button x:Name="RefreshButton" Content="刷新" Variant="Secondary" Size="Small" Click="Refresh"/>
+            <arc:Button x:Name="AddButton" Variant="Ghost" Size="Small" Click="AddAdmin"
+                        Width="{arc:ArcDesignTokenResource Space6}" Height="{arc:ArcDesignTokenResource Space6}"
+                        Padding="0" ToolTip.Tip="添加管理员" AutomationProperties.Name="添加管理员">
+              <lucide:LucideIcon Kind="Plus"/>
+            </arc:Button>
+            <arc:Button x:Name="RefreshButton" Variant="Ghost" Size="Small" Click="Refresh"
+                        Width="{arc:ArcDesignTokenResource Space6}" Height="{arc:ArcDesignTokenResource Space6}"
+                        Padding="0" ToolTip.Tip="刷新管理员" AutomationProperties.Name="刷新管理员">
+              <lucide:LucideIcon Kind="RotateCw"/>
+            </arc:Button>
+            <arc:DropdownMenu>
+              <arc:DropdownMenu.Trigger>
+                <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
+                            Height="{arc:ArcDesignTokenResource Space6}" Padding="0"
+                            ToolTip.Tip="更多操作" AutomationProperties.Name="更多管理员操作">
+                  <lucide:LucideIcon Kind="Ellipsis"/>
+                </arc:Button>
+              </arc:DropdownMenu.Trigger>
+              <arc:DropdownMenu.Items>
+                <arc:MenuEntry Header="权限组" Click="ManageGroups"/>
+                <arc:MenuEntry Header="重载权限" Click="Reload"/>
+              </arc:DropdownMenu.Items>
+            </arc:DropdownMenu>
           </StackPanel>
         </arc:FilterToolbar.Actions>
+        <arc:FilterToolbar.Fields>
+          <arc:FilterField Id="group" Label="组"/>
+        </arc:FilterToolbar.Fields>
       </arc:FilterToolbar>
       <TextBlock x:Name="SourceText" Grid.Row="1" Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
       <arc:Table x:Name="Admins" Grid.Row="2" Caption="管理员" IsSelectable="False"

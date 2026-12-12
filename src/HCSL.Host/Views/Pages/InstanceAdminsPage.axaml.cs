@@ -100,6 +100,7 @@ public partial class InstanceAdminsPage : UserControl
         {
             var result = await m.AdminsAsync(definition.Id, preset.Id, query: query);
             snapshot = result.Snapshot;
+            UpdateGroupFilter();
             RenderRows();
             SourceText.Text = snapshot.SourceName + (snapshot.Writable ? "" : " · 只读")
                 + " · " + preset.Name;
@@ -122,18 +123,33 @@ public partial class InstanceAdminsPage : UserControl
         if (Model is not { } m) return;
         var ready = !operating && m.CanEditAdmins;
         AddButton.IsEnabled = ready && snapshot?.Writable == true;
-        EditButton.IsEnabled = ready;
-        ReloadButton.IsEnabled = ready;
         RefreshButton.IsEnabled = !operating && m.Server.Connected;
+    }
+
+    private string? selectedGroup;
+
+    private void UpdateGroupFilter()
+    {
+        if (Filters.Fields.OfType<FilterField>().FirstOrDefault(field => field.Id == "group") is not { } field) return;
+        field.Options.Clear();
+        foreach (var item in snapshot?.Groups ?? []) field.Options.Add(new FilterOption { Value = item.Name, Label = item.Name });
+    }
+
+    private void FiltersChanged(object? sender, FilterToolbarFiltersChangedEventArgs e)
+    {
+        selectedGroup = e.ActiveFilters.FirstOrDefault(filter => filter.Id == "group")?.Value;
+        RenderRows();
+        ScheduleSearch();
     }
 
     private void RenderRows()
     {
         var query = Filters.SearchText?.Trim();
-        Admins.ItemsSource = (snapshot?.Entries ?? []).Where(admin => string.IsNullOrEmpty(query)
+        Admins.ItemsSource = (snapshot?.Entries ?? []).Where(admin => (string.IsNullOrEmpty(query)
             || admin.SteamId64.Contains(query, StringComparison.OrdinalIgnoreCase)
             || (admin.DisplayName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
             || admin.Groups.Any(group => group.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            && (selectedGroup is null || admin.Groups.Contains(selectedGroup, StringComparer.Ordinal)))
             .Select(admin => new AdminRow(admin.DisplayName ?? "—", admin.SteamId64,
                 admin.Groups.Length == 0 ? "—" : string.Join("、", admin.Groups))).ToArray();
     }
@@ -195,6 +211,29 @@ public partial class InstanceAdminsPage : UserControl
     }
 
     private void Error(string title, string? detail = null) => Owner?.ShowInstanceNotification(title, detail);
+
+    private async void ManageGroups(object? sender, RoutedEventArgs e)
+    {
+        if (operating || Model is not { } model || snapshot is not { Writable: true } current || Owner is null
+            || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
+        var body = new StackPanel { Spacing = 8 };
+        body.Children.Add(new TextBlock { Text = current.Groups.Length == 0
+            ? "当前没有权限组。可以创建 HCSL 提供的基础管理员组（含踢出、封禁、换图和练习模式权限）。"
+            : "当前权限组：" + string.Join("、", current.Groups.Select(group => group.Name))
+                + "。权限组定义由框架配置文件管理；此处仅提供 HCSL 基础组的初始化。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
+        if (current.Groups.Length != 0) { await Dialog.ShowAsync(this, "权限组", body, null, new DialogAction("关闭", false)); return; }
+        if (await Dialog.ShowAsync(this, "初始化权限组", body, null,
+                new DialogAction("取消", false), new DialogAction("创建基础组", true, ButtonVariant.Primary)) is not true) return;
+        operating = true; Update();
+        try
+        {
+            var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash, [], InitGroups: true));
+            snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
+            Owner.ShowInstanceNotification("已创建基础权限组", "可在添加管理员时选择。", ToastKind.Success);
+        }
+        catch (Exception error) { Error("初始化权限组失败", error.Message); }
+        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
+    }
 
     private async void Reload(object? sender, RoutedEventArgs e)
     {
