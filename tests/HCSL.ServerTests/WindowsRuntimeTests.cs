@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using HCSL.Infrastructure.Server;
 
 namespace HCSL.ServerTests;
@@ -14,6 +15,23 @@ internal static class WindowsRuntimeTests
             launch.Contains("-ip 127.0.0.1", StringComparison.Ordinal))
             throw new Exception("Windows client launch must allow LAN binding without forcing loopback.");
         Console.WriteLine("PASS windows-client.launch-allows-lan");
+
+        var rconHosts = WindowsServerRuntime.ClientRconHosts(27016,
+        [
+            new IPEndPoint(IPAddress.Parse("192.168.0.5"), 27016),
+            new IPEndPoint(IPAddress.Any, 27016),
+            new IPEndPoint(IPAddress.Parse("192.168.0.9"), 27017)
+        ]);
+        if (!rconHosts.SequenceEqual(["192.168.0.5", "127.0.0.1"]))
+            throw new Exception("Windows client RCON must try the bound local address before loopback.");
+        Console.WriteLine("PASS windows-client.rcon-uses-listener-address");
+
+        var ipv6Hosts = WindowsServerRuntime.ClientRconHosts(27016,
+            [new IPEndPoint(IPAddress.IPv6Any, 27016)]);
+        if (!ipv6Hosts.SequenceEqual(["::1", "127.0.0.1"]))
+            throw new Exception("Wildcard RCON listeners must use local loopback addresses.");
+        Console.WriteLine("PASS windows-client.rcon-wildcard-fallback");
+
         if (!OperatingSystem.IsWindows())
         {
             Console.WriteLine("SKIP Windows Job Object test: Windows required");

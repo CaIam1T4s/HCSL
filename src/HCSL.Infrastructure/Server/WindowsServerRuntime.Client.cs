@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net;
 using System.Reflection;
 using System.Text.Json;
 using HCSL.Application.Abstractions;
@@ -26,10 +27,12 @@ public sealed partial class WindowsServerRuntime
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Stop);
         deadline.CancelAfter(PlayerRosterQueryPolicy.OverallTimeout);
         var rosterHeld = false;
+        var phase = "等待 RCON";
         try
         {
             await session.Roster.WaitAsync(deadline.Token);
             rosterHeld = true;
+            phase = "设置 RCON 密码";
             await session.Admission.WaitAsync(deadline.Token);
             try
             {
@@ -43,7 +46,9 @@ public sealed partial class WindowsServerRuntime
                 }
             }
             finally { session.Admission.Release(); }
+            phase = "连接 RCON";
             await using var rcon = await ConnectClientRconAsync(session, deadline.Token);
+            phase = "执行 status";
             await SendRconStatusMarkerAsync(session, "begin", deadline.Token);
             string text;
             try { text = await rcon.ExecuteAsync("status", PlayerRosterQueryPolicy.ExecuteTimeout, deadline.Token); }
@@ -58,7 +63,10 @@ public sealed partial class WindowsServerRuntime
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new ServerException(PlayerRosterErrorCodes.Timeout, "客户端玩家查询超时或运行已结束。");
+            throw new ServerException(PlayerRosterErrorCodes.Timeout,
+                session.Stop.IsCancellationRequested ? "客户端服务器正在停止，玩家查询已取消。"
+                : session.Process.HasExited ? "CS2 客户端进程已退出，玩家查询无法完成。"
+                : $"客户端玩家 {phase} 超时。请确认 RCON 可用后重试。");
         }
         catch (Exception error) when (error is IOException or System.Net.Sockets.SocketException)
         {
@@ -88,20 +96,41 @@ public sealed partial class WindowsServerRuntime
         var deadline = Stopwatch.GetTimestamp() + PlayerRosterQueryPolicy.OverallTimeout.Ticks * Stopwatch.Frequency / TimeSpan.TicksPerSecond;
         while (Stopwatch.GetTimestamp() < deadline)
         {
-            try
+            if (session.Process.HasExited)
+                throw new ServerException(PlayerRosterErrorCodes.State, "CS2 客户端进程已退出，无法查询玩家。");
+            var hosts = ClientRconHosts(session.ClientPort,
+                System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners());
+            foreach (var host in hosts)
             {
-                return await RconClient.ConnectAsync("127.0.0.1", session.ClientPort,
-                    session.ClientRconPassword!, PlayerRosterQueryPolicy.ConnectTimeout, ct);
+                try
+                {
+                    return await RconClient.ConnectAsync(host, session.ClientPort,
+                        session.ClientRconPassword!, PlayerRosterQueryPolicy.ConnectTimeout, ct);
+                }
+                catch (ServerException error) when (error.Code is PlayerRosterErrorCodes.Transport or PlayerRosterErrorCodes.Timeout)
+                {
+                    last = error;
+                }
             }
-            catch (ServerException error) when (error.Code is PlayerRosterErrorCodes.Transport or PlayerRosterErrorCodes.Timeout)
-            {
-                last = error;
-                await Task.Delay(250, ct);
-            }
+            await Task.Delay(250, ct);
         }
         if (IsTcpPortListening(session.ClientPort))
             throw new ServerException(PlayerRosterErrorCodes.PortInUse, $"TCP {session.ClientPort} 已有监听。");
         throw last ?? new ServerException(PlayerRosterErrorCodes.Timeout, "客户端 RCON 未就绪。");
+    }
+
+    internal static string[] ClientRconHosts(int port, IEnumerable<IPEndPoint> listeners)
+    {
+        var hosts = new List<IPAddress>();
+        foreach (var endpoint in listeners.Where(endpoint => endpoint.Port == port))
+        {
+            var address = endpoint.Address.Equals(IPAddress.Any) ? IPAddress.Loopback
+                : endpoint.Address.Equals(IPAddress.IPv6Any) ? IPAddress.IPv6Loopback
+                : endpoint.Address;
+            if (!hosts.Contains(address)) hosts.Add(address);
+        }
+        if (!hosts.Contains(IPAddress.Loopback)) hosts.Add(IPAddress.Loopback);
+        return hosts.Select(address => address.ToString()).ToArray();
     }
 
     private static bool IsTcpPortListening(int port) =>
