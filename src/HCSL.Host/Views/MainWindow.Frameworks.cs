@@ -27,7 +27,6 @@ public partial class MainWindow
         var generation = 0;
 
         FrameworkRules.SelectedFramework[] activeFrameworks = [];
-        string? lastConflictSignature = null;
 
         string? LocalVersion(PluginResult result, string id) =>
             FrameworkRules.OrderVersions(id, result.Available.Where(p => p.Id == id && p.FrameworkPayload).Select(p => p.Version)).FirstOrDefault();
@@ -41,13 +40,6 @@ public partial class MainWindow
                     ? new FrameworkRules.SelectedFramework(package.Id, id, true, package.Version) : null)
                 .Where(s => s?.Framework is not null && FrameworkRules.Find(s.Framework)?.Kind == FrameworkKind.ScriptFramework)
                 .Cast<FrameworkRules.SelectedFramework>().ToArray();
-            var conflictingIds = activeFrameworks.Where(active => activeFrameworks.Any(other => other.Id != active.Id &&
-                    !FrameworkRules.SupportsCoexistence(active.Id, other.Id)))
-                .Select(active => active.Id).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-            var conflictSignature = string.Join("|", conflictingIds);
-            if (conflictingIds.Length > 0 && conflictSignature != lastConflictSignature)
-                ShowInstanceNotification("框架组合冲突", string.Join("、", conflictingIds.Select(id => FrameworkRules.Find(id)?.DisplayName ?? id)), ToastKind.Warning);
-            lastConflictSignature = conflictSignature;
             var metamod = plugins.Selected.FirstOrDefault(s => s.Id == "metamod" && s.Enabled);
             var scriptSummary = activeFrameworks.Length == 0 ? "脚本框架：未启用" : "脚本框架：" + string.Join("、", activeFrameworks.Select(f =>
                 (FrameworkRules.Find(f.Framework)?.DisplayName ?? f.Framework) + "（" + f.Version + "）"));
@@ -143,8 +135,6 @@ public partial class MainWindow
                         await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, plugins.Hash, choice.Selections));
                         status.Text = "已更新当前预设框架，下次部署生效。"
                             + (choice.Warnings.Length > 0 ? " " + string.Join("；", choice.Warnings) : "");
-                        if (choice.Warnings.Length > 0)
-                            ShowInstanceNotification("框架冲突已处理", string.Join("；", choice.Warnings), ToastKind.Warning);
                         await Refresh();
                     }
                     catch (Exception e) { status.Text = e.Message; }

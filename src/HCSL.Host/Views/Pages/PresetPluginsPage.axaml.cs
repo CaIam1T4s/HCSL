@@ -37,7 +37,6 @@ public partial class PresetPluginsPage : UserControl
     private string? frameworkFilter, stateFilter;
     private GlassMenu? viewMenu;
     private int tipGeneration;
-    private string? lastWarningSignature;
     private Avalonia.Threading.DispatcherTimer? tipTimer;
     private Control? tipRow;
     private MainWindow? Owner => TopLevel.GetTopLevel(this) as MainWindow;
@@ -310,7 +309,6 @@ public partial class PresetPluginsPage : UserControl
         if (listedScope != key)
         {
             listedScope = key;
-            lastWarningSignature = null;
             draft = null;
             snapshot = null;
             rows = [];
@@ -359,13 +357,6 @@ public partial class PresetPluginsPage : UserControl
             .ThenByDescending(r => r.Version, StringComparer.OrdinalIgnoreCase)
             .Select(row => previous.TryGetValue((row.Id, row.Version), out var old) && old == row ? old : row).ToArray();
         ApplyFilter();
-        var warnings = rows.Where(row => row.Available && !row.Compatible)
-            .Select(row => row.Name + "（需要 " + row.Framework + "）")
-            .Distinct(StringComparer.Ordinal).Order(StringComparer.CurrentCulture).ToArray();
-        var signature = string.Join("\0", warnings);
-        if (signature.Length > 0 && signature != lastWarningSignature)
-            Owner?.ShowInstanceNotification("插件框架警告", string.Join("；", warnings.Take(4)), TKCode.Arc.ToastKind.Warning);
-        lastWarningSignature = signature;
     }
 
     private void CloseTip()

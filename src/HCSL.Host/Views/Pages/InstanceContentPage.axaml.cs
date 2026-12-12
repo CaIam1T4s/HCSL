@@ -133,8 +133,6 @@ public partial class InstanceContentPage : UserControl
             var next = current.Selected.Select(p => new PluginSelection(p.Id, p.Version, p.Enabled && !disabled.Contains(p.Id))).ToArray();
             await scope.Model.PluginsAsync(new(PluginAction.Save, scope.Instance.Id, scope.Preset.Id,
                 scope.Instance.Revision, current.Hash, next, PackageMetadataOnly: true, SelectionOnly: true));
-            if (dependents.Count > 0)
-                owner.ShowInstanceNotification("框架依赖已一并停用", string.Join("、", dependents.Select(p => p.Name ?? p.Id)), ToastKind.Warning);
         }
         catch (Exception ex) when (ex is IOException or InstanceException)
         { owner.ShowInstanceNotification("无法停用框架", ex.Message); }
