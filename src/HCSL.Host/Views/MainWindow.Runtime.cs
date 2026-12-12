@@ -68,7 +68,9 @@ public partial class MainWindow
         var generation = ++adminProbeGeneration;
         try
         {
-            var plugins = await m.PluginsAsync(new(PluginAction.List, definition.Id, presetId, FrameworkOverviewOnly: true));
+            // Use the full selection list used by the framework and plugin pages. The compact framework overview may
+            // omit a selected package when its catalog metadata is incomplete, which must not hide the admin section.
+            var plugins = await m.PluginsAsync(new(PluginAction.List, definition.Id, presetId, PackageMetadataOnly: true));
             if (generation != adminProbeGeneration || Servers != m || m.Selected?.Entry.Id != definition.Id
                 || ((DataContext as ShellViewModel)?.ManagedPresetId ?? m.Selected.Entry.Definition?.SelectedPresetId) != presetId)
                 return;
