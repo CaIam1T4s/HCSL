@@ -17,6 +17,7 @@ public partial class InstanceAdminsPage : UserControl
 
     private HostServerController? subscribed;
     private bool operating, loaded, loading;
+    private AdminListSnapshot? snapshot;
     private HostServerController? Model => (DataContext as ShellViewModel)?.Servers;
     private MainWindow? Owner => TopLevel.GetTopLevel(this) as MainWindow;
 
@@ -27,6 +28,7 @@ public partial class InstanceAdminsPage : UserControl
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible && !loaded) _ = LoadAsync(); };
+        Filters.PropertyChanged += (_, e) => { if (e.Property.Name == nameof(FilterToolbar.SearchText)) RenderRows(); };
     }
 
     private void Subscribe()
@@ -77,10 +79,9 @@ public partial class InstanceAdminsPage : UserControl
         try
         {
             var result = await m.AdminsAsync(definition.Id, preset.Id);
-            Admins.ItemsSource = result.Snapshot.Entries.Select(admin => new AdminRow(
-                admin.DisplayName ?? "—", admin.SteamId64,
-                admin.Groups.Length == 0 ? "—" : string.Join("、", admin.Groups))).ToArray();
-            SourceText.Text = result.Snapshot.SourceName + (result.Snapshot.Writable ? "" : " · 只读")
+            snapshot = result.Snapshot;
+            RenderRows();
+            SourceText.Text = snapshot.SourceName + (snapshot.Writable ? "" : " · 只读")
                 + " · " + preset.Name;
         }
         catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
@@ -91,23 +92,80 @@ public partial class InstanceAdminsPage : UserControl
     {
         if (Model is not { } m) return;
         var ready = !operating && m.CanEditAdmins;
+        AddButton.IsEnabled = ready;
         EditButton.IsEnabled = ready;
         ReloadButton.IsEnabled = ready;
         RefreshButton.IsEnabled = !operating && m.Server.Connected;
     }
 
-    private void Error(string title, string? detail = null) => Owner?.ShowInstanceNotification(title, detail);
+    private void RenderRows()
+    {
+        var query = Filters.SearchText?.Trim();
+        Admins.ItemsSource = (snapshot?.Entries ?? []).Where(admin => string.IsNullOrEmpty(query)
+            || admin.SteamId64.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (admin.DisplayName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
+            || admin.Groups.Any(group => group.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .Select(admin => new AdminRow(admin.DisplayName ?? "—", admin.SteamId64,
+                admin.Groups.Length == 0 ? "—" : string.Join("、", admin.Groups))).ToArray();
+    }
 
     private async void EditAdmins(object? sender, RoutedEventArgs e)
     {
-        if (operating || Model is not { } m || Owner is not { } owner ||
-            m.Selected?.Entry.Definition is not { } instance ||
-            ScopedPreset(instance) is not { } preset) return;
+        if (operating || Model is not { } model || Owner is not { } owner ||
+            model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
         operating = true;
         Update();
-        try { await owner.EditAdminsAsync(m, instance, preset); }
+        try { await owner.EditAdminsAsync(model, instance, preset); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
+
+    private async void AddAdmin(object? sender, RoutedEventArgs e)
+    {
+        if (operating || Model is not { } model || snapshot is not { Writable: true } current || Owner is null
+            || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
+        if (current.Groups.Length == 0)
+        {
+            Error("无法添加管理员", "当前框架尚未定义任何组。请先在“编辑管理员”中初始化组。");
+            return;
+        }
+        var steam = new Input { Label = "Steam64 ID", PlaceholderText = "7656119…" };
+        var group = new Select
+        {
+            Label = "组",
+            ItemsSource = current.Groups.Select(item => new SelectOption(item.Name, item.Name)).ToArray(),
+            SelectedIndex = 0
+        };
+        var form = new StackPanel { Spacing = 12, Children = { steam, group } };
+        if (await Dialog.ShowAsync(this, "添加管理员", form, "输入 Steam64 ID 并选择一个已定义的组。",
+                new DialogAction("取消", false), new DialogAction("添加", true, ButtonVariant.Primary)) is not true) return;
+        string steamId;
+        try { steamId = AdminRules.SteamId(steam.Text); }
+        catch (InstanceException error) { Error("Steam64 ID 无效", error.Message); return; }
+        if (current.Entries.Any(entry => entry.SteamId64 == steamId))
+        {
+            Error("管理员已存在", "该 Steam64 ID 已在当前列表中。");
+            return;
+        }
+        if (group.SelectedIndex < 0 || group.SelectedIndex >= current.Groups.Length)
+        {
+            Error("尚未选择组");
+            return;
+        }
+        operating = true;
+        Update();
+        try
+        {
+            var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
+                [new(AdminMutationKind.Upsert, steamId, Groups: [current.Groups[group.SelectedIndex].Name])]));
+            snapshot = result.Snapshot;
+            RenderRows();
+            Owner?.ShowInstanceNotification("已添加管理员", result.Applied.FirstOrDefault() ?? steamId, ToastKind.Success);
+        }
+        catch (Exception error) { Error("添加管理员失败", error.Message); }
+        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
+    }
+
+    private void Error(string title, string? detail = null) => Owner?.ShowInstanceNotification(title, detail);
 
     private async void Reload(object? sender, RoutedEventArgs e)
     {

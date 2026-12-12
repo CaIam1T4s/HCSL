@@ -5,11 +5,18 @@
              x:Class="HCSL.Host.Views.Pages.InstanceAdminsPage" x:CompileBindings="False" Classes="instance-admins-page">
   <Border Padding="{DynamicResource ConsolePageInset}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
-      <WrapPanel ItemSpacing="{arc:ArcDesignTokenResource Space2}" LineSpacing="{arc:ArcDesignTokenResource Space2}">
-        <arc:Button x:Name="EditButton" Content="编辑管理员" Variant="Primary" Size="Medium" Click="EditAdmins"/>
-        <arc:Button x:Name="ReloadButton" Content="重载权限" Variant="Secondary" Size="Medium" Click="Reload"/>
-        <arc:Button x:Name="RefreshButton" Content="刷新" Variant="Secondary" Size="Medium" Click="Refresh"/>
-      </WrapPanel>
+      <arc:FilterToolbar x:Name="Filters" IsSearchVisible="True" SearchPlaceholder="搜索 SteamID、名字或组"
+                         Label="管理员筛选" EmptyText="当前没有筛选" AddFilterLabel="筛选"
+                         ClearAllLabel="清除筛选">
+        <arc:FilterToolbar.Actions>
+          <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+            <arc:Button x:Name="AddButton" Content="添加管理员" Variant="Primary" Size="Small" Click="AddAdmin"/>
+            <arc:Button x:Name="EditButton" Content="编辑管理员 / 组" Variant="Secondary" Size="Small" Click="EditAdmins"/>
+            <arc:Button x:Name="ReloadButton" Content="重载权限" Variant="Secondary" Size="Small" Click="Reload"/>
+            <arc:Button x:Name="RefreshButton" Content="刷新" Variant="Secondary" Size="Small" Click="Refresh"/>
+          </StackPanel>
+        </arc:FilterToolbar.Actions>
+      </arc:FilterToolbar>
       <TextBlock x:Name="SourceText" Grid.Row="1" Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
       <arc:Table x:Name="Admins" Grid.Row="2" Caption="管理员" IsSelectable="False"
                  EmptyMessage="还没有管理员" LoadingMessage="正在读取管理员"
