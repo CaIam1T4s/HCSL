@@ -1014,6 +1014,28 @@ Check(download.IsEffectivelyEnabled, "Available framework download was disabled.
 Click(owner, "更新到 1.0.46");
 WaitUntil(() => daemon.FrameworkInstalls == frameworkInstalls + 1);
 Click(owner, "关闭"); PumpUntil(frameworkDialog);
+var frameworkShell = (ShellViewModel)owner.DataContext!;
+frameworkShell.NavigateCommand.Execute("instance");
+frameworkShell.OpenPresetScope(firstPreset.Id); Layout();
+daemon.AdminFromPluginSelection = true;
+owner.RefreshAdminAvailability();
+var frameworkAdminItem = owner.FindControl<TKCode.Arc.Sidebar>("PresetSidebar")!.Sections
+    .SelectMany(section => section.Items).Single(item => item.Key == "admins");
+WaitUntil(() => !frameworkAdminItem.IsVisible);
+var cssDialog = owner.EditFrameworksAsync(model, model.Selected!.Entry.Definition!, firstPreset, "counterstrikesharp"); Layout();
+WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+    .Any(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled && Equals(button.Content, "启用此框架")));
+Click(owner, "启用此框架");
+WaitUntil(() => daemon.Plugins.Selected.Any(selection => selection.Id == "counterstrikesharp" && selection.Enabled)
+    && frameworkAdminItem.IsVisible);
+WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+    .Any(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled && Equals(button.Content, "停用")));
+Click(owner, "停用");
+WaitUntil(() => !daemon.Plugins.Selected.Any(selection => selection.Id == "counterstrikesharp" && selection.Enabled)
+    && !frameworkAdminItem.IsVisible);
+Click(owner, "关闭"); PumpUntil(cssDialog);
+daemon.AdminFromPluginSelection = false;
+Console.WriteLine("PASS gui.frameworks.css-enable-disable-refreshes-admins");
 daemon.Plugins = new(
     [new("metamod", "Metamod", "1.0.0", "hash", 2, 2, "metamod", true),
      new("counterstrikesharp", "CounterStrikeSharp", "1.0.0", "hash", 1, 1, "counterstrikesharp", true),
@@ -1300,6 +1322,7 @@ sealed class FakeDaemon : IDaemonClient
     public int PoolWrites, PoolReads;
     public int AdminReads;
     public bool AdminUnavailable;
+    public bool AdminFromPluginSelection;
     public string StoredPassword = "";
     public bool RejectPoolWrites;
     public int PluginWrites;
@@ -1383,7 +1406,8 @@ sealed class FakeDaemon : IDaemonClient
         {
             var command = JsonSerializer.Deserialize<AdminCommand>(request.AdminJson!)!;
             if (command.Action == AdminAction.List) AdminReads++;
-            if (AdminUnavailable)
+            if (AdminUnavailable || AdminFromPluginSelection && !Plugins.Selected.Any(selection =>
+                selection.Enabled && selection.Id is "counterstrikesharp" or "source2mod" or "swiftlys2"))
                 return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false,
                     "HCSL-ADMIN-SOURCE", "No enabled framework exposes an admin list."));
             var adminSnapshot = new AdminListSnapshot("css", "CounterStrikeSharp", true, [], [],

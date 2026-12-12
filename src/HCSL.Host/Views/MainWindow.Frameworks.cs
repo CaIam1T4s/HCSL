@@ -98,6 +98,7 @@ public partial class MainWindow
                                 if (choice.MissingFramework is null)
                                 {
                                     await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, latest.Hash, choice.Selections));
+                                    RefreshAdminAvailability();
                                     text += " 当前预设已切换到 " + result.Version + "；需重新部署。旧版本仍保留在内容库。";
                                 }
                             }
@@ -133,6 +134,7 @@ public partial class MainWindow
                         }
                         if (choice.MissingFramework is not null) { status.Text = "框架尚未安装：" + framework.Id; return; }
                         await model.PluginsAsync(new(PluginAction.Save, instance.Id, preset.Id, instance.Revision, plugins.Hash, choice.Selections));
+                        RefreshAdminAvailability();
                         status.Text = "已更新当前预设框架，下次部署生效。"
                             + (choice.Warnings.Length > 0 ? " " + string.Join("；", choice.Warnings) : "");
                         await Refresh();
