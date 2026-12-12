@@ -12,8 +12,13 @@ namespace HCSL.Host.Views.Pages;
 /// <summary>管理员: authorization only. The online roster stays in the console window.</summary>
 public partial class InstanceAdminsPage : UserControl
 {
-    /// <summary>One admin row; Arc binds by property name.</summary>
-    public sealed record AdminRow(string DisplayName, string SteamId, string Groups);
+    public sealed record AdminRow(AdminEntry Entry)
+    {
+        public string DisplayName => Entry.DisplayName ?? "—";
+        public string SteamId => Entry.SteamId64;
+        public string Groups => Entry.Groups.Length == 0 ? "—" : string.Join("、", Entry.Groups);
+        public bool CanEdit => Entry.SteamId64.Length == 17;
+    }
 
     private HostServerController? subscribed;
     private bool operating, loaded, loading, reloadAfterLoad;
@@ -150,65 +155,93 @@ public partial class InstanceAdminsPage : UserControl
             || (admin.DisplayName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
             || admin.Groups.Any(group => group.Contains(query, StringComparison.OrdinalIgnoreCase)))
             && (selectedGroup is null || admin.Groups.Contains(selectedGroup, StringComparer.Ordinal)))
-            .Select(admin => new AdminRow(admin.DisplayName ?? "—", admin.SteamId64,
-                admin.Groups.Length == 0 ? "—" : string.Join("、", admin.Groups))).ToArray();
+            .Select(admin => new AdminRow(admin)).ToArray();
     }
 
-    private async void EditAdmins(object? sender, RoutedEventArgs e)
-    {
-        if (operating || Model is not { } model || Owner is not { } owner ||
-            model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
-        operating = true;
-        Update();
-        try { await owner.EditAdminsAsync(model, instance, preset); }
-        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
-    }
-
-    private async void AddAdmin(object? sender, RoutedEventArgs e)
+    private async Task EditEntryAsync(AdminEntry? entry)
     {
         if (operating || Model is not { } model || snapshot is not { Writable: true } current || Owner is null
             || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
         if (current.Groups.Length == 0)
         {
-            Error("无法添加管理员", "当前框架尚未定义任何组。请先在“编辑管理员”中初始化组。");
+            Error("无法添加管理员", "请先在“更多操作 → 权限组”中初始化配置。");
             return;
         }
-        var steam = new Input { Label = "Steam64 ID", PlaceholderText = "7656119…" };
+        var steam = new Input { Label = "Steam64 ID", Text = entry?.SteamId64 ?? "", IsReadOnly = entry is not null, PlaceholderText = "7656119…" };
         var group = new Select
         {
             Label = "组",
+            Description = entry is { Groups.Length: > 1 } ? "保存后会将该管理员的组替换为所选组。" : null,
             ItemsSource = current.Groups.Select(item => new SelectOption(item.Name, item.Name)).ToArray(),
-            SelectedIndex = 0
+            SelectedIndex = entry is { Groups.Length: > 0 }
+                ? Array.FindIndex(current.Groups, item => item.Name == entry.Groups[0]) : -1
         };
         var form = new StackPanel { Spacing = 12, Children = { steam, group } };
-        if (await Dialog.ShowAsync(this, "添加管理员", form, "输入 Steam64 ID 并选择一个已定义的组。",
-                new DialogAction("取消", false), new DialogAction("添加", true, ButtonVariant.Primary)) is not true) return;
-        string steamId;
-        try { steamId = AdminRules.SteamId(steam.Text); }
-        catch (InstanceException error) { Error("Steam64 ID 无效", error.Message); return; }
-        if (current.Entries.Any(entry => entry.SteamId64 == steamId))
+        while (true)
         {
-            Error("管理员已存在", "该 Steam64 ID 已在当前列表中。");
-            return;
+            var accepted = await Dialog.ShowAsync(this, entry is null ? "添加管理员" : "编辑管理员", form,
+                entry is null ? "输入 Steam64 ID 并选择一个权限组。" : "更改该管理员所属的权限组；其他权限保持不变。",
+                new DialogAction("取消", false), new DialogAction(entry is null ? "添加管理员" : "保存更改", true, ButtonVariant.Primary));
+            if (accepted is not true) return;
+            string steamId;
+            try { steamId = AdminRules.SteamId(steam.Text); steam.ErrorMessage = null; }
+            catch (InstanceException invalid) { steam.ErrorMessage = invalid.Message; continue; }
+            if (group.SelectedIndex < 0 || group.SelectedIndex >= current.Groups.Length)
+            { Error("尚未选择组", "请选择一个权限组后再保存。"); continue; }
+            var duplicate = current.Entries.Any(admin => admin.SteamId64 == steamId && admin.SteamId64 != entry?.SteamId64);
+            if (duplicate) { steam.ErrorMessage = "该 Steam64 ID 已属于另一条管理员记录。"; continue; }
+            operating = true; Update();
+            try
+            {
+                var groupName = current.Groups[group.SelectedIndex].Name;
+                var mutation = new AdminMutation(entry is null ? AdminMutationKind.Upsert : AdminMutationKind.SetGroups,
+                    steamId, Groups: [groupName]);
+                var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash, [mutation]));
+                snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
+                NotifyApplied(entry is null ? "已添加管理员" : "已保存管理员", result);
+                return;
+            }
+            catch (Exception failure) { Error(entry is null ? "添加管理员失败" : "保存管理员失败", failure.Message); return; }
+            finally { operating = false; loaded = false; Update(); await LoadAsync(); }
         }
-        if (group.SelectedIndex < 0 || group.SelectedIndex >= current.Groups.Length)
-        {
-            Error("尚未选择组");
-            return;
-        }
-        operating = true;
-        Update();
+    }
+
+    private async void AddAdmin(object? sender, RoutedEventArgs e) => await EditEntryAsync(null);
+
+    private async void EditAdmin(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is AdminRow row) await EditEntryAsync(row.Entry);
+    }
+
+    private async void RemoveAdmin(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not AdminRow row || operating || Model is not { } model
+            || snapshot is not { Writable: true } current || model.Selected?.Entry.Definition is not { } instance
+            || ScopedPreset(instance) is not { } preset) return;
+        if (await Dialog.ConfirmAsync(this, "移除管理员", $"移除 {row.Entry.DisplayName ?? row.Entry.SteamId64} 的管理员授权？", "移除管理员", "取消") != true) return;
+        operating = true; Update();
         try
         {
             var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
-                [new(AdminMutationKind.Upsert, steamId, Groups: [current.Groups[group.SelectedIndex].Name])]));
-            snapshot = result.Snapshot;
-            RenderRows();
-            Owner?.ShowInstanceNotification("已添加管理员", result.Applied.FirstOrDefault() ?? steamId, ToastKind.Success);
+                [new(AdminMutationKind.Remove, row.Entry.SteamId64, Key: row.Entry.DisplayName)]));
+            snapshot = result.Snapshot; RenderRows(); NotifyApplied("已移除管理员", result);
         }
-        catch (Exception error) { Error("添加管理员失败", error.Message); }
+        catch (Exception failure) { Error("移除管理员失败", failure.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
+
+    private void NotifyApplied(string title, AdminResult result)
+    {
+        var reload = result.Reload;
+        if (reload?.Contains("not running", StringComparison.OrdinalIgnoreCase) == true)
+            Owner?.ShowInstanceNotification("权限已保存", "服务器未运行，将在下次启动时生效。", ToastKind.Info);
+        else if (reload?.Contains("restart", StringComparison.OrdinalIgnoreCase) == true)
+            Owner?.ShowInstanceNotification("权限已保存", "需要重启服务器后生效。", ToastKind.Info);
+        else
+            Owner?.ShowInstanceNotification(title, reload ?? string.Join(", ", result.Applied),
+                reload is null ? ToastKind.Info : ToastKind.Success);
+    }
+
 
     private void Error(string title, string? detail = null) => Owner?.ShowInstanceNotification(title, detail);
 

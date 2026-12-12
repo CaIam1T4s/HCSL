@@ -865,6 +865,15 @@ Check(daemon.AdminReads == adminReads && adminReads - readsBeforeAdminPage <= 4,
     $"The admin page must settle after at most the initial read, not reload on its own Busy notifications ({adminReads} -> {daemon.AdminReads}).");
 Check(adminTable.ItemsSource is System.Collections.IEnumerable adminRows && adminRows.Cast<object>().Count() == 1,
     "Admin table missing entries (source: " + (adminTable.ItemsSource?.GetType().Name ?? "null") + ").");
+var adminAdd = adminsPage.FindControl<TKCode.Arc.Button>("AddButton")!;
+var adminRefresh = adminsPage.FindControl<TKCode.Arc.Button>("RefreshButton")!;
+Check(adminAdd.Variant == ButtonVariant.Ghost && adminRefresh.Variant == ButtonVariant.Ghost,
+    "Admin toolbar icon actions must use the maps page's compact Ghost-button treatment.");
+Check(adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>()
+      .Single(field => field.Id == "group").Options.Any(option => option.Value == "#hcsl/admin"),
+    "Admin group filter must be populated from the active framework's groups.");
+Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().All(button => !Equals(button.Content, "编辑管理员 / 组")),
+    "The duplicate combined edit-admins/groups action must not remain in the toolbar.");
 shellForAdmins.ExitPresetScope(); Layout();
 Check(!shellForAdmins.IsPresetScope && shellForAdmins.IsInstancePresets, "Leaving the preset scope must return to the preset list of the instance.");
 Console.WriteLine("PASS gui.admins.single-read-no-reload-loop");
@@ -1412,7 +1421,8 @@ sealed class FakeDaemon : IDaemonClient
             if (AdminUnavailable)
                 return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false,
                     "HCSL-ADMIN-SOURCE", "Admin files are unavailable."));
-            var adminSnapshot = new AdminListSnapshot("css", "CounterStrikeSharp", true, [], [],
+            var adminSnapshot = new AdminListSnapshot("css", "CounterStrikeSharp", true, [],
+                [new AdminGroupInfo("#hcsl/admin", ["@css/kick"], 50)],
                 [new AdminEntry("76561198000000000", "Admin", ["#hcsl/admin"], [], null, [])], "admin-1", [], null, 1);
             return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true,
                 AdminResultJson: JsonSerializer.Serialize(new AdminResult(adminSnapshot, "HCSL-ADMIN-OK", []))));

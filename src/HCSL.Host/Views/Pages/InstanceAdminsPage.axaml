@@ -48,6 +48,25 @@
           <arc:DataTableColumn Header="名字" x:DataType="pages:InstanceAdminsPage+AdminRow" Binding="{CompiledBinding DisplayName}" Width="200"/>
           <arc:DataTableColumn Header="SteamID" x:DataType="pages:InstanceAdminsPage+AdminRow" Binding="{CompiledBinding SteamId}" Width="220"/>
           <arc:DataTableColumn Header="组" x:DataType="pages:InstanceAdminsPage+AdminRow" Binding="{CompiledBinding Groups}" Width="*"/>
+          <arc:DataTableColumn Header="操作" Width="84" IsSortable="False">
+            <arc:DataTableColumn.CellTemplate>
+              <DataTemplate x:DataType="pages:InstanceAdminsPage+AdminRow">
+                <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+                  <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
+                              Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="EditAdmin"
+                              IsVisible="{CompiledBinding CanEdit}" ToolTip.Tip="编辑管理员"
+                              AutomationProperties.Name="编辑管理员">
+                    <lucide:LucideIcon Kind="Pencil"/>
+                  </arc:Button>
+                  <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
+                              Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="RemoveAdmin"
+                              ToolTip.Tip="移除管理员" AutomationProperties.Name="移除管理员">
+                    <lucide:LucideIcon Kind="Trash2"/>
+                  </arc:Button>
+                </StackPanel>
+              </DataTemplate>
+            </arc:DataTableColumn.CellTemplate>
+          </arc:DataTableColumn>
         </arc:Table.Columns>
       </arc:Table>
     </Grid>
