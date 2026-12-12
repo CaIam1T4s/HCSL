@@ -430,6 +430,7 @@ public partial class DownloadsPage
             return;
         }
         await servers.PluginsAsync(new(PluginAction.Save, entry.Id, preset.Id, definition.Revision, current.Hash, choice.Selections));
+        Owner?.RefreshAdminAvailability();
         if (catalogPresetTarget == target && catalogId == id)
         {
             catalogPresetVersion = version;
