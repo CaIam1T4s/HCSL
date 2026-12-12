@@ -595,7 +595,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
             result = command.Register is not null ? new([], "workshop-registered") : scanned with
             {
                 Entries = scanned.Entries.Select(x => x.WorkshopId is { } mapId && titles.TryGetValue(mapId, out var title)
-                    ? x with { Name = title, InternalName = x.Incomplete ? null : x.Name } : x).Concat(registered.Select(x =>
+                    ? x with { Name = title, InternalName = x.Incomplete ? null : x.InternalName ?? x.Name } : x).Concat(registered.Select(x =>
                     new MapCatalogEntry(x.Title, MapCatalogSource.Workshop, x.Id, Incomplete: true)))
                     .DistinctBy(x => x.Key, StringComparer.OrdinalIgnoreCase).ToArray()
             };

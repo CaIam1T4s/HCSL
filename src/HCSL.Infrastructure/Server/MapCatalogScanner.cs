@@ -41,14 +41,17 @@ public static class MapCatalogScanner
                 continue;
             }
             if (!IsMapFile(path)) continue;
+            var custom = path.StartsWith("maps/custom/", StringComparison.OrdinalIgnoreCase);
             var name = Path.GetFileNameWithoutExtension(path);
             if (!ServerMapRules.TryValidateStandard(name)) continue;
             // "*_vanity" packs are menu/homepage artwork for a map, not something a server can load.
             if (name.EndsWith("_vanity", StringComparison.OrdinalIgnoreCase)) continue;
             // CS2 bundles "workshop_preview_*" packs: they are official previews of Workshop maps, not the download.
-            var source = name.StartsWith("workshop_preview_", StringComparison.OrdinalIgnoreCase)
-                ? MapCatalogSource.Preview : MapCatalogSource.Standard;
-            entries["standard:" + name] = new MapCatalogEntry(name, source, null, file.SizeBytes, file.ModifiedAt);
+            var source = custom ? MapCatalogSource.Custom
+                : name.StartsWith("workshop_preview_", StringComparison.OrdinalIgnoreCase)
+                    ? MapCatalogSource.Preview : MapCatalogSource.Standard;
+            entries[(source == MapCatalogSource.Custom ? "custom:" : "standard:") + name] =
+                new MapCatalogEntry(name, source, null, file.SizeBytes, file.ModifiedAt);
         }
         // Folders that exist but hold no map are shown as incomplete instead of disappearing without a trace.
         foreach (var id in folders)
@@ -81,7 +84,9 @@ public static class MapCatalogScanner
         if (!OperatingSystem.IsWindows()) return new([], "客户端地图目录仅支持 Windows。");
         try
         {
-            return Scan(Platform.WindowsCs2ClientSource.ResolveGameDirectory(executable));
+            var runtime = Storage.LocalInstanceStore.ResolveRuntimeDirectory(instances, Path.Combine(libraryRoot, "runtime"), instanceId);
+            return ScanClient(Platform.WindowsCs2ClientSource.ResolveGameDirectory(executable),
+                additionalWorkshopRoots: [Path.Combine(runtime, "game", "bin", "win64", "steamapps", "workshop", "content", "730")]);
         }
         catch (Exception error) when (error is IOException or ArgumentException or UnauthorizedAccessException)
         {
@@ -89,17 +94,79 @@ public static class MapCatalogScanner
         }
     }
 
+    /// <summary>Scans a Windows client using Steam's installed depot records and Workshop package indexes as source evidence.</summary>
+    internal static MapCatalogResult ScanClient(string gameRoot, string? steamRootOverride = null,
+        IEnumerable<string>? additionalWorkshopRoots = null)
+    {
+        var csgo = Path.Combine(gameRoot, "csgo");
+        var steamApps = Directory.GetParent(gameRoot)?.Parent?.Parent?.FullName;
+        var steamLibraryRoot = steamApps is null ? null : Directory.GetParent(steamApps)?.FullName;
+        var steamRoot = steamRootOverride ?? Platform.WindowsCs2ClientLocator.FindSteamRoot();
+        var installed = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        if (steamApps is not null)
+        {
+            var depotCaches = new[]
+            {
+                Path.Combine(steamApps, "depotcache"),
+                steamLibraryRoot is null ? "" : Path.Combine(steamLibraryRoot, "depotcache"),
+                steamRoot is null ? "" : Path.Combine(steamRoot, "depotcache")
+            };
+            try { installed = Steam.SteamInstalledMapFiles.Read(steamApps, depotCaches); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or System.Security.SecurityException) { }
+        }
+        var workshopRoots = new[] { steamApps is null ? "" : Path.Combine(steamApps, "workshop", "content", "730") }
+            .Concat(additionalWorkshopRoots ?? [])
+            .Where(path => path.Length > 0)
+            .Distinct(PathComparer)
+            .ToArray();
+        var workshopMaps = ReadWorkshopMapIndex(workshopRoots);
+        var scanned = ScanCore(gameRoot, MapCatalogRules.MaxEntries, file =>
+        {
+            var name = Path.GetFileNameWithoutExtension(file.RelativePath);
+            if (!ServerMapRules.TryValidateStandard(name)) return file;
+            var relative = "game/csgo/" + file.RelativePath;
+            if (installed.TryGetValue(relative, out var size) && size == file.SizeBytes) return file;
+            if (workshopMaps.TryGetValue(name, out var ids) && ids.Length == 1)
+                return file with { RelativePath = $"maps/workshop/{ids[0]}/{Path.GetFileName(file.RelativePath)}" };
+            return file with { RelativePath = "maps/custom/" + Path.GetFileName(file.RelativePath) };
+        });
+        var entries = scanned.Entries.ToDictionary(entry => entry.Key, StringComparer.OrdinalIgnoreCase);
+        foreach (var group in workshopMaps.SelectMany(pair => pair.Value.Select(id => (Map: pair.Key, Id: id)))
+                     .GroupBy(item => item.Id, StringComparer.Ordinal))
+        {
+            var id = group.Key;
+            var maps = group.Select(item => item.Map).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var indexSize = workshopRoots.Select(root => Path.Combine(root, id, id + "_dir.vpk"))
+                .Where(File.Exists).Select(path => new FileInfo(path).Length).FirstOrDefault();
+            var title = workshopRoots.Select(root => Steam.WorkshopPublishData.ReadTitle(
+                    Path.Combine(root, id, "publish_data.txt")))
+                .FirstOrDefault(value => value is not null) ?? Name(id);
+            entries["workshop:" + id] = new MapCatalogEntry(title, MapCatalogSource.Workshop, id,
+                indexSize, Incomplete: false, InternalName: maps.FirstOrDefault());
+        }
+        return scanned with { Entries = entries.Values.OrderBy(entry => entry.Source)
+            .ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).Take(MapCatalogRules.MaxEntries).ToArray() };
+    }
+
+    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
     /// <summary>Scans a deployed game directory; a missing directory is an empty catalog, not an error.</summary>
-    public static MapCatalogResult Scan(string gameRoot, int maxEntries = MapCatalogRules.MaxEntries)
+    public static MapCatalogResult Scan(string gameRoot, int maxEntries = MapCatalogRules.MaxEntries) => ScanCore(gameRoot, maxEntries, null);
+
+    private static MapCatalogResult ScanCore(string gameRoot, int maxEntries, Func<MapFile, MapFile>? classifyRootMap)
     {
         var files = new List<MapFile>();
-        var maps = Path.Combine(gameRoot, "csgo", "maps");
+        var csgo = Path.Combine(gameRoot, "csgo");
+        var maps = Path.Combine(csgo, "maps");
         try
         {
             if (Directory.Exists(maps))
             {
                 foreach (var file in Directory.EnumerateFiles(maps, "*", SearchOption.TopDirectoryOnly).Where(IsMapFile))
-                    files.Add(Describe(gameRoot, file));
+                {
+                    var described = Describe(csgo, file);
+                    files.Add(classifyRootMap?.Invoke(described) ?? described);
+                }
                 var workshop = Path.Combine(maps, "workshop");
                 if (Directory.Exists(workshop))
                 {
@@ -110,7 +177,7 @@ public static class MapCatalogScanner
                         foreach (var file in Directory.EnumerateFiles(item, "*", SearchOption.AllDirectories).Where(IsMapFile))
                         {
                             hasMap = true;
-                            files.Add(Describe(gameRoot, file));
+                            files.Add(Describe(csgo, file));
                             break; // one map per Workshop item is enough to know it is usable
                         }
                         if (!hasMap) files.Add(new MapFile("maps/workshop/" + id + "/", 0, null));
@@ -123,6 +190,37 @@ public static class MapCatalogScanner
             return new([], "catalog scan failed: " + e.GetType().Name);
         }
         return Build(files, maxEntries);
+    }
+
+    private static Dictionary<string, string[]> ReadWorkshopMapIndex(IEnumerable<string> workshopRoots)
+    {
+        var matches = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var workshopRoot in workshopRoots)
+        {
+            try
+            {
+                if (!Directory.Exists(workshopRoot)) continue;
+                foreach (var item in Directory.EnumerateDirectories(workshopRoot))
+                {
+                    var id = Path.GetFileName(item);
+                    if (!ServerMapRules.TryValidateWorkshopId(id)) continue;
+                    var index = Path.Combine(item, id + "_dir.vpk");
+                    if (!File.Exists(index)) continue;
+                    try
+                    {
+                        foreach (var map in Steam.VpkMapDirectory.Read(index))
+                        {
+                            if (!matches.TryGetValue(map, out var ids)) matches[map] = ids = [];
+                            ids.Add(id);
+                        }
+                    }
+                    catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException) { }
+                }
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        }
+        return matches.ToDictionary(pair => pair.Key,
+            pair => pair.Value.Distinct(StringComparer.Ordinal).ToArray(), StringComparer.OrdinalIgnoreCase);
     }
 
     private static MapFile Describe(string gameRoot, string file)

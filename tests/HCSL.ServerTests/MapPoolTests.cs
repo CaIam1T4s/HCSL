@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Text;
 using System.Text.Json;
 using HCSL.Application.Abstractions;
 using HCSL.Contracts;
@@ -16,6 +18,45 @@ public static class MapPoolTests
             try { action(); throw new Exception("Expected " + code); }
             catch (InstanceException e) when (e.Code == code) { }
             catch (WorkspaceException e) when (e.Code == code) { }
+        }
+        static void Varint(Stream stream, ulong value)
+        {
+            while (value >= 128) { stream.WriteByte((byte)(value | 128)); value >>= 7; }
+            stream.WriteByte((byte)value);
+        }
+        static void BytesField(Stream stream, int field, byte[] bytes)
+        {
+            Varint(stream, (ulong)((field << 3) | 2)); Varint(stream, (ulong)bytes.Length); stream.Write(bytes);
+        }
+        static void NumberField(Stream stream, int field, ulong value)
+        { Varint(stream, (ulong)(field << 3)); Varint(stream, value); }
+        static byte[] FileRecord(string name, ulong size)
+        {
+            using var record = new MemoryStream();
+            BytesField(record, 1, Encoding.UTF8.GetBytes(name)); NumberField(record, 2, size);
+            using var wrapper = new MemoryStream(); BytesField(wrapper, 1, record.ToArray()); return wrapper.ToArray();
+        }
+        static void WriteSection(BinaryWriter writer, uint magic, byte[] body)
+        { writer.Write(magic); writer.Write((uint)body.Length); writer.Write(body); }
+        static void WriteWorkshopIndex(string path, string mapName)
+        {
+            using var tree = new MemoryStream();
+            tree.Write(Encoding.UTF8.GetBytes("vpk\0maps\0" + mapName + "\0"));
+            Span<byte> entry = stackalloc byte[18]; BinaryPrimitives.WriteUInt16LittleEndian(entry[16..], ushort.MaxValue); tree.Write(entry);
+            tree.WriteByte(0); tree.WriteByte(0); tree.WriteByte(0);
+            using var output = File.Create(path); using var writer = new BinaryWriter(output);
+            writer.Write(0x55aa1234u); writer.Write(2u); writer.Write((uint)tree.Length);
+            writer.Write(0u); writer.Write(0u); writer.Write(0u); writer.Write(0u); writer.Write(tree.ToArray());
+        }
+        static void WriteInstalledMapManifest(string apps, string cache, params (string Name, int Size)[] records)
+        {
+            Directory.CreateDirectory(apps); Directory.CreateDirectory(cache);
+            File.WriteAllText(Path.Combine(apps, "appmanifest_730.acf"), "\"InstalledDepots\" { \"123\" { \"manifest\" \"456\" } }");
+            using var file = new MemoryStream();
+            foreach (var item in records) file.Write(FileRecord(item.Name, (ulong)item.Size));
+            using var metadata = new MemoryStream(); NumberField(metadata, 1, 123); NumberField(metadata, 2, 456); NumberField(metadata, 3, 1); NumberField(metadata, 4, 0);
+            using var output = File.Create(Path.Combine(cache, "123_456.manifest")); using var writer = new BinaryWriter(output);
+            WriteSection(writer, 0x71f617d0, file.ToArray()); WriteSection(writer, 0x1f4812be, metadata.ToArray());
         }
         var root = Path.Combine(Path.GetTempPath(), "hcsl-map-pool-" + Guid.NewGuid());
         try
@@ -85,6 +126,14 @@ public static class MapPoolTests
                 "A pool holding a single Workshop map must be manual.");
             Check(MapPoolRules.Rotation(new(1, 0, [new(ServerMapKind.Standard, "de_dust2")])) == MapPoolRotation.MapGroup,
                 "A single built-in map can use a map group.");
+            Reject(() => InstanceRules.Preset(p with { MapKind = ServerMapKind.Custom, Map = "third_party" }), "HCSL-PRESET-INVALID");
+            Check(MapPoolRules.Parse("custom third_party").Kind == ServerMapKind.Custom &&
+                MapPoolRules.Rotation(new(1, 0, [new(ServerMapKind.Custom, "third_party")])) == MapPoolRotation.Manual,
+                "An unconfirmed third-party map must stay out of native map-group rotation.");
+            Check(MapCatalogRules.KeyOf(new(ServerMapKind.Custom, "third_party")) == "custom:third_party",
+                "A third-party map key must remain distinct from the standard-map key.");
+            try { ServerMapRules.ChangeCommand(new(ServerMapKind.Custom, "third_party")); throw new Exception("An unconfirmed third-party map was switchable without a Workshop ID."); }
+            catch (InstanceException e) when (e.Code == "HCSL-MAP-CUSTOM-SOURCE") { }
             Check(MapPoolRules.Rotation(new(1, 0, [])) == MapPoolRotation.Manual,
                 "An empty pool cannot rotate.");
         }
@@ -119,6 +168,65 @@ public static class MapPoolTests
         Check(MapCatalogScanner.Build([new MapFile("maps/workshop/01/bad.bsp", 1, null)]).Entries.Length == 0,
             "An invalid Workshop folder name must not become a catalog entry.");
         Check(MapCatalogScanner.Scan(Path.Combine(root, "missing-game")).Entries.Length == 0, "A missing game directory is an empty catalog.");
+        var diskRoot = Path.Combine(Path.GetTempPath(), "hcsl-map-catalog-" + Guid.NewGuid());
+        try
+        {
+            var mapsRoot = Path.Combine(diskRoot, "csgo", "maps");
+            var workshopRoot = Path.Combine(mapsRoot, "workshop", "3070244462");
+            Directory.CreateDirectory(workshopRoot);
+            File.WriteAllText(Path.Combine(mapsRoot, "de_dust2.vpk"), "builtin");
+            File.WriteAllText(Path.Combine(workshopRoot, "de_akizuki.vpk"), "workshop");
+            var scanned = MapCatalogScanner.Scan(diskRoot);
+            MapCatalogRules.Validate(scanned);
+            Check(scanned.Entries.Single(e => e.Name == "de_dust2").Source == MapCatalogSource.Standard,
+                "A built-in map was not identified from the game directory.");
+            var scannedWorkshop = scanned.Entries.Single(e => e.WorkshopId == "3070244462");
+            Check(scannedWorkshop.Source == MapCatalogSource.Workshop && !scannedWorkshop.Incomplete,
+                "A Workshop map on disk was misclassified as a local map.");
+        }
+        finally { if (Directory.Exists(diskRoot)) Directory.Delete(diskRoot, true); }
+        var fixtureRoot = Path.Combine(Path.GetTempPath(), "hcsl-map-client-" + Guid.NewGuid());
+        var steamRoot = Path.Combine(fixtureRoot, "Steam");
+        var libraryRoot = Path.Combine(fixtureRoot, "SteamLibrary");
+        try
+        {
+            var apps = Path.Combine(libraryRoot, "steamapps");
+            var gameRoot = Path.Combine(apps, "common", "CSGO", "game");
+            var mapsRoot = Path.Combine(gameRoot, "csgo", "maps");
+            var workshopItem = Path.Combine(apps, "workshop", "content", "730", "12345");
+            Directory.CreateDirectory(mapsRoot); Directory.CreateDirectory(workshopItem);
+            File.WriteAllBytes(Path.Combine(mapsRoot, "de_dust2.vpk"), new byte[7]);
+            File.WriteAllBytes(Path.Combine(mapsRoot, "de_workshop.vpk"), new byte[8]);
+            File.WriteAllBytes(Path.Combine(mapsRoot, "third_party.vpk"), new byte[9]);
+            File.WriteAllBytes(Path.Combine(mapsRoot, "workshop_preview_ancient.vpk"), new byte[10]);
+            WriteInstalledMapManifest(apps, Path.Combine(steamRoot, "depotcache"),
+                ("game\\csgo\\maps\\de_dust2.vpk", 7), ("game\\csgo\\maps\\workshop_preview_ancient.vpk", 10));
+            WriteWorkshopIndex(Path.Combine(workshopItem, "12345_dir.vpk"), "de_workshop");
+            var runtimeWorkshopRoot = Path.Combine(fixtureRoot, "runtime", "game", "bin", "win64", "steamapps", "workshop", "content", "730");
+            var runtimeWorkshopItem = Path.Combine(runtimeWorkshopRoot, "67890");
+            Directory.CreateDirectory(runtimeWorkshopItem);
+            WriteWorkshopIndex(Path.Combine(runtimeWorkshopItem, "67890_dir.vpk"), "de_runtime_workshop");
+            File.WriteAllText(Path.Combine(runtimeWorkshopItem, "publish_data.txt"), "\"publish_data\" { \"title\" \"Training \\\"Arena\\\"\" }");
+            var clientCatalog = MapCatalogScanner.ScanClient(gameRoot, steamRoot, [runtimeWorkshopRoot]);
+            Check(clientCatalog.Entries.Single(e => e.Name == "de_dust2").Source == MapCatalogSource.Standard,
+                "Steam's installed depot manifest must classify a built-in map.");
+            Check(clientCatalog.Entries.Single(e => e.Name == "workshop_preview_ancient").Source == MapCatalogSource.Preview,
+                "An installed official Workshop preview must retain its preview classification.");
+            Check(clientCatalog.Entries.Single(e => e.WorkshopId == "12345").Name == "Workshop #12345",
+                "A Workshop package index must map its installed map name back to the Workshop ID.");
+            Check(clientCatalog.Entries.Single(e => e.WorkshopId == "67890") is
+                { Name: "Training \"Arena\"", Incomplete: false, InternalName: "de_runtime_workshop" },
+                "A downloaded runtime Workshop map must use its publish-data title and keep its internal map name.");
+            Check(clientCatalog.Entries.Single(e => e.Name == "third_party").Source == MapCatalogSource.Custom,
+                "A map absent from installed depots and Workshop indexes must remain an unconfirmed third-party map.");
+            File.WriteAllBytes(Path.Combine(steamRoot, "depotcache", "123_456.manifest"), [1, 2]);
+            File.WriteAllBytes(Path.Combine(workshopItem, "12345_dir.vpk"), [1, 2]);
+            var unreadableCatalog = MapCatalogScanner.ScanClient(gameRoot, steamRoot);
+            Check(unreadableCatalog.Entries.Single(e => e.Name == "de_dust2").Source == MapCatalogSource.Custom &&
+                  unreadableCatalog.Entries.Single(e => e.Name == "de_workshop").Source == MapCatalogSource.Custom,
+                "Unreadable Steam metadata or Workshop indexes must fail closed as unconfirmed maps.");
+        }
+        finally { if (Directory.Exists(fixtureRoot)) Directory.Delete(fixtureRoot, true); }
         // Instance-level pool library: shared by presets, delete unbinds, names must be unique.
         var a = new MapPoolRecord(Guid.NewGuid(), "比赛池", [new ServerMapTarget(ServerMapKind.Standard, "de_dust2")]);
         var b = new MapPoolRecord(Guid.NewGuid(), "练习池", [new ServerMapTarget(ServerMapKind.Workshop, "3070244462")]);
