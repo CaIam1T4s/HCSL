@@ -92,7 +92,7 @@ public partial class InstanceAdminsPage : UserControl
     {
         if (Model is not { } m) return;
         var ready = !operating && m.CanEditAdmins;
-        AddButton.IsEnabled = ready;
+        AddButton.IsEnabled = ready && snapshot?.Writable == true;
         EditButton.IsEnabled = ready;
         ReloadButton.IsEnabled = ready;
         RefreshButton.IsEnabled = !operating && m.Server.Connected;
