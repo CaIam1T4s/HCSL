@@ -39,7 +39,7 @@ internal static class AdminEntryEditor
         };
         if (entry is not null)
             multiple.SelectedItems = options.Where(option => entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).ToArray();
-        var groupsField = new Field { Label = "组", Content = entry is null ? single : multiple };
+        var groupsField = new Field { Label = entry is null ? null : "组", Content = entry is null ? single : multiple };
         var form = new StackPanel { Children = { steam, groupsField } };
         ArcTokens.Bind(form, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var validation = new Field { Content = form };

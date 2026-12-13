@@ -24,8 +24,8 @@ public partial class InstanceAdminsPage : UserControl
     public sealed record GroupRow(AdminGroupInfo? Group, bool CanManage, string? Permission = null, string? ParentName = null)
     {
         public string Key => Permission is null ? "group:" + Name : "permission:" + ParentName + ":" + Permission;
-        public string Name => Permission is null ? Group!.Name : AdminGroupEditor.PermissionLabel(Permission);
-        public string PermissionSummary => Permission is null ? $"{Group!.Flags.Length} 项权限" : Permission;
+        public string Name => Permission is null ? Group!.Name : Permission;
+        public string PermissionSummary => Permission is null ? $"{Group!.Flags.Length} 项权限" : AdminGroupEditor.PermissionLabel(Permission);
         public string ImmunityText => Permission is null ? Group!.Immunity?.ToString() ?? "—" : "";
         public GroupRow[] Children => Group?.Flags.Select(flag => new GroupRow(null, false, flag, Group.Name)).ToArray() ?? [];
     }
@@ -47,6 +47,7 @@ public partial class InstanceAdminsPage : UserControl
         GroupActions.DefaultExpandedItem = CreateGroupButton;
         CreateGroupButton.Icon = Lucide.Geometry(LucideIconKind.Plus);
         RefreshGroupsAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
+        TreeTableHeaderAlignment.Attach(Groups);
         Groups.ChildrenSelector = node => (node as GroupRow)?.Children;
         Groups.KeySelector = node => ((GroupRow)node).Key;
         Groups.RowLabelSelector = node => ((GroupRow)node).Name;

@@ -1,5 +1,8 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
+using Avalonia.Data;
 using Avalonia.Layout;
 using HCSL.Core;
 using TKCode.Arc;
@@ -22,71 +25,81 @@ internal static class AdminGroupEditor
         ("@css/map", "地图权限", "地图与模式"), ("@custom/prac", "MatchZy 练习模式（.prac）", "地图与模式")
     ];
 
-    private sealed record PermissionRow(string Key, string Label, string? Flag, PermissionRow[] Children);
+    private sealed class PermissionRow(string flag, string label)
+    {
+        public string Flag { get; } = flag;
+        public string Label { get; } = label;
+        public bool IsChecked { get; set; }
+    }
 
     internal static string PermissionLabel(string flag) =>
         Permissions.FirstOrDefault(permission => permission.Flag == flag).Label ?? "自定义权限";
 
-    private static PermissionRow[] PermissionTree(IEnumerable<string> existingFlags)
-    {
-        var permissions = Permissions.Concat(existingFlags.Where(flag => !Permissions.Any(item => item.Flag == flag))
-            .Select(flag => (flag, flag, "自定义权限")));
-        return permissions.GroupBy(item => item.Item3)
-            .Select(group => new PermissionRow("category:" + group.Key, group.Key, null,
-                group.Select(item => new PermissionRow(item.Item1, item.Item2 + "（" + item.Item1 + "）", item.Item1, [])).ToArray()))
-            .ToArray();
-    }
 
     internal static async Task<AdminGroupMutation?> ShowAsync(Visual owner, AdminGroupInfo? group)
     {
         var name = new Input
         {
-            Name = "PermissionGroupName", Label = "权限组名称", Text = group?.Name ?? "",
-            PlaceholderText = "例如 #hcsl/admin", IsReadOnly = group is not null,
+            Name = "PermissionGroupName", Label = group is null ? "权限组名称（创建后不可修改）" : "权限组名称",
+            Text = group?.Name ?? "", PlaceholderText = "例如 #hcsl/admin", IsReadOnly = group is not null,
             MaxLength = AdminRules.MaxNameLength
         };
         var immunity = new Input
         {
-            Name = "PermissionGroupImmunity", Label = "免疫等级（可选）",
+            Name = "PermissionGroupImmunity", Label = "免疫等级",
             Text = group?.Immunity?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
             PlaceholderText = "0–1000"
         };
         var selected = new HashSet<string>(group?.Flags ?? [], StringComparer.Ordinal);
-        var permissionRows = PermissionTree(group?.Flags ?? []);
-        var permissionTable = new TreeTable { Caption = "权限清单", IsSelectable = true, ItemsSource = permissionRows };
-        permissionTable.ChildrenSelector = row => (row as PermissionRow)?.Children;
-        permissionTable.KeySelector = row => ((PermissionRow)row).Key;
-        permissionTable.RowLabelSelector = row => ((PermissionRow)row).Label;
-        permissionTable.ExpandedKeys = permissionRows.Select(row => (object)row.Key).ToArray();
-        permissionTable.SelectedKeys = selected.Cast<object>().ToArray();
-        permissionTable.Columns.Add(TreeTableColumn.Create<PermissionRow>("权限", row => row.Label));
-        permissionTable.Columns.Add(TreeTableColumn.Create<PermissionRow>("标识", row => row.Flag ?? "权限组"));
-        var permissionScroll = new ScrollViewer
+        var permissionRows = Permissions.Select(item => new PermissionRow(item.Flag, item.Label))
+            .Concat(selected.Where(flag => !Permissions.Any(item => item.Flag == flag))
+                .Select(flag => new PermissionRow(flag, "自定义权限"))).ToArray();
+        foreach (var row in permissionRows) row.IsChecked = selected.Contains(row.Flag);
+        var permissionTable = new Table
         {
-            Height = 300, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = permissionTable
+            Name = "PermissionChoices", Caption = "权限清单", IsSelectable = false, Height = 300,
+            ItemsSource = permissionRows, EmptyMessage = "没有可用的权限"
         };
-        var permissions = new Field { Label = "权限（选择权限组可全选）", Content = permissionScroll };
+        permissionTable.Resources[TableTokens.Key(TableTokenKind.CompactBreakpoint)] = 0d;
+        permissionTable.Resources[TableTokens.Key(TableTokenKind.MinTableWidth)] = 0d;
+        permissionTable.Columns.Add(new DataTableColumn
+        {
+            Header = "选择", Width = new GridLength(64), IsSortable = false,
+            CellTemplate = new FuncDataTemplate<PermissionRow>((row, _) =>
+            {
+                var checkbox = new Checkbox { HorizontalAlignment = HorizontalAlignment.Center };
+                AutomationProperties.SetName(checkbox, row!.Label);
+                checkbox.Bind(Checkbox.IsCheckedProperty, new Binding { Source = row, Path = nameof(PermissionRow.IsChecked), Mode = BindingMode.TwoWay });
+                return checkbox;
+            })
+        });
+        permissionTable.Columns.Add(new DataTableColumn { Header = "权限", Width = new GridLength(1, GridUnitType.Star),
+            ValueSelector = row => ((PermissionRow)row).Flag, IsSortable = false });
+        permissionTable.Columns.Add(new DataTableColumn { Header = "说明", Width = new GridLength(1, GridUnitType.Star),
+            ValueSelector = row => ((PermissionRow)row).Label, IsSortable = false });
+        var permissions = new Field { Label = "权限", Content = permissionTable };
+        var form = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        ArcTokens.Bind(form, Grid.ColumnSpacingProperty, ArcDesignTokenKind.Space4);
+        form.Children.Add(name);
+        Grid.SetColumn(immunity, 1);
+        form.Children.Add(immunity);
         var content = new StackPanel();
         ArcTokens.Bind(content, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
-        content.Children.Add(name);
-        if (group is not null)
-            content.Children.Add(new TextBlock { Text = "组名创建后不能修改，因为管理员名单会按组名引用它。" });
-        content.Children.Add(immunity);
+        content.Children.Add(form);
         content.Children.Add(permissions);
         var validation = new Field { Content = content };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
         actions.Classes.Add("dialog-actions");
         var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary };
-        var save = new ArcButton { Content = group is null ? "创建权限组" : "保存权限组", Variant = ButtonVariant.Primary };
+        var save = new ArcButton { Content = group is null ? "创建权限组" : "保存", Variant = ButtonVariant.Primary };
         save.Classes.Add("dialog-primary");
         actions.Children.Add(cancel);
         actions.Children.Add(save);
         var dialog = new Dialog
         {
             Title = group is null ? "创建权限组" : "编辑权限组", Content = validation, Actions = actions,
-            CloseButtonName = "关闭", CloseOnOutsidePress = false
+            Size = ControlSize.Large, CloseButtonName = "关闭", CloseOnOutsidePress = false
         };
         cancel.Click += (_, _) => dialog.Close();
         save.Click += (_, _) =>
@@ -104,8 +117,7 @@ internal static class AdminGroupEditor
                 { immunity.ErrorMessage = "请输入 0 到 1000 之间的整数，或留空。"; immunity.Focus(); return; }
                 immunityValue = parsed;
             }
-            var flags = (permissionTable.SelectedKeys ?? []).OfType<string>()
-                .Where(flag => !flag.StartsWith("category:", StringComparison.Ordinal)).ToArray();
+            var flags = permissionRows.Where(row => row.IsChecked).Select(row => row.Flag).ToArray();
             try { AdminRules.Flags(flags); }
             catch (InstanceException error) { validation.ErrorMessage = error.Message; return; }
             dialog.Close(new AdminGroupMutation(AdminGroupMutationKind.Upsert, normalized, flags, immunityValue, group?.Name));

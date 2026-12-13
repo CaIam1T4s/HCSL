@@ -6,6 +6,7 @@ namespace HCSL.Infrastructure.Platform;
 public static class WindowsBorderlessFrame
 {
     private const uint NcCalcSize = 0x0083;
+    private const uint GetMinMaxInfo = 0x0024;
     private const uint NcDestroy = 0x0082;
     private const uint FrameChangedWithoutMoving = 0x0037;
     private static readonly SubclassProc FrameProc = HandleMessage;
@@ -40,13 +41,39 @@ public static class WindowsBorderlessFrame
 
     private static nint HandleMessage(nint window, uint message, nuint wParam, nint lParam, nuint id, nuint data)
     {
-        // Preserve the platform's maximized layout so it can respect the monitor work area.
-        if (message == NcCalcSize && !IsZoomed(window))
+        if (message == GetMinMaxInfo)
+        {
+            var result = DefSubclassProc(window, message, wParam, lParam);
+            ApplyMaximizedWorkArea(window, lParam);
+            return result;
+        }
+        // The custom client area owns the title bar in both normal and maximized states.
+        if (message == NcCalcSize)
             return 0;
         if (message == NcDestroy)
             RemoveWindowSubclass(window, FrameProc, id);
         return DefSubclassProc(window, message, wParam, lParam);
     }
+
+    private static void ApplyMaximizedWorkArea(nint window, nint address)
+    {
+        var monitor = MonitorFromWindow(window, 2);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info)) return;
+        var limits = Marshal.PtrToStructure<MinMaxInfo>(address);
+        limits.MaxPosition = new Point { X = info.Work.Left - info.Monitor.Left, Y = info.Work.Top - info.Monitor.Top };
+        limits.MaxSize = new Point { X = info.Work.Right - info.Work.Left, Y = info.Work.Bottom - info.Work.Top };
+        Marshal.StructureToPtr(limits, address, false);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo { public Point Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public uint Flags; }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Margins { public int Left, Right, Top, Bottom; }
@@ -66,7 +93,9 @@ public static class WindowsBorderlessFrame
     [DllImport("user32.dll")]
     private static extern int GetSystemMetricsForDpi(int index, uint dpi);
     [DllImport("user32.dll")]
-    private static extern bool IsZoomed(nint window);
+    private static extern nint MonitorFromWindow(nint window, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
+    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }
