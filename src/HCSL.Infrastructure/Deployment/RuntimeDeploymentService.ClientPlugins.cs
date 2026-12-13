@@ -32,9 +32,7 @@ public sealed partial class RuntimeDeploymentService
     {
         var mappings = new List<DeploymentMapping>
         {
-            new("game/csgo/addons", InRoot(preset, "addons"),
-                FrameworkRules.MaterializedRootsFor(framework).Contains("csgo/addons")
-                    ? DeploymentMappingKind.Materialized : DeploymentMappingKind.Link)
+            new("game/csgo/addons", InRoot(preset, "addons"), DeploymentMappingKind.Materialized)
         };
         foreach (var path in FrameworkRules.PersistentPathsFor(framework))
             mappings.Add(new("game/" + path.RuntimePath,
@@ -46,8 +44,11 @@ public sealed partial class RuntimeDeploymentService
     internal static void ValidateClientPluginMappings(string runtime, string preset, string instance,
         string? framework, DeploymentMapping[] mappings)
     {
+        var expected = ClientPluginMappings(preset, instance, framework);
+        var legacy = expected.Select(mapping => mapping.RuntimePath == "game/csgo/addons"
+            ? mapping with { Kind = DeploymentMappingKind.Link } : mapping).ToArray();
         if (framework is not null && FrameworkRules.Find(framework)?.Kind != FrameworkKind.ScriptFramework ||
-            !mappings.SequenceEqual(ClientPluginMappings(preset, instance, framework)))
+            !mappings.SequenceEqual(expected) && !mappings.SequenceEqual(legacy))
             throw new DeploymentException("HCSL-DEPLOY-PATH", "客户端框架持久目录归属不匹配。");
         void Walk(string directory)
         {

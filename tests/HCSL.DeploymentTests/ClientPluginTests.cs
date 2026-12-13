@@ -55,7 +55,22 @@ internal static class ClientPluginTests
             var target = plan.RuntimePath;
             var pluginFile = Path.Combine(target, "game/csgo/addons/example/plugin.dll");
             Check(File.ReadAllText(pluginFile) == "v1" && receipt.PluginSetHash == plan.PluginSetHash, "Initial plugin deployment failed.");
+            var addonsRoot = Path.Combine(target, "game/csgo/addons");
+            Check(receipt.PersistentMappings.Single(m => m.RuntimePath == "game/csgo/addons").Kind == DeploymentMappingKind.Materialized &&
+                new DirectoryInfo(addonsRoot).LinkTarget is null, "Client addons must be materialized in the runtime.");
             Check(File.ReadAllText(Path.Combine(target, "game/csgo/gameinfo.gi")).Contains("Game\tcsgo/addons/metamod"), "Client loader path was not generated.");
+            var clientMarker = Path.Combine(target, ".hcsl-client-runtime.json");
+            var clientReceipt = DeploymentFiles.Read<WindowsServerRuntime.WindowsClientDeploymentReceipt>(clientMarker);
+            Directory.Delete(addonsRoot, recursive: true);
+            Directory.CreateSymbolicLink(addonsRoot, Path.Combine(preset, "addons"));
+            var legacyMappings = clientReceipt.PluginMappings!.Select(m => m.RuntimePath == "game/csgo/addons"
+                ? m with { Kind = DeploymentMappingKind.Link } : m).ToArray();
+            DeploymentFiles.AtomicJson(clientMarker, clientReceipt with { PluginMappings = legacyMappings });
+            await runtime.DeployAsync(workspace, entry.Id);
+            clientReceipt = DeploymentFiles.Read<WindowsServerRuntime.WindowsClientDeploymentReceipt>(clientMarker);
+            Check(clientReceipt.PluginMappings!.Single(m => m.RuntimePath == "game/csgo/addons").Kind == DeploymentMappingKind.Materialized &&
+                new DirectoryInfo(addonsRoot).LinkTarget is null && File.ReadAllText(pluginFile) == "v1",
+                "Legacy client addons link did not migrate to a materialized runtime.");
             Check((await runtime.PlanDeploymentAsync(workspace, entry.Id)).PluginSetHash == receipt.PluginSetHash, "Existing runtime cannot be previewed.");
             Select(new("metamod", "1"), new("example", "2"));
             try
