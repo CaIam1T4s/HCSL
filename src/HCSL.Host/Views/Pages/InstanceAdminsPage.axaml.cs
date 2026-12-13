@@ -21,11 +21,13 @@ public partial class InstanceAdminsPage : UserControl
         public bool CanEdit => Entry.SteamId64.Length == 17;
     }
 
-    public sealed record GroupRow(AdminGroupInfo Group, bool CanManage)
+    public sealed record GroupRow(AdminGroupInfo? Group, bool CanManage, string? Permission = null, string? ParentName = null)
     {
-        public string Name => Group.Name;
-        public string PermissionSummary => Group.Flags.Length == 0 ? "无权限" : string.Join("、", Group.Flags);
-        public string ImmunityText => Group.Immunity?.ToString() ?? "—";
+        public string Key => Permission is null ? "group:" + Name : "permission:" + ParentName + ":" + Permission;
+        public string Name => Permission is null ? Group!.Name : AdminGroupEditor.PermissionLabel(Permission);
+        public string PermissionSummary => Permission is null ? $"{Group!.Flags.Length} 项权限" : Permission;
+        public string ImmunityText => Permission is null ? Group!.Immunity?.ToString() ?? "—" : "";
+        public GroupRow[] Children => Group?.Flags.Select(flag => new GroupRow(null, false, flag, Group.Name)).ToArray() ?? [];
     }
 
     private HostServerController? subscribed;
@@ -42,6 +44,12 @@ public partial class InstanceAdminsPage : UserControl
         ToolbarActions.DefaultExpandedItem = AddAction;
         AddAction.Icon = Lucide.Geometry(LucideIconKind.Plus);
         RefreshAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
+        GroupActions.DefaultExpandedItem = CreateGroupButton;
+        CreateGroupButton.Icon = Lucide.Geometry(LucideIconKind.Plus);
+        RefreshGroupsAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
+        Groups.ChildrenSelector = node => (node as GroupRow)?.Children;
+        Groups.KeySelector = node => ((GroupRow)node).Key;
+        Groups.RowLabelSelector = node => ((GroupRow)node).Name;
         GroupsTab.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(GroupsTab.IsSelected)) Update();
@@ -142,15 +150,12 @@ public partial class InstanceAdminsPage : UserControl
 
     private void Update()
     {
-        if (Model is not { } m)
-        {
-            CreateGroupButton.IsVisible = false;
-            return;
-        }
+        if (Model is not { } m) return;
         var ready = !operating && m.CanEditAdmins;
         AddAction.IsDisabled = !ready || snapshot?.Writable != true;
         RefreshAction.IsDisabled = operating || !m.Server.Connected;
-        CreateGroupButton.IsEnabled = ready && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp };
+        CreateGroupButton.IsDisabled = !ready || snapshot is not { Writable: true, SourceId: AdminRules.CounterStrikeSharp };
+        RefreshGroupsAction.IsDisabled = operating || !m.Server.Connected;
     }
 
     private string? selectedGroup;
@@ -164,8 +169,11 @@ public partial class InstanceAdminsPage : UserControl
 
     private void RenderGroups()
     {
-        var canManage = !operating && Model is { CanEditAdmins: true } && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp };
-        Groups.ItemsSource = (snapshot?.Groups ?? []).Select(group => new GroupRow(group, canManage)).ToArray();
+        Groups.EmptyMessage = snapshot is null ? "正在读取权限组" : "还没有权限组";
+        var groupRows = (snapshot?.Groups ?? []).Select(group => new GroupRow(group,
+            !operating && Model is { CanEditAdmins: true } && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp })).ToArray();
+        Groups.ItemsSource = groupRows;
+        Groups.ExpandedKeys = groupRows.Select(row => (object)row.Key).ToArray();
     }
 
     private void FiltersChanged(object? sender, FilterToolbarFiltersChangedEventArgs e)
@@ -244,7 +252,7 @@ public partial class InstanceAdminsPage : UserControl
 
     private async void EditGroup(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is GroupRow row && row.CanManage) await EditGroupAsync(row.Group);
+        if ((sender as Control)?.DataContext is GroupRow { Group: { } group, CanManage: true } row) await EditGroupAsync(group);
     }
 
     private async Task EditGroupAsync(AdminGroupInfo? group)
@@ -268,15 +276,15 @@ public partial class InstanceAdminsPage : UserControl
 
     private async void RemoveGroup(object? sender, RoutedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is not GroupRow row || !row.CanManage || operating || Model is not { } model
+        if ((sender as Control)?.DataContext is not GroupRow { Group: { } group, CanManage: true } || operating || Model is not { } model
             || snapshot is not { Writable: true } current || model.Selected?.Entry.Definition is not { } instance
             || ScopedPreset(instance) is not { } preset) return;
-        if (await Dialog.ConfirmAsync(this, "删除权限组", $"删除权限组 {row.Group.Name}？只能删除未分配给管理员的组。", "删除权限组", "取消") != true) return;
+        if (await Dialog.ConfirmAsync(this, "删除权限组", $"删除权限组 {group.Name}？只能删除未分配给管理员的组。", "删除权限组", "取消") != true) return;
         operating = true; Update(); RenderGroups();
         try
         {
             var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
-                GroupMutations: [new(AdminGroupMutationKind.Remove, row.Group.Name)], ExpectedGroupsHash: current.GroupsHash));
+                GroupMutations: [new(AdminGroupMutationKind.Remove, group.Name)], ExpectedGroupsHash: current.GroupsHash));
             snapshot = result.Snapshot;
             UpdateGroupFilter(); RenderRows(); RenderGroups();
             NotifyApplied("已删除权限组", result);

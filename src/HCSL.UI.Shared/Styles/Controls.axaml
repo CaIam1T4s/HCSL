@@ -470,6 +470,8 @@
   <!-- Both footer buttons take the same Arc size, so their heights line up and neither is sized ad hoc. -->
   <Style Selector="StackPanel.dialog-actions arc|Button">
     <Setter Property="Size" Value="Small"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
   </Style>
   <!-- HCSL pills float on Arc's elevation (ShadowRaised) instead of a drawn stroke. -->
   <Style Selector="StackPanel.dialog-actions arc|Button /template/ Border#PART_Frame">

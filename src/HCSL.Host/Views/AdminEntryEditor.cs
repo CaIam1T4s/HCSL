@@ -46,10 +46,10 @@ internal static class AdminEntryEditor
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
         actions.Classes.Add("dialog-actions");
-        var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary, Size = ControlSize.Medium };
+        var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary };
         var save = new ArcButton
         {
-            Content = entry is null ? "添加管理员" : "保存更改", Variant = ButtonVariant.Primary, Size = ControlSize.Medium,
+            Content = entry is null ? "添加管理员" : "保存更改", Variant = ButtonVariant.Primary,
             IsEnabled = groups.Length > 0 || entry is { Flags.Length: > 0 }
         };
         save.Classes.Add("dialog-primary");
