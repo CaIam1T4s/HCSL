@@ -32,6 +32,7 @@ internal static class WindowsRuntimeTests
             throw new Exception("Wildcard RCON listeners must use local loopback addresses.");
         Console.WriteLine("PASS windows-client.rcon-wildcard-fallback");
 
+        WindowsFrameTests.Run();
         if (!OperatingSystem.IsWindows())
         {
             Console.WriteLine("SKIP Windows Job Object test: Windows required");

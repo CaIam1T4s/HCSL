@@ -47,9 +47,22 @@ public static class WindowsBorderlessFrame
             ApplyMaximizedWorkArea(window, lParam);
             return result;
         }
-        // The custom client area owns the title bar in both normal and maximized states.
         if (message == NcCalcSize)
+        {
+            if (IsZoomed(window) && lParam != 0)
+            {
+                var monitor = MonitorFromWindow(window, 2);
+                var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+                if (monitor != 0 && GetMonitorInfo(monitor, ref info))
+                {
+                    // A maximized borderless window must use the work rect explicitly: with
+                    // extended DWM frame margins, the suggested client rect can start above it.
+                    Marshal.StructureToPtr(info.Work, lParam, false);
+                }
+            }
+            // The custom client area owns the title bar in both normal and maximized states.
             return 0;
+        }
         if (message == NcDestroy)
             RemoveWindowSubclass(window, FrameProc, id);
         return DefSubclassProc(window, message, wParam, lParam);
@@ -88,6 +101,8 @@ public static class WindowsBorderlessFrame
     private static extern nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(nint window, ref Margins margins);
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(nint window);
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")]
