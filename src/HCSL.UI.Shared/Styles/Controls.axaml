@@ -467,6 +467,17 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
   </Style>
+  <!-- TreeTableRow is internal to Arc; its Panel base provides the row background. -->
+  <Style Selector="arc|TreeTable.permission-choices :is(Panel):selected">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="arc|TreeTable.permission-choices :is(Panel):selected:pointerover,
+                   arc|TreeTable.permission-choices :is(Panel):selected:focus-visible">
+    <Setter Property="Background" Value="{arc:ArcDesignTokenResource SurfaceMuted}"/>
+  </Style>
+  <Style Selector="arc|DialogSurface.permission-group-removal:has-actions /template/ ContentPresenter#PART_Actions">
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+  </Style>
   <!-- Both footer buttons take the same Arc size, so their heights line up and neither is sized ad hoc. -->
   <Style Selector="StackPanel.dialog-actions arc|Button">
     <Setter Property="Size" Value="Small"/>

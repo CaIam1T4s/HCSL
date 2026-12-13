@@ -67,6 +67,7 @@ internal static class AdminGroupEditor
             ExpandedKeys = permissionRows.Select(row => (object)row.Key).ToArray(),
             SelectedKeys = selected.Select(flag => (object)flag).ToArray()
         };
+        permissionTable.Classes.Add("permission-choices");
         permissionTable.Columns.Add(new TreeTableColumn
         {
             Header = "权限", Width = new GridLength(1, GridUnitType.Star), IsSortable = false,

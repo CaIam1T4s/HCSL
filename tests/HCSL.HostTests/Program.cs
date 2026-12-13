@@ -898,9 +898,16 @@ Check(adminsPage.FindControl<TreeTable>("Groups") is not null
       && double.IsNaN(adminToolbar.Height)
       && double.IsNaN(adminsPage.FindControl<ExpandingButtonGroup>("GroupActions")!.Height),
     "Management tabs and action groups must retain their default control heights.");
+var managementTabs = adminsPage.FindControl<Tabs>("ManagementTabs")!;
+var tabShell = managementTabs.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "PART_ListShell");
+var tabsCenter = tabShell.TranslatePoint(new Avalonia.Point(0, tabShell.Bounds.Height / 2), adminsPage)!.Value.Y;
+var actionsCenter = adminToolbar.TranslatePoint(new Avalonia.Point(0, adminToolbar.Bounds.Height / 2), adminsPage)!.Value.Y;
+Check(Math.Abs(tabsCenter - actionsCenter) < 1,
+    $"Visible tabs and actions must share a vertical center ({tabsCenter} vs {actionsCenter}).");
 Check(adminTable.ItemsSource is System.Collections.IEnumerable resolvedAdmins
       && resolvedAdmins.Cast<HCSL.Host.Views.Pages.InstanceAdminsPage.AdminRow>().Single().DisplayName == "Steam persona",
     "The admin table must show the resolved Steam persona instead of the stored configuration key.");
+AdminEditorTests.CheckConfirmations(owner, adminsPage, model, model.Selected!.Entry.Id, firstPreset.Id);
 AdminEditorTests.Run(owner, model, model.Selected!.Entry.Id, firstPreset.Id, () => daemon.LastAdminWrite);
 shellForAdmins.ExitPresetScope(); Layout();
 Check(!shellForAdmins.IsPresetScope && shellForAdmins.IsInstancePresets, "Leaving the preset scope must return to the preset list of the instance.");

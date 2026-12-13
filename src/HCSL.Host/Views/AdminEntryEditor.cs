@@ -17,11 +17,6 @@ internal static class AdminEntryEditor
         string? initialSteamId = null)
     {
         var supportsDisplayName = snapshot.Capabilities?.Key == AdminKeyKind.DisplayName;
-        var name = new Input
-        {
-            Name = "AdminDisplayName", Label = "Steam 名称", IsReadOnly = true,
-            PlaceholderText = "根据 SteamID64 自动获取", Text = ""
-        };
         var steam = new Input
         {
             Name = "AdminSteamId", Label = "SteamID64", Text = entry?.SteamId64 ?? initialSteamId ?? "",
@@ -47,7 +42,7 @@ internal static class AdminEntryEditor
             multiple.SelectedItems = new List<object>(options.Where(option =>
                 entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).Cast<object>());
         var groupsField = new Field { Label = entry is null ? null : "组", Content = entry is null ? single : multiple };
-        var form = new StackPanel { Children = { steam, name, groupsField } };
+        var form = new StackPanel { Children = { steam, groupsField } };
         ArcTokens.Bind(form, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var validation = new Field { Content = form };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -56,7 +51,7 @@ internal static class AdminEntryEditor
         var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary };
         var save = new ArcButton
         {
-            Content = entry is null ? "添加管理员" : "保存更改", Variant = ButtonVariant.Primary,
+            Content = entry is null ? "确认" : "保存更改", Variant = ButtonVariant.Primary,
             IsEnabled = groups.Length > 0 || entry is { Flags.Length: > 0 }
         };
         save.Classes.Add("dialog-primary");
@@ -68,30 +63,6 @@ internal static class AdminEntryEditor
             CloseButtonName = "关闭", CloseOnOutsidePress = false
         };
         using var lookupLifetime = new CancellationTokenSource();
-        var lookupVersion = 0;
-        async Task UpdateNameAsync()
-        {
-            var version = ++lookupVersion;
-            var id = steam.Text?.Trim() ?? "";
-            name.Text = "";
-            try { id = AdminRules.SteamId(id); }
-            catch (InstanceException) { return; }
-            name.Text = "正在获取 Steam 名称…";
-            try
-            {
-                await Task.Delay(250, lookupLifetime.Token);
-                if (version != lookupVersion) return;
-                var persona = await model.ResolveSteamNameAsync(id, lookupLifetime.Token);
-                if (version == lookupVersion && !lookupLifetime.IsCancellationRequested)
-                    name.Text = persona ?? "无法获取 Steam 名称，将使用 SteamID64";
-            }
-            catch (OperationCanceledException) when (lookupLifetime.IsCancellationRequested) { }
-        }
-        steam.PropertyChanged += (_, e) =>
-        {
-            if (e.Property == Input.TextProperty) _ = UpdateNameAsync();
-        };
-        _ = UpdateNameAsync();
         var saving = false;
         dialog.Closing += (_, e) => { if (saving) e.Cancel = true; };
         cancel.Click += (_, _) => dialog.Close();

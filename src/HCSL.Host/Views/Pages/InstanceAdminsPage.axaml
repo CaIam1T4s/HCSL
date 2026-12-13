@@ -7,7 +7,7 @@
   <Border Padding="{DynamicResource ConsolePageInset}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space2}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
-        <arc:Tabs x:Name="ManagementTabs" SelectedIndex="0" VerticalAlignment="Center">
+        <arc:Tabs x:Name="ManagementTabs" SelectedIndex="0" VerticalAlignment="Center" ContentMargin="0">
           <arc:TabItem x:Name="AdminsTab" Header="管理员"/>
           <arc:TabItem x:Name="GroupsTab" Header="权限组"/>
         </arc:Tabs>

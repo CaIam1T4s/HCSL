@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -38,6 +39,11 @@ internal static class AdminEditorTests
         var name = Find<Input>(owner, "PermissionGroupName");
         Check(!name.IsEnabled && name.Text == group.Name, "Existing group names must stay disabled.");
         Check(choices.GetVisualDescendants().OfType<Checkbox>().Any(), "Native TreeTable checkboxes are missing.");
+        var selectedRows = choices.GetVisualDescendants().OfType<Panel>()
+            .Where(panel => panel.GetType().Name == "TreeTableRow" && panel.Classes.Contains(":selected")).ToArray();
+        Check(selectedRows.Length > 0 && selectedRows.All(panel =>
+                panel.Background is Avalonia.Media.ISolidColorBrush { Color.A: 0 }),
+            "Selected permission rows must stay neutral while native checkboxes retain selection.");
         choices.SelectedKeys = ["@css/ban"];
         Click(owner, "保存");
         Wait(() => editor.IsCompleted);
@@ -63,9 +69,8 @@ internal static class AdminEditorTests
             .Single(option => Equals(option.Value, "#hcsl/other"));
         selected.SelectedItems!.Add(other);
         selected.SelectedItems.Remove(other);
-        Check(Find<Input>(owner, "AdminDisplayName").IsReadOnly,
-            "Steam names must be resolved automatically, never entered by hand.");
-        Wait(() => Find<Input>(owner, "AdminDisplayName").Text == "Steam persona");
+        Check(!owner.GetVisualDescendants().OfType<Input>().Any(input => input.Name == "AdminDisplayName"),
+            "Steam names must not appear as a manual input.");
         Click(owner, "保存更改");
         Wait(() => edit.IsCompleted);
         Check(edit.GetAwaiter().GetResult() is not null, "The edited admin must save without a selection exception.");
@@ -74,14 +79,52 @@ internal static class AdminEditorTests
         var add = AdminEntryEditor.ShowAsync(owner, model, instance, preset, snapshot);
         Find<Input>(owner, "AdminSteamId").Text = "76561198000000001";
         Find<Select>(owner, "AdminGroup").SelectedIndex = 0;
-        Wait(() => Find<Input>(owner, "AdminDisplayName").Text == "Another Steam persona");
-        Click(owner, "添加管理员");
+        Click(owner, "确认");
         Wait(() => add.IsCompleted);
         Check(add.GetAwaiter().GetResult() is not null
             && lastWrite()?.Mutations is [{ Kind: AdminMutationKind.Upsert, DisplayName: "Another Steam persona" }],
-            "Creating an admin must obtain the name from their SteamID64 instead of a hand-entered name.");
+            "Creating an admin must resolve their name from SteamID64 when saving.");
         owner.ClearValue(ArcMotion.LevelProperty);
         Console.WriteLine("PASS gui.admins.native-group-checkboxes-and-edit-selection");
+    }
+
+    internal static void CheckConfirmations(Window owner, HCSL.Host.Views.Pages.InstanceAdminsPage page,
+        HostServerController model, Guid instance, Guid preset)
+    {
+        ArcMotion.SetLevel(owner, ArcMotionLevel.Off);
+        var group = new AdminGroupInfo("#hcsl/admin", [], null);
+        var removeGroup = (Task<bool?>)typeof(HCSL.Host.Views.Pages.InstanceAdminsPage)
+            .GetMethod("ConfirmRemoveGroupAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(page, [group, instance, preset, model])!;
+        Wait(() => owner.GetVisualDescendants().OfType<Checkbox>()
+            .Any(check => Equals(check.Content, "同时删除使用该组的管理员")));
+        var checkbox = owner.GetVisualDescendants().OfType<Checkbox>()
+            .Single(check => Equals(check.Content, "同时删除使用该组的管理员"));
+        var confirm = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+            .Single(button => Equals(button.Content, "确认"));
+        Check(checkbox.IsEffectivelyVisible && !confirm.IsEnabled,
+            "Removing a referenced group must require explicit checkbox consent.");
+        var checkboxCenter = checkbox.TranslatePoint(new Avalonia.Point(0, checkbox.Bounds.Height / 2), owner)!.Value.Y;
+        var buttonCenter = confirm.TranslatePoint(new Avalonia.Point(0, confirm.Bounds.Height / 2), owner)!.Value.Y;
+        Check(Math.Abs(checkboxCenter - buttonCenter) < 1,
+            $"The group removal checkbox and footer buttons must share a vertical center ({checkboxCenter} vs {buttonCenter}).");
+        checkbox.IsChecked = true;
+        Check(confirm.IsEnabled, "Checkbox consent must enable confirmation.");
+        Click(owner, "取消");
+        Wait(() => removeGroup.IsCompleted);
+        Check(removeGroup.GetAwaiter().GetResult() is null, "Cancel must leave the group unchanged.");
+
+        var table = page.FindControl<TKCode.Arc.Table>("Admins")!;
+        var row = ((System.Collections.IEnumerable)table.ItemsSource!).Cast<HCSL.Host.Views.Pages.InstanceAdminsPage.AdminRow>().Single();
+        var removeAdmin = (Task<bool?>)typeof(HCSL.Host.Views.Pages.InstanceAdminsPage)
+            .GetMethod("ConfirmRemoveAdminAsync", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(page, [row])!;
+        Wait(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(text =>
+            text.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Any(run =>
+                run.Text == row.DisplayName && run.FontWeight == Avalonia.Media.FontWeight.SemiBold) == true));
+        Click(owner, "取消");
+        Wait(() => removeAdmin.IsCompleted);
+        Check(removeAdmin.GetAwaiter().GetResult() is null, "Cancel must leave the admin unchanged.");
     }
 
     private static T Find<T>(Window owner, string name) where T : Control

@@ -263,8 +263,14 @@ public partial class InstanceAdminsPage : UserControl
     {
         var description = new TextBlock
         {
-            Text = $"移除 {row.SteamName ?? row.Entry.SteamId64} 的管理员授权？",
-            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Inlines = new Avalonia.Controls.Documents.InlineCollection
+            {
+                new Avalonia.Controls.Documents.Run("移除 "),
+                new Avalonia.Controls.Documents.Run(row.SteamName ?? row.Entry.SteamId64)
+                    { FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                new Avalonia.Controls.Documents.Run(" 的管理员授权？")
+            }
         };
         var actions = new StackPanel
         {
@@ -359,7 +365,8 @@ public partial class InstanceAdminsPage : UserControl
         var check = new Checkbox
         {
             Content = "同时删除使用该组的管理员", IsChecked = false, IsVisible = inUse,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
         var description = new TextBlock
         {
@@ -371,25 +378,30 @@ public partial class InstanceAdminsPage : UserControl
                 new Avalonia.Controls.Documents.Run("？")
             }
         };
-        var body = new StackPanel { Children = { description, check } };
-        ArcTokens.Bind(body, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
-            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
         actions.Classes.Add("dialog-actions");
         ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
         var cancel = new TKCode.Arc.Button { Content = "取消", Variant = ButtonVariant.Secondary };
         var confirm = new TKCode.Arc.Button { Content = "确认", Variant = ButtonVariant.Danger, IsEnabled = !inUse };
         actions.Children.Add(cancel);
         actions.Children.Add(confirm);
-        var dialog = new Dialog { Title = "删除权限组", Content = body, Actions = actions,
-            CloseOnOutsidePress = false };
+        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        ArcTokens.Bind(footer, Grid.ColumnSpacingProperty, ArcDesignTokenKind.Space3);
+        footer.Children.Add(check);
+        Grid.SetColumn(actions, 1);
+        footer.Children.Add(actions);
+        var dialog = new Dialog { Title = "删除权限组", Content = description, Actions = footer,
+            Size = ControlSize.Large, CloseOnOutsidePress = false };
         check.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(Checkbox.IsChecked)) confirm.IsEnabled = check.IsChecked == true;
         };
         cancel.Click += (_, _) => dialog.Close(null);
         confirm.Click += (_, _) => dialog.Close(inUse && check.IsChecked == true);
-        return await dialog.ShowAsync(this) as bool?;
+        var result = dialog.ShowAsync(this);
+        dialog.Surface?.Classes.Add("permission-group-removal");
+        return await result as bool?;
     }
 
     private async void RemoveGroup(object? sender, RoutedEventArgs e)
