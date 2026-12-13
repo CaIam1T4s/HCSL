@@ -6,6 +6,7 @@ using HCSL.Core;
 using HCSL.Frontend;
 using HCSL.Host.ViewModels;
 using TKCode.Arc;
+using TKCode.Arc.DesignTokens;
 using TKCode.Arc.Icons.Lucide;
 
 namespace HCSL.Host.Views.Pages;
@@ -15,9 +16,9 @@ public partial class InstanceAdminsPage : UserControl
 {
     public sealed record AdminRow(AdminEntry Entry)
     {
-        public string DisplayName => Entry.DisplayName ?? "—";
+        public string DisplayName => Entry.DisplayName ?? "-";
         public string SteamId => Entry.SteamId64;
-        public string Groups => Entry.Groups.Length == 0 ? "—" : string.Join("、", Entry.Groups);
+        public string Groups => Entry.Groups.Length == 0 ? "-" : string.Join("、", Entry.Groups);
         public bool CanEdit => Entry.SteamId64.Length == 17;
     }
 
@@ -26,12 +27,13 @@ public partial class InstanceAdminsPage : UserControl
         public string Key => Permission is null ? "group:" + Name : "permission:" + ParentName + ":" + Permission;
         public string Name => Permission is null ? Group!.Name : Permission;
         public string PermissionSummary => Permission is null ? $"{Group!.Flags.Length} 项权限" : AdminGroupEditor.PermissionLabel(Permission);
-        public string ImmunityText => Permission is null ? Group!.Immunity?.ToString() ?? "—" : "";
+        public string ImmunityText => Permission is null ? Group!.Immunity?.ToString() ?? "-" : "";
         public GroupRow[] Children => Group?.Flags.Select(flag => new GroupRow(null, false, flag, Group.Name)).ToArray() ?? [];
     }
 
     private HostServerController? subscribed;
-    private bool operating, loaded, loading, reloadAfterLoad;
+    private bool operating, loaded, loading, reloadAfterLoad, groupsInitialized;
+    private HashSet<object> expandedGroupKeys = [];
     private string? query;
     private CancellationTokenSource? searchDelay;
     private AdminListSnapshot? snapshot;
@@ -50,7 +52,8 @@ public partial class InstanceAdminsPage : UserControl
         TreeTableHeaderAlignment.Attach(Groups);
         Groups.ChildrenSelector = node => (node as GroupRow)?.Children;
         Groups.KeySelector = node => ((GroupRow)node).Key;
-        Groups.RowLabelSelector = node => ((GroupRow)node).Name;
+        Groups.RowExpandedChanged += (_, _) =>
+            expandedGroupKeys = Groups.ExpandedKeys?.ToHashSet() ?? [];
         GroupsTab.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name == nameof(GroupsTab.IsSelected)) Update();
@@ -174,7 +177,14 @@ public partial class InstanceAdminsPage : UserControl
         var groupRows = (snapshot?.Groups ?? []).Select(group => new GroupRow(group,
             !operating && Model is { CanEditAdmins: true } && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp })).ToArray();
         Groups.ItemsSource = groupRows;
-        Groups.ExpandedKeys = groupRows.Select(row => (object)row.Key).ToArray();
+        var validKeys = groupRows.Select(row => row.Key).ToHashSet(StringComparer.Ordinal);
+        expandedGroupKeys.RemoveWhere(key => !validKeys.Contains((string)key));
+        if (!groupsInitialized)
+        {
+            expandedGroupKeys.Clear();
+            groupsInitialized = true;
+        }
+        Groups.ExpandedKeys = expandedGroupKeys.ToArray();
     }
 
     private void FiltersChanged(object? sender, FilterToolbarFiltersChangedEventArgs e)
@@ -275,17 +285,57 @@ public partial class InstanceAdminsPage : UserControl
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
 
+    private async Task<bool?> ConfirmRemoveGroupAsync(AdminGroupInfo group,
+        Guid instanceId, Guid presetId, HostServerController model)
+    {
+        var offset = 0;
+        var inUse = false;
+        while (true)
+        {
+            var page = await model.AdminsAsync(instanceId, presetId, offset, AdminRules.MaxPageSize, group.Name);
+            if (page.Snapshot.Entries.Any(admin => admin.Groups.Contains(group.Name, StringComparer.Ordinal)))
+            { inUse = true; break; }
+            if (!page.Snapshot.HasMore) break;
+            offset += page.Snapshot.Entries.Length;
+        }
+
+        var check = new Checkbox { Content = "同时删除使用该组的管理员", IsChecked = false, IsVisible = inUse };
+        var body = new StackPanel { Children = { new TextBlock { Text = $"确定删除权限组 {group.Name}？" } } };
+        var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+        actions.Classes.Add("dialog-actions");
+        ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
+        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        footer.Children.Add(check);
+        Grid.SetColumn(actions, 1);
+        footer.Children.Add(actions);
+        var cancel = new TKCode.Arc.Button { Content = "取消", Variant = ButtonVariant.Secondary };
+        var confirm = new TKCode.Arc.Button { Content = "确认", Variant = ButtonVariant.Danger, IsEnabled = !inUse };
+        actions.Children.Add(cancel);
+        actions.Children.Add(confirm);
+        var dialog = new Dialog { Title = "删除权限组", Content = body, Actions = footer,
+            CloseOnOutsidePress = false };
+        check.PropertyChanged += (_, e) =>
+        {
+            if (e.Property.Name == nameof(Checkbox.IsChecked)) confirm.IsEnabled = check.IsChecked == true;
+        };
+        cancel.Click += (_, _) => dialog.Close(null);
+        confirm.Click += (_, _) => dialog.Close(inUse && check.IsChecked == true);
+        return await dialog.ShowAsync(this) as bool?;
+    }
+
     private async void RemoveGroup(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not GroupRow { Group: { } group, CanManage: true } || operating || Model is not { } model
             || snapshot is not { Writable: true } current || model.Selected?.Entry.Definition is not { } instance
             || ScopedPreset(instance) is not { } preset) return;
-        if (await Dialog.ConfirmAsync(this, "删除权限组", $"删除权限组 {group.Name}？只能删除未分配给管理员的组。", "删除权限组", "取消") != true) return;
+        if (await ConfirmRemoveGroupAsync(group, instance.Id, preset.Id, model) is not { } removeAdmins) return;
         operating = true; Update(); RenderGroups();
         try
         {
             var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
-                GroupMutations: [new(AdminGroupMutationKind.Remove, group.Name)], ExpectedGroupsHash: current.GroupsHash));
+                GroupMutations: [new(AdminGroupMutationKind.Remove, group.Name, RemoveReferencingAdmins: removeAdmins)],
+                ExpectedGroupsHash: current.GroupsHash));
             snapshot = result.Snapshot;
             UpdateGroupFilter(); RenderRows(); RenderGroups();
             NotifyApplied("已删除权限组", result);

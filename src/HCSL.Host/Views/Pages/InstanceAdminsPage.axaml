@@ -7,18 +7,18 @@
   <Border Padding="{DynamicResource ConsolePageInset}">
     <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space2}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
-        <arc:Tabs x:Name="ManagementTabs" SelectedIndex="0" VerticalAlignment="Center">
+        <arc:Tabs x:Name="ManagementTabs" SelectedIndex="0" VerticalAlignment="Center" Height="{arc:ArcDesignTokenResource Space8}">
           <arc:TabItem x:Name="AdminsTab" Header="管理员"/>
           <arc:TabItem x:Name="GroupsTab" Header="权限组"/>
         </arc:Tabs>
         <arc:ExpandingButtonGroup x:Name="ToolbarActions" Grid.Column="1" Label="管理员操作"
-                                  VerticalAlignment="Center" IsVisible="{CompiledBinding #AdminsTab.IsSelected}">
+                                  VerticalAlignment="Center" Height="{arc:ArcDesignTokenResource Space8}" IsVisible="{CompiledBinding #AdminsTab.IsSelected}">
           <arc:ExpandingButtonGroupItem x:Name="AddAction" Label="添加管理员" Click="AddAdmin"/>
           <arc:ExpandingButtonGroupItem x:Name="RefreshAction" Label="刷新" Click="Refresh"/>
         </arc:ExpandingButtonGroup>
         <arc:ExpandingButtonGroup x:Name="GroupActions" Grid.Column="1" Label="权限组操作"
-                                  VerticalAlignment="Center" IsVisible="{CompiledBinding #GroupsTab.IsSelected}">
-          <arc:ExpandingButtonGroupItem x:Name="CreateGroupButton" Label="创建权限组" Click="CreateGroup"/>
+                                  VerticalAlignment="Center" Height="{arc:ArcDesignTokenResource Space8}" IsVisible="{CompiledBinding #GroupsTab.IsSelected}">
+          <arc:ExpandingButtonGroupItem x:Name="CreateGroupButton" Label="创建" Click="CreateGroup"/>
           <arc:ExpandingButtonGroupItem x:Name="RefreshGroupsAction" Label="刷新" Click="Refresh"/>
         </arc:ExpandingButtonGroup>
       </Grid>

@@ -87,9 +87,14 @@ public static class AdminListTests
                 ExpectedGroupsHash: createdGroup.Snapshot.GroupsHash));
             Check(editedGroup.Snapshot.Groups.Single(group => group.Name == "builder").Flags.SequenceEqual(["@css/ban"]),
                 "Permission group edit failed.");
-            var deletedGroup = store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, editedGroup.Snapshot.Hash,
-                GroupMutations: [new(AdminGroupMutationKind.Remove, "builder")], ExpectedGroupsHash: editedGroup.Snapshot.GroupsHash));
+            var assignedBuilder = store.Execute(workspace, Cmd(AdminAction.Apply, editedGroup.Snapshot.Hash,
+                [new(AdminMutationKind.SetGroups, steamId, Groups: ["builder", AdminRules.DefaultGroupName]) ]));
+            var deletedGroup = store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, assignedBuilder.Snapshot.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Remove, "builder", RemoveReferencingAdmins: true)],
+                ExpectedGroupsHash: editedGroup.Snapshot.GroupsHash));
             Check(deletedGroup.Snapshot.Groups.All(group => group.Name != "builder"), "Permission group deletion failed.");
+            Check(deletedGroup.Snapshot.Entries.Length == 0,
+                "Cascade deletion must remove every administrator referencing the deleted group.");
 
             // 2b) The entry key is the display name: renaming replaces the key, and the SteamID stays in identity.
             var namedHash = store.Execute(workspace, Cmd(AdminAction.List)).Snapshot.Hash;

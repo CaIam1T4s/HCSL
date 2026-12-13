@@ -483,6 +483,10 @@
     <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}"/>
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentForeground}"/>
   </Style>
+  <Style Selector="arc|Button.dialog-primary:disabled">
+    <Setter Property="Background" Value="{arc:ArcDesignTokenResource SurfaceMuted}"/>
+    <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource TextSecondary}"/>
+  </Style>
   <Style Selector="Border.dialog-surface">
     <Setter Property="Background" Value="{DynamicResource FloatingSurfaceBackground}"/>
     <Setter Property="CornerRadius" Value="{arc:ArcDesignTokenResource RadiusSurface}"/>

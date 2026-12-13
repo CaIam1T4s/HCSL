@@ -144,6 +144,8 @@ public sealed class LocalAdminStore : IAdminStore
         if (!string.Equals(Hash(groupsPath), command.ExpectedGroupsHash ?? "", StringComparison.OrdinalIgnoreCase))
             throw new InstanceException("HCSL-ADMIN-CONFLICT", "The permission group file changed outside HCSL. Refresh the groups before saving.");
         var text = before;
+        string? adminsBefore = null;
+        string? adminsAfter = null;
         foreach (var mutation in command.GroupMutations!)
         {
             var root = ParseOrThrow(text);
@@ -153,12 +155,21 @@ public sealed class LocalAdminStore : IAdminStore
             {
                 if (!string.Equals(Hash(adminsPath), command.ExpectedHash ?? "", StringComparison.OrdinalIgnoreCase))
                     throw new InstanceException("HCSL-ADMIN-CONFLICT", "The admin list changed. Refresh before deleting a permission group.");
-                var adminsText = File.Exists(adminsPath) ? File.ReadAllText(adminsPath) : "{}";
-                var adminsRoot = ParseOrThrow(adminsText);
-                if (BuildEntries(adminsText, adminsRoot, []).Any(entry => entry.Entry.Groups.Contains(name, StringComparer.Ordinal)))
-                    throw new InstanceException("HCSL-ADMIN-GROUP-IN-USE", "Remove this group from every administrator before deleting it.");
                 if (JsonSpanEditor.Find(root, name) is null)
                     throw new InstanceException("HCSL-ADMIN-GROUP-MISSING", "Permission group was not found: " + name);
+                var adminsText = adminsAfter ?? (File.Exists(adminsPath) ? File.ReadAllText(adminsPath) : "{}");
+                adminsBefore ??= File.Exists(adminsPath) ? adminsText : null;
+                var adminsRoot = ParseOrThrow(adminsText);
+                var referenced = BuildEntries(adminsText, adminsRoot, [])
+                    .Where(entry => entry.Entry.Groups.Contains(name, StringComparer.Ordinal)).ToArray();
+                if (referenced.Length > 0 && !mutation.RemoveReferencingAdmins)
+                    throw new InstanceException("HCSL-ADMIN-GROUP-IN-USE", "Remove this group from every administrator before deleting it.");
+                if (referenced.Length > 0)
+                {
+                    foreach (var entry in referenced)
+                        adminsText = JsonSpanEditor.RemoveMember(adminsText, ParseOrThrow(adminsText), [], entry.Entry.DisplayName!);
+                    adminsAfter = adminsText;
+                }
                 text = JsonSpanEditor.RemoveMember(text, root, [], name);
                 continue;
             }
@@ -184,8 +195,25 @@ public sealed class LocalAdminStore : IAdminStore
         try { _ = JsonDocument.Parse(text, Tolerant); }
         catch (JsonException) { throw new InstanceException("HCSL-ADMIN-WRITE", "The edited permission groups would not parse; nothing was written."); }
         Directory.CreateDirectory(configs);
-        Backup(preset, groupsPath, FrameworkId, GroupsFile);
-        WriteAtomic(groupsPath, text);
+        if (adminsAfter is not null)
+        {
+            Backup(preset, adminsPath, FrameworkId, AdminsFile);
+            WriteAtomic(adminsPath, adminsAfter);
+        }
+        try
+        {
+            Backup(preset, groupsPath, FrameworkId, GroupsFile);
+            WriteAtomic(groupsPath, text);
+        }
+        catch
+        {
+            if (adminsAfter is not null)
+            {
+                if (adminsBefore is null) File.Delete(adminsPath);
+                else WriteAtomic(adminsPath, adminsBefore);
+            }
+            throw;
+        }
         var snapshot = ReadSnapshot(adminsPath, groupsPath,
             command with { GroupMutations = null, Mutations = [], Offset = 0, Limit = AdminRules.MaxPageSize });
         return new(snapshot, "HCSL-ADMIN-GROUPS-WRITTEN", [.. command.GroupMutations!.Select(m => m.Kind + " " + m.Name)]);

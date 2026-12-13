@@ -25,11 +25,14 @@ internal static class AdminGroupEditor
         ("@css/map", "地图权限", "地图与模式"), ("@custom/prac", "MatchZy 练习模式（.prac）", "地图与模式")
     ];
 
-    private sealed class PermissionRow(string flag, string label)
+    private sealed class PermissionRow(string key, string label, string category, bool isCategory = false)
     {
-        public string Flag { get; } = flag;
+        public string Key { get; } = key;
         public string Label { get; } = label;
+        public string Category { get; } = category;
+        public bool IsCategory { get; } = isCategory;
         public bool IsChecked { get; set; }
+        public PermissionRow[] Children { get; set; } = [];
     }
 
     internal static string PermissionLabel(string flag) =>
@@ -44,39 +47,53 @@ internal static class AdminGroupEditor
             Text = group?.Name ?? "", PlaceholderText = "例如 #hcsl/admin", IsReadOnly = group is not null,
             MaxLength = AdminRules.MaxNameLength
         };
+        if (group is not null) ArcTokens.Bind(name, Input.ForegroundProperty, ArcDesignTokenKind.TextSecondary);
         var immunity = new Input
         {
-            Name = "PermissionGroupImmunity", Label = "免疫等级",
+            Name = "PermissionGroupImmunity", Label = "免疫等级（可选）",
             Text = group?.Immunity?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
             PlaceholderText = "0–1000"
         };
         var selected = new HashSet<string>(group?.Flags ?? [], StringComparer.Ordinal);
-        var permissionRows = Permissions.Select(item => new PermissionRow(item.Flag, item.Label))
+        var permissionLeaves = Permissions.Select(item => new PermissionRow(item.Flag, item.Label, item.Category))
             .Concat(selected.Where(flag => !Permissions.Any(item => item.Flag == flag))
-                .Select(flag => new PermissionRow(flag, "自定义权限"))).ToArray();
-        foreach (var row in permissionRows) row.IsChecked = selected.Contains(row.Flag);
-        var permissionTable = new Table
+                .Select(flag => new PermissionRow(flag, "自定义权限", "自定义权限"))).ToArray();
+        foreach (var row in permissionLeaves) row.IsChecked = selected.Contains(row.Key);
+        var permissionRows = permissionLeaves.GroupBy(row => row.Category, StringComparer.Ordinal)
+            .Select(group => new PermissionRow("category:" + group.Key, group.Key, group.Key, true)
+            { Children = group.ToArray() }).ToArray();
+        var permissionTable = new TreeTable
         {
             Name = "PermissionChoices", Caption = "权限清单", IsSelectable = false, Height = 300,
-            ItemsSource = permissionRows, EmptyMessage = "没有可用的权限"
+            ItemsSource = permissionRows, EmptyMessage = "没有可用的权限",
+            ChildrenSelector = item => ((PermissionRow)item).Children,
+            KeySelector = item => ((PermissionRow)item).Key,
+            RowLabelSelector = item => ((PermissionRow)item).Label,
+            ExpandedKeys = permissionRows.Select(row => (object)row.Key).ToArray()
         };
-        permissionTable.Resources[TableTokens.Key(TableTokenKind.CompactBreakpoint)] = 0d;
-        permissionTable.Resources[TableTokens.Key(TableTokenKind.MinTableWidth)] = 0d;
-        permissionTable.Columns.Add(new DataTableColumn
+        permissionTable.Columns.Add(new TreeTableColumn
         {
-            Header = "选择", Width = new GridLength(64), IsSortable = false,
+            Header = "权限", Width = new GridLength(1, GridUnitType.Star), IsSortable = false,
+            Binding = new Binding(nameof(PermissionRow.Label))
+        });
+        permissionTable.Columns.Add(new TreeTableColumn
+        {
+            Header = "标识", Width = new GridLength(1, GridUnitType.Star), IsSortable = false,
+            ValueSelector = item => ((PermissionRow)item).IsCategory ? "" : ((PermissionRow)item).Key
+        });
+        permissionTable.Columns.Add(new TreeTableColumn
+        {
+            Header = "选择", Width = new GridLength(72), IsSortable = false,
             CellTemplate = new FuncDataTemplate<PermissionRow>((row, _) =>
             {
-                var checkbox = new Checkbox { HorizontalAlignment = HorizontalAlignment.Center };
-                AutomationProperties.SetName(checkbox, row!.Label);
-                checkbox.Bind(Checkbox.IsCheckedProperty, new Binding { Source = row, Path = nameof(PermissionRow.IsChecked), Mode = BindingMode.TwoWay });
+                var checkbox = new Checkbox { HorizontalAlignment = HorizontalAlignment.Center,
+                    IsVisible = !row!.IsCategory };
+                AutomationProperties.SetName(checkbox, row.Label);
+                checkbox.Bind(Checkbox.IsCheckedProperty, new Binding { Source = row,
+                    Path = nameof(PermissionRow.IsChecked), Mode = BindingMode.TwoWay });
                 return checkbox;
             })
         });
-        permissionTable.Columns.Add(new DataTableColumn { Header = "权限", Width = new GridLength(1, GridUnitType.Star),
-            ValueSelector = row => ((PermissionRow)row).Flag, IsSortable = false });
-        permissionTable.Columns.Add(new DataTableColumn { Header = "说明", Width = new GridLength(1, GridUnitType.Star),
-            ValueSelector = row => ((PermissionRow)row).Label, IsSortable = false });
         var permissions = new Field { Label = "权限", Content = permissionTable };
         var form = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         ArcTokens.Bind(form, Grid.ColumnSpacingProperty, ArcDesignTokenKind.Space4);
@@ -92,7 +109,7 @@ internal static class AdminGroupEditor
         ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
         actions.Classes.Add("dialog-actions");
         var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary };
-        var save = new ArcButton { Content = group is null ? "创建权限组" : "保存", Variant = ButtonVariant.Primary };
+        var save = new ArcButton { Content = group is null ? "创建" : "保存", Variant = ButtonVariant.Primary };
         save.Classes.Add("dialog-primary");
         actions.Children.Add(cancel);
         actions.Children.Add(save);
@@ -117,7 +134,7 @@ internal static class AdminGroupEditor
                 { immunity.ErrorMessage = "请输入 0 到 1000 之间的整数，或留空。"; immunity.Focus(); return; }
                 immunityValue = parsed;
             }
-            var flags = permissionRows.Where(row => row.IsChecked).Select(row => row.Flag).ToArray();
+            var flags = permissionLeaves.Where(row => row.IsChecked).Select(row => row.Key).ToArray();
             try { AdminRules.Flags(flags); }
             catch (InstanceException error) { validation.ErrorMessage = error.Message; return; }
             dialog.Close(new AdminGroupMutation(AdminGroupMutationKind.Upsert, normalized, flags, immunityValue, group?.Name));

@@ -34,7 +34,7 @@ public sealed record AdminEntry(string SteamId64, string? DisplayName, string[] 
 
 public sealed record AdminGroupInfo(string Name, string[] Flags, int? Immunity);
 public sealed record AdminGroupMutation(AdminGroupMutationKind Kind, string Name, string[]? Flags = null,
-    int? Immunity = null, string? ExistingName = null);
+    int? Immunity = null, string? ExistingName = null, bool RemoveReferencingAdmins = false);
 
 /// <summary>Read-only projection of one admin source. Files are listed but never sent to a frontend.
 /// Entries are one page of <see cref="Total"/>; the file hash always describes the whole file.</summary>
@@ -216,6 +216,8 @@ public static class AdminRules
             var name = Group(mutation.Name);
             if (!names.Add(mutation.ExistingName is null ? name : Group(mutation.ExistingName)))
                 throw new InstanceException("HCSL-ADMIN-DUPLICATE", "A permission group appears more than once in one request.");
+            if (mutation.RemoveReferencingAdmins && mutation.Kind != AdminGroupMutationKind.Remove)
+                throw new InstanceException("HCSL-ADMIN-GROUP-REQUEST", "Referencing administrators can only be removed while deleting a group.");
             if (mutation.Kind == AdminGroupMutationKind.Upsert)
             {
                 Flags(mutation.Flags);
