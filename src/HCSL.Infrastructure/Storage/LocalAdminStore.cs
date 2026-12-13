@@ -108,6 +108,7 @@ public sealed class LocalAdminStore : IAdminStore
         var warnings = new List<string>();
         if (command.InitGroups && !File.Exists(groupsPath))
         {
+            Directory.CreateDirectory(configs);
             WriteAtomic(groupsPath, AdminRules.DefaultGroupsJson());
             warnings.Add("Created " + GroupsFile + " with the conservative group " + AdminRules.DefaultGroupName + ".");
         }

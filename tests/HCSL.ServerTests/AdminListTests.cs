@@ -33,7 +33,7 @@ public static class AdminListTests
             var presetId = Guid.NewGuid();
             var preset = Path.Combine(workspace.DataRoot, "instances", instanceId.ToString("D"), "presets", presetId.ToString("D"));
             var configs = Path.Combine(preset, "addons", "counterstrikesharp", "configs");
-            Directory.CreateDirectory(configs);
+            Directory.CreateDirectory(preset);
             var plugins = Path.Combine(preset, "plugins.json");
             File.WriteAllText(plugins, """{"FormatVersion":1,"Revision":1,"Plugins":[{"Id":"counterstrikesharp","Version":"1.0.379","Enabled":true}]}""");
 
@@ -46,6 +46,14 @@ public static class AdminListTests
             var empty = store.Execute(workspace, Cmd(AdminAction.List));
             Check(empty.Snapshot.SourceId == "cssharp" && empty.Snapshot.Entries.Length == 0 && empty.Snapshot.Groups.Length == 0, "Empty snapshot.");
             Check(empty.Snapshot.Warnings.Any(w => w.Contains("admins.json", StringComparison.Ordinal)), "Missing file not reported.");
+            var emptyInitialized = store.Execute(workspace, Cmd(AdminAction.Apply, empty.Snapshot.Hash, [], initGroups: true));
+            Check(emptyInitialized.Snapshot.Groups.Any(group => group.Name == AdminRules.DefaultGroupName)
+                  && File.Exists(Path.Combine(preset, "addons", "counterstrikesharp", "configs", "admin_groups.json")),
+                "Initializing groups in a preset without an addons/configs directory must create the directory and group file.");
+            var groupsPath = Path.Combine(preset, "addons", "counterstrikesharp", "configs", "admin_groups.json");
+            File.Delete(groupsPath);
+            Directory.Delete(Path.GetDirectoryName(groupsPath)!);
+            empty = store.Execute(workspace, Cmd(AdminAction.List));
 
             // 2) First grant with init-groups: creates the conservative group, not root.
             var granted = store.Execute(workspace, Cmd(AdminAction.Apply, empty.Snapshot.Hash,

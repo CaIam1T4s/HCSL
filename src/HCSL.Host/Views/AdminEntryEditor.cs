@@ -22,10 +22,16 @@ internal static class AdminEntryEditor
             IsReadOnly = entry is not null, MaxLength = 17, PlaceholderText = "输入 17 位 SteamID64"
         };
         // Keep hand-maintained memberships even when their definitions are missing from the source file.
-        var names = snapshot.Groups.Select(group => group.Name).Concat(entry?.Groups ?? [])
+        var groups = snapshot.Groups.Select(group => group.Name).Concat(entry?.Groups ?? [])
             .Distinct(StringComparer.Ordinal).ToArray();
-        var options = names.Select(name => new SelectOption(name, name)).ToArray();
-        var single = new Select { Name = "AdminGroup", Placeholder = "选择权限组", ItemsSource = options, SelectedIndex = -1 };
+        var options = groups.Length == 0
+            ? [new SelectOption("", "没有可用的组")]
+            : groups.Select(name => new SelectOption(name, name)).ToArray();
+        var single = new Select
+        {
+            Name = "AdminGroup", Label = "组", Placeholder = groups.Length == 0 ? "没有可用的组" : "选择权限组",
+            ItemsSource = options, SelectedIndex = groups.Length == 0 ? 0 : -1, IsEnabled = groups.Length > 0
+        };
         var multiple = new MultiSelect
         {
             Name = "AdminGroups", Placeholder = "选择权限组", ItemsSource = options,
@@ -33,8 +39,8 @@ internal static class AdminEntryEditor
         };
         if (entry is not null)
             multiple.SelectedItems = options.Where(option => entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).ToArray();
-        var groups = new Field { Label = "组", Content = entry is null ? single : multiple };
-        var form = new StackPanel { Children = { steam, groups } };
+        var groupsField = new Field { Label = "组", Content = entry is null ? single : multiple };
+        var form = new StackPanel { Children = { steam, groupsField } };
         ArcTokens.Bind(form, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var validation = new Field { Content = form };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -43,7 +49,8 @@ internal static class AdminEntryEditor
         var cancel = new ArcButton { Content = "取消", Variant = ButtonVariant.Secondary, Size = ControlSize.Medium };
         var save = new ArcButton
         {
-            Content = entry is null ? "添加管理员" : "保存更改", Variant = ButtonVariant.Primary, Size = ControlSize.Medium
+            Content = entry is null ? "添加管理员" : "保存更改", Variant = ButtonVariant.Primary, Size = ControlSize.Medium,
+            IsEnabled = groups.Length > 0 || entry is { Flags.Length: > 0 }
         };
         save.Classes.Add("dialog-primary");
         actions.Children.Add(cancel);
@@ -60,8 +67,10 @@ internal static class AdminEntryEditor
         {
             if (saving) return;
             steam.ErrorMessage = null;
-            groups.ErrorMessage = null;
+            groupsField.ErrorMessage = null;
             validation.ErrorMessage = null;
+            if (groups.Length == 0 && (entry is null || entry.Flags.Length == 0))
+            { groupsField.ErrorMessage = "没有可用的组，请先配置权限组。"; return; }
             var id = steam.Text?.Trim() ?? "";
             if (id.Length != 17 || id.Any(c => c is < '0' or > '9'))
             { steam.ErrorMessage = "请输入 17 位 SteamID64。"; steam.Focus(); return; }
@@ -82,7 +91,7 @@ internal static class AdminEntryEditor
                 ? single.SelectedItem is SelectOption option ? [(string)option.Value!] : Array.Empty<string>()
                 : multiple.SelectedItems?.OfType<SelectOption>().Select(option => (string)option.Value!).ToArray() ?? [];
             if (selected.Length == 0 && (entry is null || entry.Flags.Length == 0))
-            { groups.ErrorMessage = "请选择至少一个权限组。"; (entry is null ? (Control)single : multiple).Focus(); return; }
+            { groupsField.ErrorMessage = "请选择至少一个权限组。"; (entry is null ? (Control)single : multiple).Focus(); return; }
             saving = true;
             save.IsEnabled = cancel.IsEnabled = form.IsEnabled = false;
             dialog.ShowCloseButton = false;

@@ -224,7 +224,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
                 catch (InstanceException ex) { response = new(LocalProtocol.Version, request.Id, false, ex.Code, ex.Message); }
                 catch (WorkspaceException ex) { response = new(LocalProtocol.Version, request.Id, false, ex.Code, ex.Message); }
                 catch (OperationRejected ex) { response = new(LocalProtocol.Version, request.Id, false, ex.Code, ex.Message); }
-                catch (Exception) { response = new(LocalProtocol.Version, request.Id, false, "HCSL-IPC-ERROR", "Local request failed."); HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", "request failed kind=" + request.Kind); }
+                catch (Exception ex) { response = new(LocalProtocol.Version, request.Id, false, "HCSL-IPC-ERROR", "Local request failed."); HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", "request failed kind=" + request.Kind + " error=" + ex.GetType().Name + ": " + ex.Message); }
                 exitAfterReply = request.Kind == RequestKind.ShutdownIfIdle && response.Success;
                 response = response with { InstanceId = instance, ProcessId = Environment.ProcessId, DaemonBuild = build };
                 if (traceTiming)

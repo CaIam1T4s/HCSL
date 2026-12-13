@@ -865,12 +865,17 @@ Check(daemon.AdminReads == adminReads && adminReads - readsBeforeAdminPage <= 4,
     $"The admin page must settle after at most the initial read, not reload on its own Busy notifications ({adminReads} -> {daemon.AdminReads}).");
 Check(adminTable.ItemsSource is System.Collections.IEnumerable adminRows && adminRows.Cast<object>().Count() == 1,
     "Admin table missing entries (source: " + (adminTable.ItemsSource?.GetType().Name ?? "null") + ").");
-var adminAdd = adminsPage.FindControl<TKCode.Arc.Button>("AddButton")!;
-var adminRefresh = adminsPage.FindControl<TKCode.Arc.Button>("RefreshButton")!;
-Check(adminAdd.Variant == ButtonVariant.Ghost && adminRefresh.Variant == ButtonVariant.Ghost,
-    "Admin toolbar icon actions must use the maps page's compact Ghost-button treatment.");
-Check(adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>()
-      .Single(field => field.Id == "group").Options.Any(option => option.Value == "#hcsl/admin"),
+var adminToolbar = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroup>("ToolbarActions")!;
+var adminAdd = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("AddAction")!;
+var adminRefresh = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("RefreshAction")!;
+Check(adminToolbar.DefaultExpandedItem == adminAdd && adminAdd.Label == "添加管理员" && adminRefresh.Label == "刷新"
+      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("GroupsAction")!.Label == "权限组"
+      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("ReloadAction")!.Label == "重载权限",
+    "The admin toolbar must reveal clear labels for its related actions.");
+Check(adminsPage.FindControl<TextBlock>("SourceText") is null,
+    "The framework source line between the filter toolbar and table must be removed.");
+var toolbarFields = adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>().ToArray();
+Check(toolbarFields.Single(field => field.Id == "group").Options.Any(option => option.Value == "#hcsl/admin"),
     "Admin group filter must be populated from the active framework's groups.");
 Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().All(button => !Equals(button.Content, "编辑管理员 / 组")),
     "The duplicate combined edit-admins/groups action must not remain in the toolbar.");

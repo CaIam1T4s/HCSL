@@ -6,6 +6,7 @@ using HCSL.Core;
 using HCSL.Frontend;
 using HCSL.Host.ViewModels;
 using TKCode.Arc;
+using TKCode.Arc.Icons.Lucide;
 
 namespace HCSL.Host.Views.Pages;
 
@@ -31,6 +32,11 @@ public partial class InstanceAdminsPage : UserControl
     public InstanceAdminsPage()
     {
         InitializeComponent();
+        ToolbarActions.DefaultExpandedItem = AddAction;
+        AddAction.Icon = Lucide.Geometry(LucideIconKind.Plus);
+        RefreshAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
+        GroupsAction.Icon = Lucide.Geometry(LucideIconKind.Shield);
+        ReloadAction.Icon = Lucide.Geometry(LucideIconKind.RefreshCw);
         DataContextChanged += (_, _) => Subscribe();
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
@@ -110,8 +116,6 @@ public partial class InstanceAdminsPage : UserControl
             snapshot = result.Snapshot;
             UpdateGroupFilter();
             RenderRows();
-            SourceText.Text = snapshot.SourceName + (snapshot.Writable ? "" : " · 只读")
-                + " · " + preset.Name;
         }
         catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
         finally
@@ -130,8 +134,10 @@ public partial class InstanceAdminsPage : UserControl
     {
         if (Model is not { } m) return;
         var ready = !operating && m.CanEditAdmins;
-        AddButton.IsEnabled = ready && snapshot?.Writable == true;
-        RefreshButton.IsEnabled = !operating && m.Server.Connected;
+        AddAction.IsDisabled = !ready || snapshot?.Writable != true;
+        RefreshAction.IsDisabled = operating || !m.Server.Connected;
+        GroupsAction.IsDisabled = operating || snapshot?.Writable != true;
+        ReloadAction.IsDisabled = operating || !m.CanEditAdmins;
     }
 
     private string? selectedGroup;
