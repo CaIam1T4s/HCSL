@@ -409,7 +409,7 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
             return new(LocalProtocol.Version, request.Id, true, AdminResultJson: JsonSerializer.Serialize(reloaded, InstancePayloadJsonContext.Default.AdminResult));
         }
         var result = store.Execute(workspace, command);
-        if (command.Action == AdminAction.Apply)
+        if (command.Action == AdminAction.Apply || command.GroupMutations is not null)
             result = result with { Reload = await ReloadAdminsAsync(result.Snapshot.SourceId, ct) };
         return new(LocalProtocol.Version, request.Id, true, AdminResultJson: JsonSerializer.Serialize(result, InstancePayloadJsonContext.Default.AdminResult));
     }

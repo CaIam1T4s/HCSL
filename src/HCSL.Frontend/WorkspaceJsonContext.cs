@@ -22,6 +22,8 @@ namespace HCSL.Frontend;
 [JsonSerializable(typeof(BaselineResult))]
 [JsonSerializable(typeof(ServerSnapshot))]
 [JsonSerializable(typeof(AdminCommand))]
+[JsonSerializable(typeof(AdminGroupMutation))]
+[JsonSerializable(typeof(AdminGroupMutation[]))]
 [JsonSerializable(typeof(AdminResult))]
 [JsonSerializable(typeof(FrameworkCatalogCommand))]
 [JsonSerializable(typeof(FrameworkCatalogResult))]

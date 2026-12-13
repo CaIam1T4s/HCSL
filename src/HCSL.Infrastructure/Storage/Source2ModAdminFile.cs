@@ -75,7 +75,7 @@ internal static class Source2ModAdminFile
         if (offset > 0 && offset >= filtered.Length && filtered.Length > 0) warnings.Add("Offset is past the end of the filtered list.");
         if (groups.Count == 0) warnings.Add("No groups are defined yet; grants need an existing group or explicit permissions (admin.*, *).");
         var snapshot = new AdminListSnapshot(Capabilities.SourceId, Capabilities.SourceName, true, [FileName], [.. groups.OrderBy(g => g.Name, StringComparer.Ordinal)],
-            page, Hash(path), [.. warnings], Capabilities, filtered.Length, offset, limit);
+            page, Hash(path), [.. warnings], Capabilities, filtered.Length, offset, limit, Hash(path));
         AdminRules.Verify(snapshot);
         return snapshot;
     }

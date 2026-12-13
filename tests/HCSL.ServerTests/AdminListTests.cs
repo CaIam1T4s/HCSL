@@ -66,6 +66,30 @@ public static class AdminListTests
             var adminsFile = Path.Combine(configs, "admins.json");
             Check(File.Exists(adminsFile) && File.ReadAllText(adminsFile).Contains(steamId, StringComparison.Ordinal), "admins.json not written.");
             Check(granted.Applied.Length == 1 && granted.Code == "HCSL-ADMIN-WRITTEN", "Applied summary.");
+            var groupState = store.Execute(workspace, Cmd(AdminAction.List)).Snapshot;
+            File.WriteAllText(groupsPath, File.ReadAllText(groupsPath).Replace("{\n", "{\n  // retained group comment\n", StringComparison.Ordinal));
+            groupState = store.Execute(workspace, Cmd(AdminAction.List)).Snapshot;
+            Reject(() => store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, groupState.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Remove, AdminRules.DefaultGroupName)], ExpectedGroupsHash: groupState.GroupsHash)),
+                "HCSL-ADMIN-GROUP-IN-USE");
+            var createdGroup = store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, groupState.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Upsert, "builder", ["@css/kick", "@css/map"], 20)],
+                ExpectedGroupsHash: groupState.GroupsHash));
+            Check(createdGroup.Snapshot.Groups.Any(group => group.Name == "builder"
+                && group.Flags.SequenceEqual(["@css/kick", "@css/map"]) && group.Immunity == 20), "Permission group creation failed.");
+            Check(File.ReadAllText(groupsPath).Contains("// retained group comment", StringComparison.Ordinal),
+                "Permission group edits must preserve hand-written JSONC comments.");
+            Reject(() => store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, createdGroup.Snapshot.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Upsert, "stale", ["@css/kick"])],
+                ExpectedGroupsHash: groupState.GroupsHash)), "HCSL-ADMIN-CONFLICT");
+            var editedGroup = store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, createdGroup.Snapshot.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Upsert, "builder", ["@css/ban"], 5, ExistingName: "builder")],
+                ExpectedGroupsHash: createdGroup.Snapshot.GroupsHash));
+            Check(editedGroup.Snapshot.Groups.Single(group => group.Name == "builder").Flags.SequenceEqual(["@css/ban"]),
+                "Permission group edit failed.");
+            var deletedGroup = store.Execute(workspace, new(AdminAction.Apply, instanceId, presetId, editedGroup.Snapshot.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Remove, "builder")], ExpectedGroupsHash: editedGroup.Snapshot.GroupsHash));
+            Check(deletedGroup.Snapshot.Groups.All(group => group.Name != "builder"), "Permission group deletion failed.");
 
             // 2b) The entry key is the display name: renaming replaces the key, and the SteamID stays in identity.
             var namedHash = store.Execute(workspace, Cmd(AdminAction.List)).Snapshot.Hash;

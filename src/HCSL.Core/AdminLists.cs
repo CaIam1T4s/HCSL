@@ -5,6 +5,7 @@ namespace HCSL.Core;
 
 public enum AdminAction { List, Apply, Reload }
 public enum AdminMutationKind { Upsert, Remove, SetGroups }
+public enum AdminGroupMutationKind { Upsert, Remove }
 
 /// <summary>How a framework keys its admin entries; the editor must never assume one shape.</summary>
 public enum AdminKeyKind { DisplayName, SteamId64 }
@@ -32,12 +33,15 @@ public sealed record AdminEntry(string SteamId64, string? DisplayName, string[] 
     int? Immunity, string[] Problems);
 
 public sealed record AdminGroupInfo(string Name, string[] Flags, int? Immunity);
+public sealed record AdminGroupMutation(AdminGroupMutationKind Kind, string Name, string[]? Flags = null,
+    int? Immunity = null, string? ExistingName = null);
 
 /// <summary>Read-only projection of one admin source. Files are listed but never sent to a frontend.
 /// Entries are one page of <see cref="Total"/>; the file hash always describes the whole file.</summary>
 public sealed record AdminListSnapshot(string SourceId, string SourceName, bool Writable, string[] Files,
     AdminGroupInfo[] Groups, AdminEntry[] Entries, string Hash, string[] Warnings,
-    AdminSourceCapabilities? Capabilities = null, int Total = 0, int Offset = 0, int Limit = 0)
+    AdminSourceCapabilities? Capabilities = null, int Total = 0, int Offset = 0, int Limit = 0,
+    string GroupsHash = "")
 {
     public bool HasMore => Offset + Entries.Length < Total;
 
@@ -47,7 +51,8 @@ public sealed record AdminListSnapshot(string SourceId, string SourceName, bool 
 
 public sealed record AdminCommand(AdminAction Action, Guid InstanceId, Guid PresetId, string? ExpectedHash = null,
     AdminMutation[]? Mutations = null, bool InitGroups = false, bool Root = false,
-    int Offset = 0, int Limit = 0, string? Query = null)
+    int Offset = 0, int Limit = 0, string? Query = null, AdminGroupMutation[]? GroupMutations = null,
+    string? ExpectedGroupsHash = null)
 {
     public override string ToString() => $"AdminCommand {Action} {InstanceId}/{PresetId}";
 }
@@ -197,6 +202,25 @@ public static class AdminRules
             Flags(mutation.Flags);
             if (mutation.Immunity is < 0 or > 1000) throw new InstanceException("HCSL-ADMIN-LIMIT", "Immunity must be 0-1000.");
             if (mutation.Kind == AdminMutationKind.Upsert) DisplayName(mutation.DisplayName);
+        }
+    }
+
+    public static void ValidateGroupMutations(AdminGroupMutation[]? mutations)
+    {
+        if (mutations is not { Length: > 0 }) throw new InstanceException("HCSL-ADMIN-GROUP-REQUEST", "At least one permission group change is required.");
+        if (mutations.Length > MaxMutationsPerRequest) throw new InstanceException("HCSL-ADMIN-LIMIT", "At most " + MaxMutationsPerRequest + " group changes per request.");
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var mutation in mutations)
+        {
+            if (!Enum.IsDefined(mutation.Kind)) throw new InstanceException("HCSL-ADMIN-GROUP-REQUEST", "Unknown permission group change.");
+            var name = Group(mutation.Name);
+            if (!names.Add(mutation.ExistingName is null ? name : Group(mutation.ExistingName)))
+                throw new InstanceException("HCSL-ADMIN-DUPLICATE", "A permission group appears more than once in one request.");
+            if (mutation.Kind == AdminGroupMutationKind.Upsert)
+            {
+                Flags(mutation.Flags);
+                if (mutation.Immunity is < 0 or > 1000) throw new InstanceException("HCSL-ADMIN-LIMIT", "Immunity must be 0-1000.");
+            }
         }
     }
 

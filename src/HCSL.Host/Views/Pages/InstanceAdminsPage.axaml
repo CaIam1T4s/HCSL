@@ -5,8 +5,22 @@
              xmlns:pages="using:HCSL.Host.Views.Pages"
              x:Class="HCSL.Host.Views.Pages.InstanceAdminsPage" x:CompileBindings="False" Classes="instance-admins-page">
   <Border Padding="{DynamicResource ConsolePageInset}">
-    <Grid RowDefinitions="Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
-      <arc:FilterToolbar x:Name="Filters" IsSearchVisible="True" SearchPlaceholder="搜索 SteamID、名字或组"
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{arc:ArcDesignTokenResource Space3}">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+        <arc:Tabs x:Name="ManagementTabs" SelectedIndex="0" VerticalAlignment="Center">
+          <arc:TabItem x:Name="AdminsTab" Header="管理员"/>
+          <arc:TabItem x:Name="GroupsTab" Header="权限组"/>
+        </arc:Tabs>
+        <arc:Button x:Name="CreateGroupButton" Grid.Column="1" Variant="Secondary" Click="CreateGroup"
+                    IsVisible="{CompiledBinding #GroupsTab.IsSelected}" VerticalAlignment="Center" AutomationProperties.Name="创建权限组">
+          <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
+            <lucide:LucideIcon Kind="Plus" VerticalAlignment="Center"/>
+            <TextBlock Text="创建权限组" VerticalAlignment="Center"/>
+          </StackPanel>
+        </arc:Button>
+      </Grid>
+      <arc:FilterToolbar x:Name="Filters" Grid.Row="1" IsVisible="{CompiledBinding #AdminsTab.IsSelected}"
+                         IsSearchVisible="True" SearchPlaceholder="搜索 SteamID、名字或组"
                          Label="管理员筛选" EmptyText="没有已应用的筛选" AddFilterLabel="筛选"
                          ClearAllLabel="清除筛选" FiltersChanged="FiltersChanged">
         <arc:FilterToolbar.Actions>
@@ -14,7 +28,6 @@
             <arc:ExpandingButtonGroup x:Name="ToolbarActions" Label="管理员操作" Size="Small">
               <arc:ExpandingButtonGroupItem x:Name="AddAction" Label="添加管理员" Click="AddAdmin"/>
               <arc:ExpandingButtonGroupItem x:Name="RefreshAction" Label="刷新" Click="Refresh"/>
-              <arc:ExpandingButtonGroupItem x:Name="GroupsAction" Label="权限组" Click="ManageGroups"/>
             </arc:ExpandingButtonGroup>
           </StackPanel>
         </arc:FilterToolbar.Actions>
@@ -22,8 +35,8 @@
           <arc:FilterField Id="group" Label="组"/>
         </arc:FilterToolbar.Fields>
       </arc:FilterToolbar>
-      <arc:Table x:Name="Admins" Grid.Row="1" Caption="管理员" IsSelectable="False"
-                 EmptyMessage="还没有管理员" LoadingMessage="正在读取管理员"
+      <arc:Table x:Name="Admins" Grid.Row="2" IsVisible="{CompiledBinding #AdminsTab.IsSelected}"
+                 Caption="管理员" IsSelectable="False" EmptyMessage="还没有管理员" LoadingMessage="正在读取管理员"
                  ItemNameOne="名管理员" ItemNameOther="名管理员">
         <arc:Table.Columns>
           <arc:DataTableColumn Header="名字" x:DataType="pages:InstanceAdminsPage+AdminRow" Binding="{CompiledBinding DisplayName}" Width="200"/>
@@ -42,6 +55,34 @@
                   <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
                               Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="RemoveAdmin"
                               ToolTip.Tip="移除管理员" AutomationProperties.Name="移除管理员">
+                    <lucide:LucideIcon Kind="Trash2"/>
+                  </arc:Button>
+                </StackPanel>
+              </DataTemplate>
+            </arc:DataTableColumn.CellTemplate>
+          </arc:DataTableColumn>
+        </arc:Table.Columns>
+      </arc:Table>
+      <arc:Table x:Name="Groups" Grid.Row="2" IsVisible="{CompiledBinding #GroupsTab.IsSelected}"
+                 Caption="权限组" IsSelectable="False" EmptyMessage="还没有权限组" LoadingMessage="正在读取权限组"
+                 ItemNameOne="个权限组" ItemNameOther="个权限组">
+        <arc:Table.Columns>
+          <arc:DataTableColumn Header="组名" x:DataType="pages:InstanceAdminsPage+GroupRow" Binding="{CompiledBinding Name}" Width="180"/>
+          <arc:DataTableColumn Header="权限" x:DataType="pages:InstanceAdminsPage+GroupRow" Binding="{CompiledBinding PermissionSummary}" Width="*"/>
+          <arc:DataTableColumn Header="免疫等级" x:DataType="pages:InstanceAdminsPage+GroupRow" Binding="{CompiledBinding ImmunityText}" Width="112"/>
+          <arc:DataTableColumn Header="操作" Width="84" IsSortable="False">
+            <arc:DataTableColumn.CellTemplate>
+              <DataTemplate x:DataType="pages:InstanceAdminsPage+GroupRow">
+                <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}"
+                            IsVisible="{CompiledBinding CanManage}">
+                  <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
+                              Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="EditGroup"
+                              ToolTip.Tip="编辑权限组" AutomationProperties.Name="编辑权限组">
+                    <lucide:LucideIcon Kind="Pencil"/>
+                  </arc:Button>
+                  <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
+                              Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="RemoveGroup"
+                              ToolTip.Tip="删除权限组" AutomationProperties.Name="删除权限组">
                     <lucide:LucideIcon Kind="Trash2"/>
                   </arc:Button>
                 </StackPanel>

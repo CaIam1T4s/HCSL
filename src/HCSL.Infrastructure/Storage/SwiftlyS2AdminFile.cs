@@ -63,7 +63,7 @@ internal static class SwiftlyS2AdminFile
         var page = filtered.Skip(offset).Take(limit).ToArray();
         if (offset > 0 && offset >= filtered.Length && filtered.Length > 0) warnings.Add("Offset is past the end of the filtered list.");
         var snapshot = new AdminListSnapshot(Capabilities.SourceId, Capabilities.SourceName, true, [FileName],
-            [.. groups.OrderBy(g => g.Name, StringComparer.Ordinal)], page, Hash(path), [.. warnings], Capabilities, filtered.Length, offset, limit);
+            [.. groups.OrderBy(g => g.Name, StringComparer.Ordinal)], page, Hash(path), [.. warnings], Capabilities, filtered.Length, offset, limit, Hash(path));
         AdminRules.Verify(snapshot);
         return snapshot;
     }

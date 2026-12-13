@@ -21,6 +21,13 @@ public partial class InstanceAdminsPage : UserControl
         public bool CanEdit => Entry.SteamId64.Length == 17;
     }
 
+    public sealed record GroupRow(AdminGroupInfo Group, bool CanManage)
+    {
+        public string Name => Group.Name;
+        public string PermissionSummary => Group.Flags.Length == 0 ? "无权限" : string.Join("、", Group.Flags);
+        public string ImmunityText => Group.Immunity?.ToString() ?? "—";
+    }
+
     private HostServerController? subscribed;
     private bool operating, loaded, loading, reloadAfterLoad;
     private string? query;
@@ -35,7 +42,10 @@ public partial class InstanceAdminsPage : UserControl
         ToolbarActions.DefaultExpandedItem = AddAction;
         AddAction.Icon = Lucide.Geometry(LucideIconKind.Plus);
         RefreshAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
-        GroupsAction.Icon = Lucide.Geometry(LucideIconKind.Shield);
+        GroupsTab.PropertyChanged += (_, e) =>
+        {
+            if (e.Property.Name == nameof(GroupsTab.IsSelected)) Update();
+        };
         DataContextChanged += (_, _) => Subscribe();
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
@@ -115,6 +125,7 @@ public partial class InstanceAdminsPage : UserControl
             snapshot = result.Snapshot;
             UpdateGroupFilter();
             RenderRows();
+            RenderGroups();
         }
         catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
         finally
@@ -131,11 +142,15 @@ public partial class InstanceAdminsPage : UserControl
 
     private void Update()
     {
-        if (Model is not { } m) return;
+        if (Model is not { } m)
+        {
+            CreateGroupButton.IsVisible = false;
+            return;
+        }
         var ready = !operating && m.CanEditAdmins;
         AddAction.IsDisabled = !ready || snapshot?.Writable != true;
         RefreshAction.IsDisabled = operating || !m.Server.Connected;
-        GroupsAction.IsDisabled = operating || snapshot?.Writable != true;
+        CreateGroupButton.IsEnabled = ready && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp };
     }
 
     private string? selectedGroup;
@@ -145,6 +160,12 @@ public partial class InstanceAdminsPage : UserControl
         if (Filters.Fields.OfType<FilterField>().FirstOrDefault(field => field.Id == "group") is not { } field) return;
         field.Options.Clear();
         foreach (var item in snapshot?.Groups ?? []) field.Options.Add(new FilterOption { Value = item.Name, Label = item.Name });
+    }
+
+    private void RenderGroups()
+    {
+        var canManage = !operating && Model is { CanEditAdmins: true } && snapshot is { Writable: true, SourceId: AdminRules.CounterStrikeSharp };
+        Groups.ItemsSource = (snapshot?.Groups ?? []).Select(group => new GroupRow(group, canManage)).ToArray();
     }
 
     private void FiltersChanged(object? sender, FilterToolbarFiltersChangedEventArgs e)
@@ -174,7 +195,7 @@ public partial class InstanceAdminsPage : UserControl
         {
             var result = await AdminEntryEditor.ShowAsync(this, model, instance.Id, preset.Id, current, entry);
             if (result is null) return;
-            snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
+            snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows(); RenderGroups();
             NotifyApplied(entry is null ? "已添加管理员" : "已保存管理员", result);
         }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
@@ -219,13 +240,48 @@ public partial class InstanceAdminsPage : UserControl
 
     private void Error(string title, string? detail = null) => Owner?.ShowInstanceNotification(title, detail);
 
-    private async void ManageGroups(object? sender, RoutedEventArgs e)
+    private async void CreateGroup(object? sender, RoutedEventArgs e) => await EditGroupAsync(null);
+
+    private async void EditGroup(object? sender, RoutedEventArgs e)
     {
-        if (operating || Model is not { } model || snapshot is not { Writable: true } || Owner is not { } owner
+        if ((sender as Control)?.DataContext is GroupRow row && row.CanManage) await EditGroupAsync(row.Group);
+    }
+
+    private async Task EditGroupAsync(AdminGroupInfo? group)
+    {
+        if (operating || Model is not { } model || snapshot is not { Writable: true, SourceId: AdminRules.CounterStrikeSharp } current
             || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
-        operating = true; Update();
-        try { await owner.ManageAdminGroupsAsync(model, instance, preset); }
-        catch (IOException error) { Error("无法读取权限组", error.Message); }
+        operating = true; Update(); RenderGroups();
+        try
+        {
+            var mutation = await AdminGroupEditor.ShowAsync(this, group);
+            if (mutation is null) return;
+            var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
+                GroupMutations: [mutation], ExpectedGroupsHash: current.GroupsHash));
+            snapshot = result.Snapshot;
+            UpdateGroupFilter(); RenderRows(); RenderGroups();
+            NotifyApplied(group is null ? "已创建权限组" : "已保存权限组", result);
+        }
+        catch (Exception error) { Error(group is null ? "创建权限组失败" : "保存权限组失败", error.Message); }
+        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
+    }
+
+    private async void RemoveGroup(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not GroupRow row || !row.CanManage || operating || Model is not { } model
+            || snapshot is not { Writable: true } current || model.Selected?.Entry.Definition is not { } instance
+            || ScopedPreset(instance) is not { } preset) return;
+        if (await Dialog.ConfirmAsync(this, "删除权限组", $"删除权限组 {row.Group.Name}？只能删除未分配给管理员的组。", "删除权限组", "取消") != true) return;
+        operating = true; Update(); RenderGroups();
+        try
+        {
+            var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
+                GroupMutations: [new(AdminGroupMutationKind.Remove, row.Group.Name)], ExpectedGroupsHash: current.GroupsHash));
+            snapshot = result.Snapshot;
+            UpdateGroupFilter(); RenderRows(); RenderGroups();
+            NotifyApplied("已删除权限组", result);
+        }
+        catch (Exception error) { Error("删除权限组失败", error.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
 

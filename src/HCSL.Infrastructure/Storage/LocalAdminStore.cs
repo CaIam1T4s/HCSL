@@ -33,7 +33,10 @@ public sealed class LocalAdminStore : IAdminStore
         var preset = PresetPath(instancesRoot, command.InstanceId, command.PresetId);
         var enabled = EnabledFrameworks(Path.Combine(preset, "plugins.json"));
         // Script frameworks are exclusive, so at most one admin source applies to a preset.
-        if (enabled.Contains("counterstrikesharp")) return CounterStrikeSharp(preset, command);
+        if (enabled.Contains("counterstrikesharp"))
+            return command.GroupMutations is null ? CounterStrikeSharp(preset, command) : CounterStrikeSharpGroups(preset, command);
+        if (command.GroupMutations is not null)
+            throw new InstanceException("HCSL-ADMIN-GROUP-UNSUPPORTED", "This framework's permission group format cannot be edited by HCSL yet.");
         if (enabled.Contains("source2mod")) return Source2Mod(preset, command);
         if (enabled.Contains("swiftlys2")) return SwiftlyS2(preset, command);
         throw new InstanceException("HCSL-ADMIN-SOURCE", "This preset enables no supported scripting framework; the panel has no admin source.");
@@ -124,6 +127,68 @@ public sealed class LocalAdminStore : IAdminStore
         var snapshot = ReadSnapshot(adminsPath, groupsPath, command);
         foreach (var warning in warnings) snapshot = snapshot with { Warnings = [.. snapshot.Warnings, warning] };
         return new(snapshot, "HCSL-ADMIN-WRITTEN", Applied(command), null);
+    }
+
+    private static AdminResult CounterStrikeSharpGroups(string preset, AdminCommand command)
+    {
+        if (command.Action != AdminAction.Apply)
+            throw new InstanceException("HCSL-ADMIN-GROUP-REQUEST", "Permission groups can only be changed with an apply request.");
+        if (command.Mutations is { Length: > 0 })
+            throw new InstanceException("HCSL-ADMIN-GROUP-REQUEST", "Admin entries and permission groups must be changed in separate requests.");
+        AdminRules.ValidateGroupMutations(command.GroupMutations);
+        var configs = Path.Combine(preset, "addons", "counterstrikesharp", "configs");
+        Safe(configs);
+        var groupsPath = Path.Combine(configs, GroupsFile);
+        var adminsPath = Path.Combine(configs, AdminsFile);
+        var before = File.Exists(groupsPath) ? File.ReadAllText(groupsPath) : "{}\n";
+        if (!string.Equals(Hash(groupsPath), command.ExpectedGroupsHash ?? "", StringComparison.OrdinalIgnoreCase))
+            throw new InstanceException("HCSL-ADMIN-CONFLICT", "The permission group file changed outside HCSL. Refresh the groups before saving.");
+        var text = before;
+        foreach (var mutation in command.GroupMutations!)
+        {
+            var root = ParseOrThrow(text);
+            var existingName = mutation.ExistingName is null ? null : AdminRules.Group(mutation.ExistingName);
+            var name = AdminRules.Group(mutation.Name);
+            if (mutation.Kind == AdminGroupMutationKind.Remove)
+            {
+                if (!string.Equals(Hash(adminsPath), command.ExpectedHash ?? "", StringComparison.OrdinalIgnoreCase))
+                    throw new InstanceException("HCSL-ADMIN-CONFLICT", "The admin list changed. Refresh before deleting a permission group.");
+                var adminsText = File.Exists(adminsPath) ? File.ReadAllText(adminsPath) : "{}";
+                var adminsRoot = ParseOrThrow(adminsText);
+                if (BuildEntries(adminsText, adminsRoot, []).Any(entry => entry.Entry.Groups.Contains(name, StringComparer.Ordinal)))
+                    throw new InstanceException("HCSL-ADMIN-GROUP-IN-USE", "Remove this group from every administrator before deleting it.");
+                if (JsonSpanEditor.Find(root, name) is null)
+                    throw new InstanceException("HCSL-ADMIN-GROUP-MISSING", "Permission group was not found: " + name);
+                text = JsonSpanEditor.RemoveMember(text, root, [], name);
+                continue;
+            }
+            if (existingName is not null && JsonSpanEditor.Find(root, existingName) is null)
+                throw new InstanceException("HCSL-ADMIN-GROUP-MISSING", "Permission group was not found: " + existingName);
+            if (existingName is not null && existingName != name)
+                throw new InstanceException("HCSL-ADMIN-GROUP-RENAME", "Permission group names cannot be changed while admins may reference them.");
+            if (existingName is null && JsonSpanEditor.Find(root, name) is not null)
+                throw new InstanceException("HCSL-ADMIN-GROUP-EXISTS", "A permission group with this name already exists.");
+            var current = existingName is null ? null : JsonSpanEditor.Find(root, existingName);
+            var value = current is null ? "{}" : text[current.Value.Start..current.Value.End];
+            var group = JsonSpanEditor.ParseObject(value);
+            value = JsonSpanEditor.SetMember(value, group, [], "flags", JsonSerializer.Serialize(AdminRules.Flags(mutation.Flags)));
+            group = JsonSpanEditor.ParseObject(value);
+            if (mutation.Immunity is { } immunity)
+                value = JsonSpanEditor.SetMember(value, group, [], "immunity", immunity.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            else if (JsonSpanEditor.Find(group, "immunity") is not null)
+                value = JsonSpanEditor.RemoveMember(value, group, [], "immunity");
+            text = JsonSpanEditor.SetMember(text, JsonSpanEditor.ParseObject(text), [], name, value);
+        }
+        if (JsonSpanEditor.ParseObject(text).Members?.Count > AdminRules.MaxGroups)
+            throw new InstanceException("HCSL-ADMIN-LIMIT", "At most " + AdminRules.MaxGroups + " permission groups are supported.");
+        try { _ = JsonDocument.Parse(text, Tolerant); }
+        catch (JsonException) { throw new InstanceException("HCSL-ADMIN-WRITE", "The edited permission groups would not parse; nothing was written."); }
+        Directory.CreateDirectory(configs);
+        Backup(preset, groupsPath, FrameworkId, GroupsFile);
+        WriteAtomic(groupsPath, text);
+        var snapshot = ReadSnapshot(adminsPath, groupsPath,
+            command with { GroupMutations = null, Mutations = [], Offset = 0, Limit = AdminRules.MaxPageSize });
+        return new(snapshot, "HCSL-ADMIN-GROUPS-WRITTEN", [.. command.GroupMutations!.Select(m => m.Kind + " " + m.Name)]);
     }
 
     private static string Apply(string text, AdminCommand command, List<string> warnings)
@@ -232,7 +297,7 @@ public sealed class LocalAdminStore : IAdminStore
         var page = filtered.Skip(offset).Take(limit).ToArray();
         if (offset > 0 && offset >= filtered.Length && filtered.Length > 0) warnings.Add("Offset is past the end of the filtered list.");
         var snapshot = new AdminListSnapshot(FrameworkId, "CounterStrikeSharp", true, [.. files], groups, page,
-            Hash(adminsPath), [.. warnings], AdminRules.Capabilities(FrameworkId), filtered.Length, offset, limit);
+            Hash(adminsPath), [.. warnings], AdminRules.Capabilities(FrameworkId), filtered.Length, offset, limit, Hash(groupsPath));
         AdminRules.Verify(snapshot);
         return snapshot;
     }

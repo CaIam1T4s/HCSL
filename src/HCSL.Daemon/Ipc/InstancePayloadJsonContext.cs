@@ -37,6 +37,8 @@ namespace HCSL.Daemon.Ipc;
 [JsonSerializable(typeof(PluginCfgPreview))]
 [JsonSerializable(typeof(PluginCfgResult))]
 [JsonSerializable(typeof(AdminCommand))]
+[JsonSerializable(typeof(AdminGroupMutation))]
+[JsonSerializable(typeof(AdminGroupMutation[]))]
 [JsonSerializable(typeof(AdminResult))]
 [JsonSerializable(typeof(ServerKickCommand))]
 [JsonSerializable(typeof(ServerKickResult))]

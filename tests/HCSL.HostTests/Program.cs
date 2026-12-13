@@ -869,11 +869,22 @@ var adminToolbar = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroup>("Tool
 var adminAdd = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("AddAction")!;
 var adminRefresh = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("RefreshAction")!;
 Check(adminToolbar.DefaultExpandedItem == adminAdd && adminAdd.Label == "添加管理员" && adminRefresh.Label == "刷新"
-      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("GroupsAction")!.Label == "权限组"
-      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("ReloadAction") is null,
-    "The admin toolbar must reveal clear labels and omit the redundant manual reload action.");
+      && adminsPage.FindControl<TKCode.Arc.TabItem>("AdminsTab")!.Header?.ToString() == "管理员"
+      && adminsPage.FindControl<TKCode.Arc.TabItem>("GroupsTab")!.Header?.ToString() == "权限组"
+      && adminsPage.FindControl<TKCode.Arc.Table>("Groups") is not null,
+    "The admin page must split admin records and group management into separate tabs.");
 Check(adminsPage.FindControl<TextBlock>("SourceText") is null,
     "The framework source line between the filter toolbar and table must be removed.");
+var groupTable = adminsPage.FindControl<TKCode.Arc.Table>("Groups")!;
+Check(groupTable.ItemsSource is System.Collections.IEnumerable permissionGroups && permissionGroups.Cast<object>().Any(),
+    "The permissions tab must show the loaded group definitions.");
+adminsPage.FindControl<TKCode.Arc.Tabs>("ManagementTabs")!.SelectTab(1); Layout();
+var selectedGroupTab = adminsPage.FindControl<TKCode.Arc.TabItem>("GroupsTab")!.IsSelected;
+var visibleGroupCreate = adminsPage.FindControl<TKCode.Arc.Button>("CreateGroupButton")!.IsVisible;
+var selectedManagementTab = adminsPage.FindControl<TKCode.Arc.Tabs>("ManagementTabs")!.SelectedIndex;
+Check(selectedGroupTab && visibleGroupCreate,
+    $"Selecting the groups tab must show group management and its create action (selected={selectedGroupTab}, visible={visibleGroupCreate}, selectedIndex={selectedManagementTab}).");
+adminsPage.FindControl<TKCode.Arc.Tabs>("ManagementTabs")!.SelectTab(0); Layout();
 var toolbarFields = adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>().ToArray();
 Check(toolbarFields.Single(field => field.Id == "group").Options.Any(option => option.Value == "#hcsl/admin"),
     "Admin group filter must be populated from the active framework's groups.");
