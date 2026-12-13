@@ -26,9 +26,9 @@
                          IsSearchVisible="True" SearchPlaceholder="搜索管理员"
                          Label="管理员筛选" EmptyText="没有已应用的筛选" AddFilterLabel="筛选"
                          ClearAllLabel="清除筛选" FiltersChanged="FiltersChanged">
-        <arc:FilterToolbar.Actions>
-          <arc:DropdownMenu x:Name="GroupFilterMenu" Label="筛选" ItemClicked="GroupFilterClicked"/>
-        </arc:FilterToolbar.Actions>
+        <arc:FilterToolbar.Fields>
+          <arc:FilterField Id="group" Label="组"/>
+        </arc:FilterToolbar.Fields>
       </arc:FilterToolbar>
       <arc:Table x:Name="Admins" Grid.Row="2" IsVisible="{CompiledBinding #AdminsTab.IsSelected}"
                  Caption="管理员" IsSelectable="False" EmptyMessage="还没有管理员" LoadingMessage="正在读取管理员"

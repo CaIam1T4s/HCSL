@@ -50,8 +50,6 @@ public partial class InstanceAdminsPage : UserControl
         GroupActions.DefaultExpandedItem = CreateGroupButton;
         CreateGroupButton.Icon = Lucide.Geometry(LucideIconKind.Plus);
         RefreshGroupsAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
-        GroupFilterMenu.Icon = Lucide.Geometry(LucideIconKind.Plus);
-        GroupFilterMenu.Opened += (_, _) => SyncGroupFilterMenu();
         TreeTableHeaderAlignment.Attach(Groups);
         Groups.ChildrenSelector = node => (node as GroupRow)?.Children;
         Groups.KeySelector = node => ((GroupRow)node).Key;
@@ -178,26 +176,9 @@ public partial class InstanceAdminsPage : UserControl
 
     private void UpdateGroupFilter()
     {
-        GroupFilterMenu.Items.Clear();
-        foreach (var group in snapshot?.Groups ?? [])
-            GroupFilterMenu.Items.Add(new MenuEntry
-            {
-                Header = group.Name, CommandParameter = group.Name, ToggleType = MenuEntryToggleType.Radio,
-                GroupName = "admin-group", IsChecked = selectedGroup == group.Name
-            });
-        GroupFilterMenu.IsEnabled = GroupFilterMenu.Items.Count > 0;
-    }
-
-    private void SyncGroupFilterMenu()
-    {
-        foreach (var entry in GroupFilterMenu.Items.OfType<MenuEntry>())
-            entry.IsChecked = Equals(entry.CommandParameter, selectedGroup);
-    }
-
-    private void GroupFilterClicked(object? sender, MenuEntryClickedEventArgs e)
-    {
-        if (e.Entry.CommandParameter is string group)
-            Filters.AddFilter(new FilterChip("group", "组", group));
+        if (Filters.Fields.OfType<FilterField>().FirstOrDefault(field => field.Id == "group") is not { } field) return;
+        field.Options.Clear();
+        foreach (var item in snapshot?.Groups ?? []) field.Options.Add(new FilterOption { Value = item.Name, Label = item.Name });
     }
 
     private void RenderGroups()
@@ -219,7 +200,6 @@ public partial class InstanceAdminsPage : UserControl
     private void FiltersChanged(object? sender, FilterToolbarFiltersChangedEventArgs e)
     {
         selectedGroup = e.ActiveFilters.FirstOrDefault(filter => filter.Id == "group")?.Value;
-        SyncGroupFilterMenu();
         RenderRows();
         ScheduleSearch();
     }

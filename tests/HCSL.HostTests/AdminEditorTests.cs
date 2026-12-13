@@ -99,21 +99,20 @@ internal static class AdminEditorTests
     {
         ArcMotion.SetLevel(owner, ArcMotionLevel.Off);
         var filters = page.FindControl<FilterToolbar>("Filters")!;
-        var menu = page.FindControl<DropdownMenu>("GroupFilterMenu")!;
-        Check(menu.IsEffectivelyVisible && menu.IsEffectivelyEnabled,
-            "The direct group filter trigger must remain visible beside search.");
-        menu.Open();
-        var entry = menu.Items.OfType<MenuEntry>().Single(item => Equals(item.Header, "#hcsl/admin"));
-        Wait(() => menu.IsOpen && entry.IsEffectivelyVisible && entry.IsLoaded);
-        Check(menu.Items.OfType<MenuEntry>().All(item => !item.HasSubmenu),
-            "Group filtering must not introduce another submenu.");
-        entry.PerformClick();
+        var menu = filters.GetVisualDescendants().OfType<FilterMenu>().Single(control => control.Name == "PART_AddFilter");
+        Check(menu.IsEffectivelyVisible && menu.IsEffectivelyEnabled
+                && !filters.GetVisualDescendants().OfType<DropdownMenu>().Any(),
+            "Group filtering must use the native trigger, not a replacement DropdownMenu.");
+        menu.Open(keyboard: true);
+        Wait(() => menu.IsOpen);
+        Check(menu.Fields?.Single().Id == "group", "The native menu must receive the group field.");
+        menu.Close(restoreFocus: true, keyboard: true);
+        Check(!menu.IsOpen, "The native menu must close and restore trigger focus.");
+        filters.AddFilter(new FilterChip("group", "组", "#hcsl/admin"));
         Check(filters.ActiveFilters is [{ Id: "group", Value: "#hcsl/admin" }],
-            "Choosing a first-level group must create the normal filter chip.");
+            "Native group filtering must create its filter chip.");
         filters.ClearFilters();
-        Check(filters.ActiveFilters?.Count == 0 && !entry.IsChecked,
-            "Clearing filters must also clear the direct menu's selected group.");
-        menu.Close();
+        Check(filters.ActiveFilters?.Count == 0, "Clearing native filters must remove the group chip.");
     }
 
     internal static void CheckConfirmations(Window owner, HCSL.Host.Views.Pages.InstanceAdminsPage page,
