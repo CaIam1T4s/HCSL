@@ -29,6 +29,7 @@ internal static class AdminEditorTests
         Func<AdminCommand?> lastWrite)
     {
         ArcMotion.SetLevel(owner, ArcMotionLevel.Off);
+        CheckMatchzyPermissions(owner);
         var group = new AdminGroupInfo("#hcsl/admin", ["@css/kick", "@custom/unknown"], 50);
         var editor = AdminGroupEditor.ShowAsync(owner, group);
         var choices = Find<TreeTable>(owner, "PermissionChoices");
@@ -93,6 +94,35 @@ internal static class AdminEditorTests
             "Creating an admin must resolve their name from SteamID64 when saving.");
         owner.ClearValue(ArcMotion.LevelProperty);
         Console.WriteLine("PASS gui.admins.native-group-checkboxes-and-edit-selection");
+    }
+
+    private static void CheckMatchzyPermissions(Window owner)
+    {
+        static object[] Leaves(TreeTable table) => ((System.Collections.IEnumerable)table.ItemsSource!).Cast<object>()
+            .SelectMany(category => ((System.Collections.IEnumerable)category.GetType().GetProperty("Children")!
+                .GetValue(category)!).Cast<object>()).ToArray();
+        static string Key(object row) => (string)row.GetType().GetProperty("Key")!.GetValue(row)!;
+        static string Label(object row) => (string)row.GetType().GetProperty("Label")!.GetValue(row)!;
+
+        var enabled = AdminGroupEditor.ShowAsync(owner, new AdminGroupInfo("#hcsl/enabled", [], null), matchzyEnabled: true);
+        var enabledRows = Leaves(Find<TreeTable>(owner, "PermissionChoices"));
+        Check(enabledRows.Any(row => Key(row) == "@custom/prac" && Label(row).StartsWith("MatchZy", StringComparison.Ordinal)),
+            "An enabled MatchZy plugin must expose its named practice permission.");
+        Click(owner, "取消");
+        Wait(() => enabled.IsCompleted);
+        Check(enabled.GetAwaiter().GetResult() is null, "The visibility check must not save the enabled group.");
+
+        var existingFlag = new AdminGroupInfo("#hcsl/legacy", ["@custom/prac"], null);
+        var disabled = AdminGroupEditor.ShowAsync(owner, existingFlag, matchzyEnabled: false);
+        var disabledTable = Find<TreeTable>(owner, "PermissionChoices");
+        var disabledRows = Leaves(disabledTable);
+        Check(disabledRows.Any(row => Key(row) == "@custom/prac" && Label(row) == "自定义权限")
+            && disabledTable.SelectedKeys?.Contains("@custom/prac") == true,
+            "When MatchZy is disabled, an existing MatchZy flag must remain selected and editable as a custom permission.");
+        Click(owner, "保存");
+        Wait(() => disabled.IsCompleted);
+        Check(disabled.GetAwaiter().GetResult() is { Flags: ["@custom/prac"] },
+            "Saving a group with MatchZy disabled must preserve its existing @custom/prac flag.");
     }
 
     internal static void CheckGroupFilter(Window owner, HCSL.Host.Views.Pages.InstanceAdminsPage page)
