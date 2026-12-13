@@ -54,6 +54,9 @@ public partial class InstanceAdminsPage : UserControl
     private void Unsubscribe()
     {
         if (subscribed is not null) subscribed.PropertyChanged -= Changed;
+        searchDelay?.Cancel();
+        searchDelay?.Dispose();
+        searchDelay = null;
         subscribed = null;
         loaded = false;
     }
@@ -160,50 +163,17 @@ public partial class InstanceAdminsPage : UserControl
 
     private async Task EditEntryAsync(AdminEntry? entry)
     {
-        if (operating || Model is not { } model || snapshot is not { Writable: true } current || Owner is null
+        if (operating || Model is not { } model || snapshot is not { Writable: true } current
             || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
-        if (current.Groups.Length == 0)
+        operating = true; Update();
+        try
         {
-            Error("无法添加管理员", "请先在“更多操作 → 权限组”中初始化配置。");
-            return;
+            var result = await AdminEntryEditor.ShowAsync(this, model, instance.Id, preset.Id, current, entry);
+            if (result is null) return;
+            snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
+            NotifyApplied(entry is null ? "已添加管理员" : "已保存管理员", result);
         }
-        var steam = new Input { Label = "Steam64 ID", Text = entry?.SteamId64 ?? "", IsReadOnly = entry is not null, PlaceholderText = "7656119…" };
-        var group = new Select
-        {
-            Label = "组",
-            Description = entry is { Groups.Length: > 1 } ? "保存后会将该管理员的组替换为所选组。" : null,
-            ItemsSource = current.Groups.Select(item => new SelectOption(item.Name, item.Name)).ToArray(),
-            SelectedIndex = entry is { Groups.Length: > 0 }
-                ? Array.FindIndex(current.Groups, item => item.Name == entry.Groups[0]) : -1
-        };
-        var form = new StackPanel { Spacing = 12, Children = { steam, group } };
-        while (true)
-        {
-            var accepted = await Dialog.ShowAsync(this, entry is null ? "添加管理员" : "编辑管理员", form,
-                entry is null ? "输入 Steam64 ID 并选择一个权限组。" : "更改该管理员所属的权限组；其他权限保持不变。",
-                new DialogAction("取消", false), new DialogAction(entry is null ? "添加管理员" : "保存更改", true, ButtonVariant.Primary));
-            if (accepted is not true) return;
-            string steamId;
-            try { steamId = AdminRules.SteamId(steam.Text); steam.ErrorMessage = null; }
-            catch (InstanceException invalid) { steam.ErrorMessage = invalid.Message; continue; }
-            if (group.SelectedIndex < 0 || group.SelectedIndex >= current.Groups.Length)
-            { Error("尚未选择组", "请选择一个权限组后再保存。"); continue; }
-            var duplicate = current.Entries.Any(admin => admin.SteamId64 == steamId && admin.SteamId64 != entry?.SteamId64);
-            if (duplicate) { steam.ErrorMessage = "该 Steam64 ID 已属于另一条管理员记录。"; continue; }
-            operating = true; Update();
-            try
-            {
-                var groupName = current.Groups[group.SelectedIndex].Name;
-                var mutation = new AdminMutation(entry is null ? AdminMutationKind.Upsert : AdminMutationKind.SetGroups,
-                    steamId, Groups: [groupName]);
-                var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash, [mutation]));
-                snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
-                NotifyApplied(entry is null ? "已添加管理员" : "已保存管理员", result);
-                return;
-            }
-            catch (Exception failure) { Error(entry is null ? "添加管理员失败" : "保存管理员失败", failure.Message); return; }
-            finally { operating = false; loaded = false; Update(); await LoadAsync(); }
-        }
+        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
 
     private async void AddAdmin(object? sender, RoutedEventArgs e) => await EditEntryAsync(null);
@@ -247,24 +217,11 @@ public partial class InstanceAdminsPage : UserControl
 
     private async void ManageGroups(object? sender, RoutedEventArgs e)
     {
-        if (operating || Model is not { } model || snapshot is not { Writable: true } current || Owner is null
+        if (operating || Model is not { } model || snapshot is not { Writable: true } || Owner is not { } owner
             || model.Selected?.Entry.Definition is not { } instance || ScopedPreset(instance) is not { } preset) return;
-        var body = new StackPanel { Spacing = 8 };
-        body.Children.Add(new TextBlock { Text = current.Groups.Length == 0
-            ? "当前没有权限组。可以创建 HCSL 提供的基础管理员组（含踢出、封禁、换图和练习模式权限）。"
-            : "当前权限组：" + string.Join("、", current.Groups.Select(group => group.Name))
-                + "。权限组定义由框架配置文件管理；此处仅提供 HCSL 基础组的初始化。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        if (current.Groups.Length != 0) { await Dialog.ShowAsync(this, "权限组", body, null, new DialogAction("关闭", false)); return; }
-        if (await Dialog.ShowAsync(this, "初始化权限组", body, null,
-                new DialogAction("取消", false), new DialogAction("创建基础组", true, ButtonVariant.Primary)) is not true) return;
         operating = true; Update();
-        try
-        {
-            var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash, [], InitGroups: true));
-            snapshot = result.Snapshot; UpdateGroupFilter(); RenderRows();
-            Owner.ShowInstanceNotification("已创建基础权限组", "可在添加管理员时选择。", ToastKind.Success);
-        }
-        catch (Exception error) { Error("初始化权限组失败", error.Message); }
+        try { await owner.ManageAdminGroupsAsync(model, instance, preset); }
+        catch (IOException error) { Error("无法读取权限组", error.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
 
@@ -277,8 +234,12 @@ public partial class InstanceAdminsPage : UserControl
         try
         {
             var result = await m.ReloadAdminsAsync(definition.Id, preset.Id);
-            Owner?.ShowInstanceNotification("已重载权限", result.Reload ?? result.Code,
-                result.Reload is null ? ToastKind.Info : ToastKind.Success);
+            var detail = result.Reload ?? result.Code;
+            if (detail.Contains("not running", StringComparison.OrdinalIgnoreCase))
+                Owner?.ShowInstanceNotification("尚未重载权限", "服务器未运行，请启动服务器后再重载。", ToastKind.Info);
+            else if (detail.Contains("restart", StringComparison.OrdinalIgnoreCase))
+                Owner?.ShowInstanceNotification("该框架需要重启", "请重启服务器以重新读取权限。", ToastKind.Info);
+            else Owner?.ShowInstanceNotification("已重载权限", detail, ToastKind.Success);
         }
         catch (IOException error) { Error("重载未完成", error.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }

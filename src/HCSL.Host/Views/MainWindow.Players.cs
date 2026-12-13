@@ -44,26 +44,28 @@ public partial class MainWindow
             var player = roster is null || list.SelectedIndex < 0 || list.SelectedIndex >= roster.Players.Length
                 ? null : roster.Players[list.SelectedIndex];
             if (player is null) { status.Text = "先选择一名玩家。"; continue; }
-            if (choice == 2)
+            if (choice == 3)
             {
-                if (player.IsBot) { status.Text = "BOT 没有 SteamID，不从这里踢出。"; continue; }
-                var runId = model.Server.Snapshot?.RunId;
-                if (runId is not { } run) { status.Text = "运行 ID 未知：先刷新状态。"; continue; }
-                if (await ChooseAsync("踢出玩家", $"将断开 {player.Name}（{player.SteamId64 ?? "SteamID 未知"}）。\n这是即时操作，不影响预设或管理员名单。", "取消", "踢出") != 1) continue;
-                try
-                {
-                    var result = await model.KickAsync(instance.Id, run, player.UserId, player.SteamId64, "");
-                    if (!result.Written) status.Text = result.Code + "：命令未被接受，玩家仍在。";
-                    else if (result.Roster is { } after && after.Players.Any(p => p.UserId == result.UserId))
-                        status.Text = "已发送（" + result.Command + "），但目标仍在名单中；刷新再确认，或查看日志。";
-                    else status.Text = "已发送踢出命令：" + result.Command;
-                    roster = null;
-                }
-                catch (Exception e) { status.Text = Describe(e); }
+                try { await GrantAdminFromPlayerAsync(model, instance, preset, player.SteamId64, player.Name); }
+                catch (IOException failure) { ShowInstanceNotification("无法添加管理员", failure.Message); }
+                roster = null;
                 continue;
             }
-            await EditAdminsAsync(model, instance, preset, player.SteamId64, player.Name);
-            roster = null;
+            if (choice != 2) continue;
+            if (player.IsBot) { status.Text = "BOT 没有 SteamID，不从这里踢出。"; continue; }
+            var runId = model.Server.Snapshot?.RunId;
+            if (runId is not { } run) { status.Text = "运行 ID 未知：先刷新状态。"; continue; }
+            if (await ChooseAsync("踢出玩家", $"将断开 {player.Name}（{player.SteamId64 ?? "SteamID 未知"}）。\n这是即时操作，不影响预设或管理员名单。", "取消", "踢出") != 1) continue;
+            try
+            {
+                var result = await model.KickAsync(instance.Id, run, player.UserId, player.SteamId64, "");
+                if (!result.Written) status.Text = result.Code + "：命令未被接受，玩家仍在。";
+                else if (result.Roster is { } after && after.Players.Any(p => p.UserId == result.UserId))
+                    status.Text = "已发送（" + result.Command + "），但目标仍在名单中；刷新再确认，或查看日志。";
+                else status.Text = "已发送踢出命令：" + result.Command;
+                roster = null;
+            }
+            catch (Exception e) { status.Text = Describe(e); }
         }
 
         static string Describe(Exception e) => e is HCSL.Core.InstanceException failure ? failure.Code + ": " + failure.Message : e.Message;
