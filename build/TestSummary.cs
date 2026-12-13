@@ -28,9 +28,10 @@ else
         string[] sections = name switch
         {
             "HCSL.HostTests" => ["input", "background", "sidebar", "instances", "shadow", "theme", "logs", "roster", "maps",
-                "forms", "presets", "admins", "overview", "pools", "plugins", "frameworks", "baseline", "errors", "cfg", "start"],
+                "forms", "presets", "admins", "overview", "pools", "plugins", "frameworks", "baseline", "errors", "cfg", "start",
+                "home", "client-path"],
             "HCSL.ServerTests" => ["maps", "network", "instance", "cfg", "plugins", "players", "framework-catalog", "frameworks",
-                "dev", "console", "controller", "daemon"],
+                "dev", "console", "controller", "daemon", "steam-persona", "instance-library-routing"],
             _ => []
         };
         if (sections.Length == 0) runs.Add((name, null));

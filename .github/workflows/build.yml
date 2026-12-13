@@ -47,21 +47,6 @@ jobs:
       - name: Build
         run: dotnet build Hello_Counter_Strike_Launcher.slnx --no-restore
 
-      # 测试工程是可执行的控制台程序，不是 dotnet test 项目。
-      - name: Run test projects
-        run: |
-          set -euo pipefail
-          for project in \
-            HCSL.ServerTests \
-            HCSL.HostTests \
-            HCSL.TuiTests \
-            HCSL.DeploymentTests \
-            HCSL.IpcTests \
-            HCSL.InstanceTests \
-            HCSL.IntegrationTests \
-            HCSL.PlayerTests \
-            HCSL.BootstrapTests \
-            HCSL.SteamCmdTests; do
-            echo "=== $project ==="
-            dotnet run --project "tests/$project/$project.csproj" --no-build
-          done
+      # TestSummary 是 Linux 本地 full 与 CI 共用的全量测试调度入口。
+      - name: Run full test matrix
+        run: dotnet run --file build/TestSummary.cs -- full
