@@ -35,7 +35,8 @@ public partial class App : Avalonia.Application
             var instanceDaemon = new InstanceLibraryDaemonClient(daemon);
             var servers = new HostServerController(
                 new ServerController(instanceDaemon, action => Dispatcher.UIThread.Post(action), bootstrapper),
-                new InstanceClient(instanceDaemon), new HCSL.Infrastructure.Storage.LocalDirectoryOpener(), instanceDaemon);
+                new InstanceClient(instanceDaemon), new HCSL.Infrastructure.Storage.LocalDirectoryOpener(), instanceDaemon,
+                new HCSL.Infrastructure.Steam.SteamPersonaLookup());
             desktop.Exit += (_, _) =>
             {
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");

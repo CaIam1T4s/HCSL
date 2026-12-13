@@ -20,10 +20,12 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
     private readonly FrameworkClient? frameworks;
     /// <summary>Kept for the online-roster/admin clients; null when the host runs without a daemon (tests).</summary>
     private readonly IDaemonClient? daemon;
+    private readonly HCSL.Application.Abstractions.ISteamPersonaLookup? steamPersonas;
     public HostServerController(ServerController server, InstanceClient instances, HCSL.Application.Abstractions.ILocalDirectoryOpener? directoryOpener = null,
-        IDaemonClient? daemon = null)
+        IDaemonClient? daemon = null, HCSL.Application.Abstractions.ISteamPersonaLookup? steamPersonas = null)
     {
         Server = server; this.instances = instances; this.directoryOpener = directoryOpener; this.daemon = daemon;
+        this.steamPersonas = steamPersonas;
         frameworks = daemon is null ? null : new FrameworkClient(daemon);
         Server.PropertyChanged += ServerChanged;
     }

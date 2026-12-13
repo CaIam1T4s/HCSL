@@ -8,7 +8,7 @@ namespace HCSL.Host.Views;
 public partial class MainWindow
 {
     public async Task GrantAdminFromPlayerAsync(HostServerController model, InstanceDefinition instance, PresetDefinition preset,
-        string? steamId, string? playerName)
+        string? steamId)
     {
         var snapshot = (await model.AdminsAsync(instance.Id, preset.Id)).Snapshot;
         if (!snapshot.Writable)
@@ -17,7 +17,7 @@ public partial class MainWindow
             return;
         }
         var result = await AdminEntryEditor.ShowAsync(this, model, instance.Id, preset.Id, snapshot,
-            initialSteamId: steamId, initialName: playerName);
+            initialSteamId: steamId);
         if (result is null) return;
         var deferred = result.Reload?.Contains("not running", StringComparison.OrdinalIgnoreCase) == true;
         ShowInstanceNotification(deferred ? "权限已保存" : "管理员名单已更新",

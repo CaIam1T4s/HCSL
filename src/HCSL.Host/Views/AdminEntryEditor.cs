@@ -14,14 +14,13 @@ internal static class AdminEntryEditor
 {
     internal static async Task<AdminResult?> ShowAsync(Visual owner, HostServerController model,
         Guid instance, Guid preset, AdminListSnapshot snapshot, AdminEntry? entry = null,
-        string? initialSteamId = null, string? initialName = null)
+        string? initialSteamId = null)
     {
         var supportsDisplayName = snapshot.Capabilities?.Key == AdminKeyKind.DisplayName;
         var name = new Input
         {
-            Name = "AdminDisplayName", Label = "管理员名字", Text = entry?.DisplayName ?? initialName ?? "",
-            IsReadOnly = entry is not null, IsVisible = supportsDisplayName, MaxLength = AdminRules.MaxNameLength,
-            PlaceholderText = "输入管理员显示名"
+            Name = "AdminDisplayName", Label = "Steam 名称", IsReadOnly = true,
+            PlaceholderText = "根据 SteamID64 自动获取", Text = ""
         };
         var steam = new Input
         {
@@ -45,9 +44,10 @@ internal static class AdminEntryEditor
             SearchPlaceholder = "搜索权限组", EmptyText = "没有匹配的权限组"
         };
         if (entry is not null)
-            multiple.SelectedItems = options.Where(option => entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).ToArray();
+            multiple.SelectedItems = new List<object>(options.Where(option =>
+                entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).Cast<object>());
         var groupsField = new Field { Label = entry is null ? null : "组", Content = entry is null ? single : multiple };
-        var form = new StackPanel { Children = { name, steam, groupsField } };
+        var form = new StackPanel { Children = { steam, name, groupsField } };
         ArcTokens.Bind(form, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var validation = new Field { Content = form };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -67,6 +67,31 @@ internal static class AdminEntryEditor
             Title = entry is null ? "添加管理员" : "编辑管理员", Content = validation, Actions = actions,
             CloseButtonName = "关闭", CloseOnOutsidePress = false
         };
+        using var lookupLifetime = new CancellationTokenSource();
+        var lookupVersion = 0;
+        async Task UpdateNameAsync()
+        {
+            var version = ++lookupVersion;
+            var id = steam.Text?.Trim() ?? "";
+            name.Text = "";
+            try { id = AdminRules.SteamId(id); }
+            catch (InstanceException) { return; }
+            name.Text = "正在获取 Steam 名称…";
+            try
+            {
+                await Task.Delay(250, lookupLifetime.Token);
+                if (version != lookupVersion) return;
+                var persona = await model.ResolveSteamNameAsync(id, lookupLifetime.Token);
+                if (version == lookupVersion && !lookupLifetime.IsCancellationRequested)
+                    name.Text = persona ?? "无法获取 Steam 名称，将使用 SteamID64";
+            }
+            catch (OperationCanceledException) when (lookupLifetime.IsCancellationRequested) { }
+        }
+        steam.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Input.TextProperty) _ = UpdateNameAsync();
+        };
+        _ = UpdateNameAsync();
         var saving = false;
         dialog.Closing += (_, e) => { if (saving) e.Cancel = true; };
         cancel.Click += (_, _) => dialog.Close();
@@ -99,19 +124,13 @@ internal static class AdminEntryEditor
                 : multiple.SelectedItems?.OfType<SelectOption>().Select(option => (string)option.Value!).ToArray() ?? [];
             if (selected.Length == 0 && (entry is null || entry.Flags.Length == 0))
             { groupsField.ErrorMessage = "请选择至少一个权限组。"; (entry is null ? (Control)single : multiple).Focus(); return; }
-            var displayName = "";
-            if (supportsDisplayName)
-            {
-                try { displayName = AdminRules.DisplayName(name.Text); }
-                catch (InstanceException error) { name.ErrorMessage = error.Message; name.Focus(); return; }
-                if (displayName.Length == 0)
-                { name.ErrorMessage = "请输入管理员名字。"; name.Focus(); return; }
-            }
             saving = true;
             save.IsEnabled = cancel.IsEnabled = form.IsEnabled = false;
             dialog.ShowCloseButton = false;
             try
             {
+                var displayName = entry is null && supportsDisplayName
+                    ? await model.ResolveSteamNameAsync(id, lookupLifetime.Token) ?? id : null;
                 // SetGroups preserves the source's display-name key, flags, immunity and other supported fields.
                 var mutation = entry is null
                     ? new AdminMutation(AdminMutationKind.Upsert, id, displayName, selected)
@@ -133,6 +152,7 @@ internal static class AdminEntryEditor
                 dialog.ShowCloseButton = true;
             }
         };
-        return await dialog.ShowAsync(owner) as AdminResult;
+        try { return await dialog.ShowAsync(owner) as AdminResult; }
+        finally { lookupLifetime.Cancel(); }
     }
 }

@@ -16,6 +16,9 @@ public sealed partial class HostServerController
     /// <summary>Admin lists may be edited while the server runs (the daemon reloads); only a busy host blocks it.</summary>
     public bool CanEditAdmins => !Busy && Server.Connected;
 
+    public Task<string?> ResolveSteamNameAsync(string steamId64, CancellationToken cancellationToken = default) =>
+        steamPersonas?.ResolveAsync(steamId64, cancellationToken) ?? Task.FromResult<string?>(null);
+
     public async Task<PlayerRoster> PlayersAsync()
     {
         if (!Server.Connected) throw new IOException(PlayerRosterErrorCodes.State + ": Host is disconnected.");

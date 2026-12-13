@@ -14,9 +14,9 @@ namespace HCSL.Host.Views.Pages;
 /// <summary>管理员: authorization only. The online roster stays in the console window.</summary>
 public partial class InstanceAdminsPage : UserControl
 {
-    public sealed record AdminRow(AdminEntry Entry)
+    public sealed record AdminRow(AdminEntry Entry, string? SteamName = null)
     {
-        public string DisplayName => Entry.DisplayName ?? "-";
+        public string DisplayName => SteamName ?? Entry.SteamId64;
         public string SteamId => Entry.SteamId64;
         public string Groups => Entry.Groups.Length == 0 ? "-" : string.Join("、", Entry.Groups);
         public bool CanEdit => Entry.SteamId64.Length == 17;
@@ -35,7 +35,8 @@ public partial class InstanceAdminsPage : UserControl
     private bool operating, loaded, loading, reloadAfterLoad, groupsInitialized;
     private HashSet<object> expandedGroupKeys = [];
     private string? query;
-    private CancellationTokenSource? searchDelay;
+    private CancellationTokenSource? searchDelay, personaLookup;
+    private readonly Dictionary<string, string?> steamNames = new(StringComparer.Ordinal);
     private AdminListSnapshot? snapshot;
     private HostServerController? Model => (DataContext as ShellViewModel)?.Servers;
     private MainWindow? Owner => TopLevel.GetTopLevel(this) as MainWindow;
@@ -84,6 +85,9 @@ public partial class InstanceAdminsPage : UserControl
         searchDelay?.Cancel();
         searchDelay?.Dispose();
         searchDelay = null;
+        personaLookup?.Cancel();
+        personaLookup?.Dispose();
+        personaLookup = null;
         subscribed = null;
         loaded = false;
     }
@@ -118,7 +122,12 @@ public partial class InstanceAdminsPage : UserControl
         var token = searchDelay.Token;
         try { await Task.Delay(250, token); }
         catch (OperationCanceledException) { return; }
-        query = string.IsNullOrWhiteSpace(Filters.SearchText) ? null : Filters.SearchText.Trim();
+        var text = string.IsNullOrWhiteSpace(Filters.SearchText) ? null : Filters.SearchText.Trim();
+        // The daemon searches file keys, not Steam personas. Translate known display-name matches
+        // to identities so the delayed server search does not erase an already matched row.
+        var matchingIds = text is null ? [] : steamNames.Where(pair =>
+            pair.Value?.Contains(text, StringComparison.OrdinalIgnoreCase) == true).Select(pair => pair.Key).ToArray();
+        query = matchingIds.Length switch { 1 => matchingIds[0], > 1 => null, _ => text };
         loaded = false;
         await LoadAsync();
     }
@@ -138,6 +147,7 @@ public partial class InstanceAdminsPage : UserControl
             UpdateGroupFilter();
             RenderRows();
             RenderGroups();
+            _ = ResolveNamesAsync(m, result.Snapshot);
         }
         catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
         finally
@@ -194,15 +204,37 @@ public partial class InstanceAdminsPage : UserControl
         ScheduleSearch();
     }
 
+    private async Task ResolveNamesAsync(HostServerController model, AdminListSnapshot current)
+    {
+        personaLookup?.Cancel();
+        personaLookup?.Dispose();
+        personaLookup = new CancellationTokenSource();
+        var token = personaLookup.Token;
+        var ids = current.Entries.Select(entry => entry.SteamId64).Distinct(StringComparer.Ordinal).ToArray();
+        if (steamNames.Count > 512) steamNames.Clear();
+        try
+        {
+            await Task.WhenAll(ids.Select(async id =>
+            {
+                var name = await model.ResolveSteamNameAsync(id, token);
+                if (token.IsCancellationRequested || !ReferenceEquals(snapshot, current)) return;
+                steamNames[id] = name;
+                RenderRows();
+            }));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
     private void RenderRows()
     {
         var query = Filters.SearchText?.Trim();
         Admins.ItemsSource = (snapshot?.Entries ?? []).Where(admin => (string.IsNullOrEmpty(query)
             || admin.SteamId64.Contains(query, StringComparison.OrdinalIgnoreCase)
+            || (steamNames.GetValueOrDefault(admin.SteamId64)?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
             || (admin.DisplayName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
             || admin.Groups.Any(group => group.Contains(query, StringComparison.OrdinalIgnoreCase)))
             && (selectedGroup is null || admin.Groups.Contains(selectedGroup, StringComparer.Ordinal)))
-            .Select(admin => new AdminRow(admin)).ToArray();
+            .Select(admin => new AdminRow(admin, steamNames.GetValueOrDefault(admin.SteamId64))).ToArray();
     }
 
     private async Task EditEntryAsync(AdminEntry? entry)
@@ -231,7 +263,7 @@ public partial class InstanceAdminsPage : UserControl
     {
         var description = new TextBlock
         {
-            Text = $"移除 {row.Entry.DisplayName ?? row.Entry.SteamId64} 的管理员授权？",
+            Text = $"移除 {row.SteamName ?? row.Entry.SteamId64} 的管理员授权？",
             TextWrapping = Avalonia.Media.TextWrapping.Wrap
         };
         var actions = new StackPanel

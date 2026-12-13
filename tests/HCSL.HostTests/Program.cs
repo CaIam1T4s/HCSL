@@ -42,7 +42,8 @@ if (only == "client-path")
 }
 var daemon = new FakeDaemon();
 using var server = new ServerController(daemon, a => Dispatcher.UIThread.Post(a));
-using var model = new HostServerController(server, new InstanceClient(daemon), daemon: daemon);
+using var model = new HostServerController(server, new InstanceClient(daemon), daemon: daemon,
+    steamPersonas: new TestSteamPersonas());
 using var steam = new SteamCmdController(daemon, a => Dispatcher.UIThread.Post(a));
 using var baseline = new BaselineController(new BaselineClient(daemon));
 PumpUntil(server.ConnectAsync());
@@ -892,6 +893,15 @@ Check(toolbarFields.Single(field => field.Id == "group").Options.Any(option => o
     "Admin group filter must be populated from the active framework's groups.");
 Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().All(button => !Equals(button.Content, "编辑管理员 / 组")),
     "The duplicate combined edit-admins/groups action must not remain in the toolbar.");
+Check(adminsPage.FindControl<TreeTable>("Groups") is not null
+      && double.IsNaN(adminsPage.FindControl<Tabs>("ManagementTabs")!.Height)
+      && double.IsNaN(adminToolbar.Height)
+      && double.IsNaN(adminsPage.FindControl<ExpandingButtonGroup>("GroupActions")!.Height),
+    "Management tabs and action groups must retain their default control heights.");
+Check(adminTable.ItemsSource is System.Collections.IEnumerable resolvedAdmins
+      && resolvedAdmins.Cast<HCSL.Host.Views.Pages.InstanceAdminsPage.AdminRow>().Single().DisplayName == "Steam persona",
+    "The admin table must show the resolved Steam persona instead of the stored configuration key.");
+AdminEditorTests.Run(owner, model, model.Selected!.Entry.Id, firstPreset.Id, () => daemon.LastAdminWrite);
 shellForAdmins.ExitPresetScope(); Layout();
 Check(!shellForAdmins.IsPresetScope && shellForAdmins.IsInstancePresets, "Leaving the preset scope must return to the preset list of the instance.");
 Console.WriteLine("PASS gui.admins.single-read-no-reload-loop");
@@ -1352,6 +1362,7 @@ sealed class FakeDaemon : IDaemonClient
     public int CfgWrites;
     public int PoolWrites, PoolReads;
     public int AdminReads;
+    public AdminCommand? LastAdminWrite;
     public bool AdminUnavailable;
     public string StoredPassword = "";
     public bool RejectPoolWrites;
@@ -1436,6 +1447,7 @@ sealed class FakeDaemon : IDaemonClient
         {
             var command = JsonSerializer.Deserialize<AdminCommand>(request.AdminJson!)!;
             if (command.Action == AdminAction.List) AdminReads++;
+            if (command.Action == AdminAction.Apply) LastAdminWrite = command;
             if (AdminUnavailable)
                 return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false,
                     "HCSL-ADMIN-SOURCE", "Admin files are unavailable."));

@@ -46,7 +46,7 @@ public partial class MainWindow
             if (player is null) { status.Text = "先选择一名玩家。"; continue; }
             if (choice == 3)
             {
-                try { await GrantAdminFromPlayerAsync(model, instance, preset, player.SteamId64, player.Name); }
+                try { await GrantAdminFromPlayerAsync(model, instance, preset, player.SteamId64); }
                 catch (IOException failure) { ShowInstanceNotification("无法添加管理员", failure.Message); }
                 roster = null;
                 continue;

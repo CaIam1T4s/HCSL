@@ -70,6 +70,12 @@ if (only is null or "plugins")
     if (only is "plugins") { Console.WriteLine("PASS only plugins"); return 0; }
 }
 
+if (only is "steam-persona")
+{
+    await HCSL.ServerTests.SteamPersonaTests.RunAsync();
+    return 0;
+}
+
 if (only is null or "players")
 {
     await HCSL.ServerTests.PlayerRosterTests.RunAsync();
