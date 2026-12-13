@@ -227,12 +227,37 @@ public partial class InstanceAdminsPage : UserControl
         if ((sender as Control)?.DataContext is AdminRow row) await EditEntryAsync(row.Entry);
     }
 
+    private async Task<bool?> ConfirmRemoveAdminAsync(AdminRow row)
+    {
+        var description = new TextBlock
+        {
+            Text = $"移除 {row.Entry.DisplayName ?? row.Entry.SteamId64} 的管理员授权？",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap
+        };
+        var actions = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right
+        };
+        actions.Classes.Add("dialog-actions");
+        ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
+        var cancel = new TKCode.Arc.Button { Content = "取消", Variant = ButtonVariant.Secondary };
+        var confirm = new TKCode.Arc.Button { Content = "移除管理员", Variant = ButtonVariant.Danger };
+        actions.Children.Add(cancel);
+        actions.Children.Add(confirm);
+        var dialog = new Dialog { Title = "移除管理员", Content = description, Actions = actions,
+            CloseOnOutsidePress = false };
+        cancel.Click += (_, _) => dialog.Close(null);
+        confirm.Click += (_, _) => dialog.Close(true);
+        return await dialog.ShowAsync(this) as bool?;
+    }
+
     private async void RemoveAdmin(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is not AdminRow row || operating || Model is not { } model
             || snapshot is not { Writable: true } current || model.Selected?.Entry.Definition is not { } instance
             || ScopedPreset(instance) is not { } preset) return;
-        if (await Dialog.ConfirmAsync(this, "移除管理员", $"移除 {row.Entry.DisplayName ?? row.Entry.SteamId64} 的管理员授权？", "移除管理员", "取消") != true) return;
+        if (await ConfirmRemoveAdminAsync(row) != true) return;
         operating = true; Update();
         try
         {
@@ -299,21 +324,32 @@ public partial class InstanceAdminsPage : UserControl
             offset += page.Snapshot.Entries.Length;
         }
 
-        var check = new Checkbox { Content = "同时删除使用该组的管理员", IsChecked = false, IsVisible = inUse };
-        var body = new StackPanel { Children = { new TextBlock { Text = $"确定删除权限组 {group.Name}？" } } };
+        var check = new Checkbox
+        {
+            Content = "同时删除使用该组的管理员", IsChecked = false, IsVisible = inUse,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left
+        };
+        var description = new TextBlock
+        {
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            Inlines = new Avalonia.Controls.Documents.InlineCollection
+            {
+                new Avalonia.Controls.Documents.Run("确定删除权限组 "),
+                new Avalonia.Controls.Documents.Run(group.Name) { FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                new Avalonia.Controls.Documents.Run("？")
+            }
+        };
+        var body = new StackPanel { Children = { description, check } };
+        ArcTokens.Bind(body, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
         actions.Classes.Add("dialog-actions");
         ArcTokens.Bind(actions, StackPanel.SpacingProperty, ArcDesignTokenKind.Space2);
-        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        footer.Children.Add(check);
-        Grid.SetColumn(actions, 1);
-        footer.Children.Add(actions);
         var cancel = new TKCode.Arc.Button { Content = "取消", Variant = ButtonVariant.Secondary };
         var confirm = new TKCode.Arc.Button { Content = "确认", Variant = ButtonVariant.Danger, IsEnabled = !inUse };
         actions.Children.Add(cancel);
         actions.Children.Add(confirm);
-        var dialog = new Dialog { Title = "删除权限组", Content = body, Actions = footer,
+        var dialog = new Dialog { Title = "删除权限组", Content = body, Actions = actions,
             CloseOnOutsidePress = false };
         check.PropertyChanged += (_, e) =>
         {

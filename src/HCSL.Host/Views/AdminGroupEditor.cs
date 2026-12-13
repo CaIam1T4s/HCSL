@@ -44,10 +44,9 @@ internal static class AdminGroupEditor
         var name = new Input
         {
             Name = "PermissionGroupName", Label = group is null ? "权限组名称（创建后不可修改）" : "权限组名称",
-            Text = group?.Name ?? "", PlaceholderText = "例如 #hcsl/admin", IsReadOnly = group is not null,
+            Text = group?.Name ?? "", PlaceholderText = "例如 #hcsl/admin", IsEnabled = group is null,
             MaxLength = AdminRules.MaxNameLength
         };
-        if (group is not null) ArcTokens.Bind(name, Input.ForegroundProperty, ArcDesignTokenKind.TextSecondary);
         var immunity = new Input
         {
             Name = "PermissionGroupImmunity", Label = "免疫等级（可选）",
