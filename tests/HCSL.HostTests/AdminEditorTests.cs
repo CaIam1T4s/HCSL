@@ -69,23 +69,51 @@ internal static class AdminEditorTests
             .Single(option => Equals(option.Value, "#hcsl/other"));
         selected.SelectedItems!.Add(other);
         selected.SelectedItems.Remove(other);
+        selected.SelectedItems.Add(other);
         Check(!owner.GetVisualDescendants().OfType<Input>().Any(input => input.Name == "AdminDisplayName"),
             "Steam names must not appear as a manual input.");
         Click(owner, "保存更改");
         Wait(() => edit.IsCompleted);
         Check(edit.GetAwaiter().GetResult() is not null, "The edited admin must save without a selection exception.");
-        Check(lastWrite()?.Mutations is [{ Kind: AdminMutationKind.SetGroups, DisplayName: null, Flags: null, Immunity: null }],
+        Check(lastWrite()?.Mutations is [{ Kind: AdminMutationKind.SetGroups, DisplayName: null, Flags: null, Immunity: null,
+                Groups: ["#hcsl/admin", "#hcsl/other"] }],
             "Editing groups must preserve the existing file key, extra flags and immunity.");
         var add = AdminEntryEditor.ShowAsync(owner, model, instance, preset, snapshot);
         Find<Input>(owner, "AdminSteamId").Text = "76561198000000001";
-        Find<Select>(owner, "AdminGroup").SelectedIndex = 0;
+        var addGroups = Find<MultiSelect>(owner, "AdminGroups");
+        Click(owner, "确认");
+        Check(addGroups.GetVisualAncestors().OfType<Field>().Any(field => field.ErrorMessage == "请选择至少一个权限组。")
+            && !add.IsCompleted, "Creating an admin must reject an empty group selection.");
+        addGroups.SelectedItems = new List<object>(((System.Collections.IEnumerable)addGroups.ItemsSource!).Cast<object>());
         Click(owner, "确认");
         Wait(() => add.IsCompleted);
         Check(add.GetAwaiter().GetResult() is not null
-            && lastWrite()?.Mutations is [{ Kind: AdminMutationKind.Upsert, DisplayName: "Another Steam persona" }],
+            && lastWrite()?.Mutations is [{ Kind: AdminMutationKind.Upsert, DisplayName: "Another Steam persona",
+                Groups: ["#hcsl/admin", "#hcsl/other"] }],
             "Creating an admin must resolve their name from SteamID64 when saving.");
         owner.ClearValue(ArcMotion.LevelProperty);
         Console.WriteLine("PASS gui.admins.native-group-checkboxes-and-edit-selection");
+    }
+
+    internal static void CheckGroupFilter(Window owner, HCSL.Host.Views.Pages.InstanceAdminsPage page)
+    {
+        ArcMotion.SetLevel(owner, ArcMotionLevel.Off);
+        var filters = page.FindControl<FilterToolbar>("Filters")!;
+        var menu = page.FindControl<DropdownMenu>("GroupFilterMenu")!;
+        Check(menu.IsEffectivelyVisible && menu.IsEffectivelyEnabled,
+            "The direct group filter trigger must remain visible beside search.");
+        menu.Open();
+        var entry = menu.Items.OfType<MenuEntry>().Single(item => Equals(item.Header, "#hcsl/admin"));
+        Wait(() => menu.IsOpen && entry.IsEffectivelyVisible && entry.IsLoaded);
+        Check(menu.Items.OfType<MenuEntry>().All(item => !item.HasSubmenu),
+            "Group filtering must not introduce another submenu.");
+        entry.PerformClick();
+        Check(filters.ActiveFilters is [{ Id: "group", Value: "#hcsl/admin" }],
+            "Choosing a first-level group must create the normal filter chip.");
+        filters.ClearFilters();
+        Check(filters.ActiveFilters?.Count == 0 && !entry.IsChecked,
+            "Clearing filters must also clear the direct menu's selected group.");
+        menu.Close();
     }
 
     internal static void CheckConfirmations(Window owner, HCSL.Host.Views.Pages.InstanceAdminsPage page,
@@ -108,6 +136,11 @@ internal static class AdminEditorTests
         var buttonCenter = confirm.TranslatePoint(new Avalonia.Point(0, confirm.Bounds.Height / 2), owner)!.Value.Y;
         Check(Math.Abs(checkboxCenter - buttonCenter) < 1,
             $"The group removal checkbox and footer buttons must share a vertical center ({checkboxCenter} vs {buttonCenter}).");
+        var surface = owner.GetVisualDescendants().OfType<DialogSurface>().Single();
+        Check(surface.Size == ControlSize.Medium, "Group removal must retain the default dialog width.");
+        var checkRight = checkbox.TranslatePoint(new Point(checkbox.Bounds.Width, 0), owner)!.Value.X;
+        var actionsLeft = ((Visual)confirm.Parent!).TranslatePoint(new Point(), owner)!.Value.X;
+        Check(checkRight <= actionsLeft, "The compact footer must keep checkbox text separate from its buttons.");
         checkbox.IsChecked = true;
         Check(confirm.IsEnabled, "Checkbox consent must enable confirmation.");
         Click(owner, "取消");
@@ -122,6 +155,8 @@ internal static class AdminEditorTests
         Wait(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(text =>
             text.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Any(run =>
                 run.Text == row.DisplayName && run.FontWeight == Avalonia.Media.FontWeight.SemiBold) == true));
+        Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(button => Equals(button.Content, "移除")
+                && button.Variant == ButtonVariant.Danger), "Admin removal must use the short danger action label.");
         Click(owner, "取消");
         Wait(() => removeAdmin.IsCompleted);
         Check(removeAdmin.GetAwaiter().GetResult() is null, "Cancel must leave the admin unchanged.");

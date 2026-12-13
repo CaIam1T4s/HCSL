@@ -28,20 +28,16 @@ internal static class AdminEntryEditor
         var options = groups.Length == 0
             ? [new SelectOption("", "没有可用的组")]
             : groups.Select(name => new SelectOption(name, name)).ToArray();
-        var single = new Select
-        {
-            Name = "AdminGroup", Label = "组", Placeholder = groups.Length == 0 ? "没有可用的组" : "选择权限组",
-            ItemsSource = options, SelectedIndex = groups.Length == 0 ? 0 : -1, IsEnabled = groups.Length > 0
-        };
         var multiple = new MultiSelect
         {
-            Name = "AdminGroups", Placeholder = "选择权限组", ItemsSource = options,
-            SearchPlaceholder = "搜索权限组", EmptyText = "没有匹配的权限组"
+            Name = "AdminGroups", Label = "组", Placeholder = groups.Length == 0 ? "没有可用的组" : "选择权限组",
+            ItemsSource = options, SearchPlaceholder = "搜索权限组", EmptyText = "没有匹配的权限组",
+            IsEnabled = groups.Length > 0
         };
         if (entry is not null)
             multiple.SelectedItems = new List<object>(options.Where(option =>
                 entry.Groups.Contains((string)option.Value!, StringComparer.Ordinal)).Cast<object>());
-        var groupsField = new Field { Label = entry is null ? null : "组", Content = entry is null ? single : multiple };
+        var groupsField = new Field { Content = multiple };
         var form = new StackPanel { Children = { steam, groupsField } };
         ArcTokens.Bind(form, StackPanel.SpacingProperty, ArcDesignTokenKind.Space3);
         var validation = new Field { Content = form };
@@ -90,11 +86,9 @@ internal static class AdminEntryEditor
                 catch (Exception error) when (error is IOException or InstanceException)
                 { validation.ErrorMessage = "无法确认管理员是否已存在，请刷新列表后重试。"; return; }
             }
-            var selected = entry is null
-                ? single.SelectedItem is SelectOption option ? [(string)option.Value!] : Array.Empty<string>()
-                : multiple.SelectedItems?.OfType<SelectOption>().Select(option => (string)option.Value!).ToArray() ?? [];
+            var selected = multiple.SelectedItems?.OfType<SelectOption>().Select(option => (string)option.Value!).ToArray() ?? [];
             if (selected.Length == 0 && (entry is null || entry.Flags.Length == 0))
-            { groupsField.ErrorMessage = "请选择至少一个权限组。"; (entry is null ? (Control)single : multiple).Focus(); return; }
+            { groupsField.ErrorMessage = "请选择至少一个权限组。"; multiple.Focus(); return; }
             saving = true;
             save.IsEnabled = cancel.IsEnabled = form.IsEnabled = false;
             dialog.ShowCloseButton = false;

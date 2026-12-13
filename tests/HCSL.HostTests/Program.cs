@@ -888,9 +888,11 @@ var selectedManagementTab = adminsPage.FindControl<TKCode.Arc.Tabs>("ManagementT
 Check(selectedGroupTab && visibleGroupCreate,
     $"Selecting the groups tab must show group management and its create action (selected={selectedGroupTab}, visible={visibleGroupCreate}, selectedIndex={selectedManagementTab}).");
 adminsPage.FindControl<TKCode.Arc.Tabs>("ManagementTabs")!.SelectTab(0); Layout();
-var toolbarFields = adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>().ToArray();
-Check(toolbarFields.Single(field => field.Id == "group").Options.Any(option => option.Value == "#hcsl/admin"),
-    "Admin group filter must be populated from the active framework's groups.");
+var groupFilterMenu = adminsPage.FindControl<TKCode.Arc.DropdownMenu>("GroupFilterMenu")!;
+Check(adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.Count == 0
+      && groupFilterMenu.Items.Count > 0
+      && groupFilterMenu.Items.OfType<TKCode.Arc.MenuEntry>().Any(entry => entry.Header?.ToString() == "#hcsl/admin"),
+    "Admin group filters must be exposed as direct first-level menu entries.");
 Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().All(button => !Equals(button.Content, "编辑管理员 / 组")),
     "The duplicate combined edit-admins/groups action must not remain in the toolbar.");
 Check(adminsPage.FindControl<TreeTable>("Groups") is not null
@@ -907,6 +909,7 @@ Check(Math.Abs(tabsCenter - actionsCenter) < 1,
 Check(adminTable.ItemsSource is System.Collections.IEnumerable resolvedAdmins
       && resolvedAdmins.Cast<HCSL.Host.Views.Pages.InstanceAdminsPage.AdminRow>().Single().DisplayName == "Steam persona",
     "The admin table must show the resolved Steam persona instead of the stored configuration key.");
+AdminEditorTests.CheckGroupFilter(owner, adminsPage);
 AdminEditorTests.CheckConfirmations(owner, adminsPage, model, model.Selected!.Entry.Id, firstPreset.Id);
 AdminEditorTests.Run(owner, model, model.Selected!.Entry.Id, firstPreset.Id, () => daemon.LastAdminWrite);
 shellForAdmins.ExitPresetScope(); Layout();
