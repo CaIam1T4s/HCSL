@@ -36,7 +36,8 @@ internal static class AdminGroupEditor
         Permissions.FirstOrDefault(permission => permission.Flag == flag).Label ?? "自定义权限";
 
 
-    internal static async Task<AdminGroupMutation?> ShowAsync(Visual owner, AdminGroupInfo? group)
+    internal static async Task<AdminGroupMutation?> ShowAsync(Visual owner, AdminGroupInfo? group,
+        bool matchzyEnabled = false)
     {
         var name = new Input
         {
@@ -51,8 +52,10 @@ internal static class AdminGroupEditor
             PlaceholderText = "0–1000"
         };
         var selected = new HashSet<string>(group?.Flags ?? [], StringComparer.Ordinal);
-        var permissionLeaves = Permissions.Select(item => new PermissionRow(item.Flag, item.Label, item.Category))
-            .Concat(selected.Where(flag => !Permissions.Any(item => item.Flag == flag))
+        var availablePermissions = (matchzyEnabled ? Permissions : Permissions.Where(item => item.Flag != "@custom/prac")).ToArray();
+        // Keep already assigned flags editable even when their plugin is no longer enabled; show them as custom flags.
+        var permissionLeaves = availablePermissions.Select(item => new PermissionRow(item.Flag, item.Label, item.Category))
+            .Concat(selected.Where(flag => !availablePermissions.Any(item => item.Flag == flag))
                 .Select(flag => new PermissionRow(flag, "自定义权限", "自定义权限"))).ToArray();
         var permissionRows = permissionLeaves.GroupBy(row => row.Category, StringComparer.Ordinal)
             .Select(group => new PermissionRow("category:" + group.Key, group.Key, group.Key, true)

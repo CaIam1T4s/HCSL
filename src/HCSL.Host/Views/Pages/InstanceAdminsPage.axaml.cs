@@ -336,7 +336,10 @@ public partial class InstanceAdminsPage : UserControl
         operating = true; Update(); RenderGroups();
         try
         {
-            var mutation = await AdminGroupEditor.ShowAsync(this, group);
+            var pluginState = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id, PackageMetadataOnly: true));
+            var matchzyEnabled = pluginState.Selected.Any(plugin =>
+                plugin.Id.Equals("matchzy", StringComparison.OrdinalIgnoreCase) && plugin.Enabled);
+            var mutation = await AdminGroupEditor.ShowAsync(this, group, matchzyEnabled);
             if (mutation is null) return;
             var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
                 GroupMutations: [mutation], ExpectedGroupsHash: current.GroupsHash));
