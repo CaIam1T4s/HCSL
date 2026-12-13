@@ -1,7 +1,5 @@
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
 using HCSL.Core;
@@ -31,7 +29,6 @@ internal static class AdminGroupEditor
         public string Label { get; } = label;
         public string Category { get; } = category;
         public bool IsCategory { get; } = isCategory;
-        public bool IsChecked { get; set; }
         public PermissionRow[] Children { get; set; } = [];
     }
 
@@ -57,18 +54,18 @@ internal static class AdminGroupEditor
         var permissionLeaves = Permissions.Select(item => new PermissionRow(item.Flag, item.Label, item.Category))
             .Concat(selected.Where(flag => !Permissions.Any(item => item.Flag == flag))
                 .Select(flag => new PermissionRow(flag, "自定义权限", "自定义权限"))).ToArray();
-        foreach (var row in permissionLeaves) row.IsChecked = selected.Contains(row.Key);
         var permissionRows = permissionLeaves.GroupBy(row => row.Category, StringComparer.Ordinal)
             .Select(group => new PermissionRow("category:" + group.Key, group.Key, group.Key, true)
             { Children = group.ToArray() }).ToArray();
         var permissionTable = new TreeTable
         {
-            Name = "PermissionChoices", Caption = "权限清单", IsSelectable = false, Height = 300,
+            Name = "PermissionChoices", Caption = "权限清单", IsSelectable = true, Height = 300,
             ItemsSource = permissionRows, EmptyMessage = "没有可用的权限",
             ChildrenSelector = item => ((PermissionRow)item).Children,
             KeySelector = item => ((PermissionRow)item).Key,
             RowLabelSelector = item => ((PermissionRow)item).Label,
-            ExpandedKeys = permissionRows.Select(row => (object)row.Key).ToArray()
+            ExpandedKeys = permissionRows.Select(row => (object)row.Key).ToArray(),
+            SelectedKeys = selected.Select(flag => (object)flag).ToArray()
         };
         permissionTable.Columns.Add(new TreeTableColumn
         {
@@ -79,19 +76,6 @@ internal static class AdminGroupEditor
         {
             Header = "标识", Width = new GridLength(1, GridUnitType.Star), IsSortable = false,
             ValueSelector = item => ((PermissionRow)item).IsCategory ? "" : ((PermissionRow)item).Key
-        });
-        permissionTable.Columns.Add(new TreeTableColumn
-        {
-            Header = "选择", Width = new GridLength(72), IsSortable = false,
-            CellTemplate = new FuncDataTemplate<PermissionRow>((row, _) =>
-            {
-                var checkbox = new Checkbox { HorizontalAlignment = HorizontalAlignment.Center,
-                    IsVisible = !row!.IsCategory };
-                AutomationProperties.SetName(checkbox, row.Label);
-                checkbox.Bind(Checkbox.IsCheckedProperty, new Binding { Source = row,
-                    Path = nameof(PermissionRow.IsChecked), Mode = BindingMode.TwoWay });
-                return checkbox;
-            })
         });
         var permissions = new Field { Label = "权限", Content = permissionTable };
         var form = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
@@ -133,7 +117,8 @@ internal static class AdminGroupEditor
                 { immunity.ErrorMessage = "请输入 0 到 1000 之间的整数，或留空。"; immunity.Focus(); return; }
                 immunityValue = parsed;
             }
-            var flags = permissionLeaves.Where(row => row.IsChecked).Select(row => row.Key).ToArray();
+            var selectedKeys = permissionTable.SelectedKeys?.ToHashSet() ?? [];
+            var flags = permissionLeaves.Where(row => selectedKeys.Contains(row.Key)).Select(row => row.Key).ToArray();
             try { AdminRules.Flags(flags); }
             catch (InstanceException error) { validation.ErrorMessage = error.Message; return; }
             dialog.Close(new AdminGroupMutation(AdminGroupMutationKind.Upsert, normalized, flags, immunityValue, group?.Name));
