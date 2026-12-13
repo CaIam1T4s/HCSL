@@ -104,6 +104,16 @@ internal static class AdminEditorTests
         static string Key(object row) => (string)row.GetType().GetProperty("Key")!.GetValue(row)!;
         static string Label(object row) => (string)row.GetType().GetProperty("Label")!.GetValue(row)!;
 
+        Check(!HCSL.Host.Views.Pages.InstanceAdminsPage.IsMatchzyEnabled(
+                [new PluginSelectionInfo("matchzy", "MatchZy", "1.0", false, true),
+                 new PluginSelectionInfo("other-plugin", "Other", "1.0", true, true)]),
+            "A disabled MatchZy package must not expose the named permission.");
+        Check(HCSL.Host.Views.Pages.InstanceAdminsPage.IsMatchzyEnabled(
+                [new PluginSelectionInfo("matchzy", "MatchZy", "1.0", true, true)])
+            && HCSL.Host.Views.Pages.InstanceAdminsPage.IsMatchzyEnabled(
+                [new PluginSelectionInfo("MATCHZY", "MatchZy", "1.0", true, true)]),
+            "An enabled MatchZy selection, regardless of ID casing, must expose the named permission.");
+
         var enabled = AdminGroupEditor.ShowAsync(owner, new AdminGroupInfo("#hcsl/enabled", [], null), matchzyEnabled: true);
         var enabledRows = Leaves(Find<TreeTable>(owner, "PermissionChoices"));
         Check(enabledRows.Any(row => Key(row) == "@custom/prac" && Label(row).StartsWith("MatchZy", StringComparison.Ordinal)),

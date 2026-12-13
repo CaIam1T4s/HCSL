@@ -337,8 +337,7 @@ public partial class InstanceAdminsPage : UserControl
         try
         {
             var pluginState = await model.PluginsAsync(new(PluginAction.List, instance.Id, preset.Id, PackageMetadataOnly: true));
-            var matchzyEnabled = pluginState.Selected.Any(plugin =>
-                plugin.Id.Equals("matchzy", StringComparison.OrdinalIgnoreCase) && plugin.Enabled);
+            var matchzyEnabled = IsMatchzyEnabled(pluginState.Selected);
             var mutation = await AdminGroupEditor.ShowAsync(this, group, matchzyEnabled);
             if (mutation is null) return;
             var result = await model.ApplyAdminAsync(new(AdminAction.Apply, instance.Id, preset.Id, current.Hash,
@@ -350,6 +349,9 @@ public partial class InstanceAdminsPage : UserControl
         catch (Exception error) { Error(group is null ? "创建权限组失败" : "保存权限组失败", error.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
+
+    internal static bool IsMatchzyEnabled(IEnumerable<PluginSelectionInfo> selections) => selections.Any(plugin =>
+        plugin.Id.Equals("matchzy", StringComparison.OrdinalIgnoreCase) && plugin.Enabled);
 
     private async Task<bool?> ConfirmRemoveGroupAsync(AdminGroupInfo group,
         Guid instanceId, Guid presetId, HostServerController model)
