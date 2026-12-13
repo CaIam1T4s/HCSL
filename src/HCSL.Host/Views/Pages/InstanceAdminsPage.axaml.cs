@@ -36,7 +36,6 @@ public partial class InstanceAdminsPage : UserControl
         AddAction.Icon = Lucide.Geometry(LucideIconKind.Plus);
         RefreshAction.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
         GroupsAction.Icon = Lucide.Geometry(LucideIconKind.Shield);
-        ReloadAction.Icon = Lucide.Geometry(LucideIconKind.RefreshCw);
         DataContextChanged += (_, _) => Subscribe();
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
@@ -137,7 +136,6 @@ public partial class InstanceAdminsPage : UserControl
         AddAction.IsDisabled = !ready || snapshot?.Writable != true;
         RefreshAction.IsDisabled = operating || !m.Server.Connected;
         GroupsAction.IsDisabled = operating || snapshot?.Writable != true;
-        ReloadAction.IsDisabled = operating || !m.CanEditAdmins;
     }
 
     private string? selectedGroup;
@@ -228,26 +226,6 @@ public partial class InstanceAdminsPage : UserControl
         operating = true; Update();
         try { await owner.ManageAdminGroupsAsync(model, instance, preset); }
         catch (IOException error) { Error("无法读取权限组", error.Message); }
-        finally { operating = false; loaded = false; Update(); await LoadAsync(); }
-    }
-
-    private async void Reload(object? sender, RoutedEventArgs e)
-    {
-        if (operating || Model is not { } m || m.Selected?.Entry.Definition is not { } definition) return;
-        if (ScopedPreset(definition) is not { } preset) return;
-        operating = true;
-        Update();
-        try
-        {
-            var result = await m.ReloadAdminsAsync(definition.Id, preset.Id);
-            var detail = result.Reload ?? result.Code;
-            if (detail.Contains("not running", StringComparison.OrdinalIgnoreCase))
-                Owner?.ShowInstanceNotification("尚未重载权限", "服务器未运行，请启动服务器后再重载。", ToastKind.Info);
-            else if (detail.Contains("restart", StringComparison.OrdinalIgnoreCase))
-                Owner?.ShowInstanceNotification("该框架需要重启", "请重启服务器以重新读取权限。", ToastKind.Info);
-            else Owner?.ShowInstanceNotification("已重载权限", detail, ToastKind.Success);
-        }
-        catch (IOException error) { Error("重载未完成", error.Message); }
         finally { operating = false; loaded = false; Update(); await LoadAsync(); }
     }
 

@@ -870,8 +870,8 @@ var adminAdd = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("AddA
 var adminRefresh = adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("RefreshAction")!;
 Check(adminToolbar.DefaultExpandedItem == adminAdd && adminAdd.Label == "添加管理员" && adminRefresh.Label == "刷新"
       && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("GroupsAction")!.Label == "权限组"
-      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("ReloadAction")!.Label == "重载权限",
-    "The admin toolbar must reveal clear labels for its related actions.");
+      && adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("ReloadAction") is null,
+    "The admin toolbar must reveal clear labels and omit the redundant manual reload action.");
 Check(adminsPage.FindControl<TextBlock>("SourceText") is null,
     "The framework source line between the filter toolbar and table must be removed.");
 var toolbarFields = adminsPage.FindControl<TKCode.Arc.FilterToolbar>("Filters")!.Fields.OfType<FilterField>().ToArray();

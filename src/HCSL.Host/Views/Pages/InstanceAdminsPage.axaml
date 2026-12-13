@@ -15,7 +15,6 @@
               <arc:ExpandingButtonGroupItem x:Name="AddAction" Label="添加管理员" Click="AddAdmin"/>
               <arc:ExpandingButtonGroupItem x:Name="RefreshAction" Label="刷新" Click="Refresh"/>
               <arc:ExpandingButtonGroupItem x:Name="GroupsAction" Label="权限组" Click="ManageGroups"/>
-              <arc:ExpandingButtonGroupItem x:Name="ReloadAction" Label="重载权限" Click="Reload"/>
             </arc:ExpandingButtonGroup>
           </StackPanel>
         </arc:FilterToolbar.Actions>
