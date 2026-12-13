@@ -326,12 +326,13 @@ if (only is "home")
     Check(ReferenceEquals(icon, badge.Icon), "Polling must not recreate unchanged status icons.");
     maps.SelectedItem = ((ServerMapTarget[])maps.ItemsSource!)[1]; Layout();
     Click(owner, "取消");
-    WaitUntil(() => maps.SelectedItem is ServerMapTarget { Value: "de_dust2" });
+    WaitUntil(() => !WindowModalLayer.GetIsOpen(owner) && maps.SelectedItem is ServerMapTarget { Value: "de_dust2" });
     Check(model.Selected!.Entry.Presets[0].Map == "de_dust2", "Cancelling map selection must preserve startup configuration.");
     daemon.IdleForPresetTests = false;
     PumpUntil(server.RefreshAsync()); Layout();
+    var homeFeedback = home.FindControl<Alert>("Feedback")!.Content;
     Check(!model.CanMutate && instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
-        "A runtime write lock must not disable browsing configuration choices.");
+        $"A runtime write lock must not disable browsing configuration choices (modelBusy={model.Busy}, serverBusy={server.Busy}, state={server.State}, mapEnabled={maps.IsEnabled}/{maps.IsEffectivelyEnabled}, visible={maps.IsVisible}, feedback={homeFeedback}, modal={WindowModalLayer.GetIsOpen(owner)}).");
     maps.SelectedItem = ((ServerMapTarget[])maps.ItemsSource!)[1]; Layout();
     Check(model.Selected.Entry.Presets[0].Map == "de_dust2" && maps.SelectedItem is ServerMapTarget { Value: "de_dust2" }
           && home.FindControl<Alert>("Feedback")!.IsVisible && launch.IsDisabled,
