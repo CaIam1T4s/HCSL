@@ -10,13 +10,11 @@
           <arc:SettingsGroup Appearance="Plain">
             <arc:SettingsRow Header="应用主题">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-                <TextBlock Classes="muted" Text="浅色、深色与跟随系统同时适用于页面和 Arc 控件。"/>
                 <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
                   <arc:Button Content="跟随系统" Classes.selected="{Binding IsSystemTheme}" Command="{Binding SetThemeCommand}" CommandParameter="跟随系统" Variant="Secondary"/>
                   <arc:Button Content="浅色" Classes.selected="{Binding IsLightTheme}" Command="{Binding SetThemeCommand}" CommandParameter="浅色" Variant="Secondary"/>
                   <arc:Button Content="深色" Classes.selected="{Binding IsDarkTheme}" Command="{Binding SetThemeCommand}" CommandParameter="深色" Variant="Secondary"/>
                 </StackPanel>
-                <TextBlock Classes="muted" Text="主题偏好仅在当前会话生效。"/>
               </StackPanel>
             </arc:SettingsRow>
           </arc:SettingsGroup>
@@ -29,7 +27,6 @@
           <arc:SettingsGroup Appearance="Plain">
             <arc:SettingsRow Header="背景图片">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-                <TextBlock Classes="muted" Text="选择本地 PNG 或 JPEG，作为标题栏、侧栏和主页面的统一背景。未选择图片时使用随主题变化的默认渐变；自定义图片仅本次会话生效。"/>
                 <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
                   <arc:Button Content="选择图片" Click="ChooseBackground" Variant="Secondary"/>
                   <arc:Button Content="恢复默认" Click="ResetBackground" Variant="Secondary"/>
@@ -39,11 +36,8 @@
             </arc:SettingsRow>
             <arc:SettingsRow Header="背景显示强度">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-                <TextBlock Text="{Binding BackgroundOpacityLabel}" Classes="muted" HorizontalAlignment="Right"/>
-                <arc:Slider Minimum="0" Maximum="100" Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}"
+                <arc:Slider x:Name="BackgroundOpacitySlider" Minimum="0" Maximum="100" Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}"
                             AutomationProperties.Name="背景显示强度，百分比"/>
-                <TextBlock Classes="muted" Text="0% 为主题底色，100% 为完整背景。这不是窗口透明度，不会透出桌面。设置仅本次会话生效。"
-                           FontSize="{arc:ArcDesignTokenResource TypeXS}"/>
               </StackPanel>
             </arc:SettingsRow>
           </arc:SettingsGroup>
@@ -56,18 +50,14 @@
           <arc:SettingsGroup Appearance="Plain">
             <arc:SettingsRow Header="着色不透明度">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-                <TextBlock Text="{Binding SidebarTintLabel}" Classes="muted" HorizontalAlignment="Right"/>
-                <arc:Slider Minimum="0" Maximum="100" Value="{Binding SidebarTintPercent, Mode=TwoWay}"
+                <arc:Slider x:Name="SidebarTintSlider" Minimum="0" Maximum="100" Value="{Binding SidebarTintPercent, Mode=TwoWay}"
                             AutomationProperties.Name="标题栏与侧栏着色不透明度，百分比"/>
               </StackPanel>
             </arc:SettingsRow>
             <arc:SettingsRow Header="模糊强度">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-                <TextBlock Text="{Binding SidebarBlurLabel}" Classes="muted" HorizontalAlignment="Right"/>
-                <arc:Slider Minimum="0" Maximum="32" Value="{Binding SidebarBlurRadius, Mode=TwoWay}"
+                <arc:Slider x:Name="SidebarBlurSlider" Minimum="0" Maximum="32" Value="{Binding SidebarBlurRadius, Mode=TwoWay}"
                             AutomationProperties.Name="标题栏与侧栏模糊半径"/>
-                <TextBlock Classes="muted" FontSize="{arc:ArcDesignTokenResource TypeXS}"
-                           Text="使用 Arc 磨砂玻璃，仅处理应用内背景，文字与图标保持清晰。照片背景更容易看出模糊；着色 100% 时遮住背景，显示强度 0% 时只有纯色，模糊差异不明显。"/>
               </StackPanel>
             </arc:SettingsRow>
           </arc:SettingsGroup>
@@ -99,7 +89,6 @@
             </arc:SettingsRow>
           </arc:SettingsGroup>
           <TextBlock Classes="subheading" Text="启动基线（部署校验记录）"/>
-          <TextBlock Text="用于部署前核对当前内容库中的服务端文件。校验记录异常不会改变服务端的安装状态。" Classes="muted" TextWrapping="Wrap"/>
           <TextBlock Text="{Binding Baseline.StatusText}" Classes="muted" TextWrapping="Wrap"/>
           <WrapPanel>
             <arc:Button Content="检查状态" Click="CheckBaseline" IsEnabled="{Binding Baseline.CanRefresh}" Variant="Ghost"/>
