@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Layout;
 using HCSL.Core;
 using TKCode.Arc;
@@ -74,7 +73,7 @@ internal static class AdminGroupEditor
         permissionTable.Columns.Add(new TreeTableColumn
         {
             Header = "权限", Width = new GridLength(1, GridUnitType.Star), IsSortable = false,
-            Binding = new Binding(nameof(PermissionRow.Label))
+            ValueSelector = item => ((PermissionRow)item).Label
         });
         permissionTable.Columns.Add(new TreeTableColumn
         {
