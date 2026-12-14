@@ -9,9 +9,26 @@ $ErrorActionPreference = 'Stop'
 if (!$IsWindows) { throw 'Inno Setup compilation requires Windows.' }
 $Compiler = (Get-Command $Compiler -ErrorAction Stop).Source
 $requiredCompilerVersion = '6.5.4'
-$compilerVersion = (Get-Item -LiteralPath $Compiler).VersionInfo.ProductVersion
+$compilerVersion = $null
+$uninstallPaths = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Inno Setup 6_is1'
+)
+foreach ($path in $uninstallPaths) {
+    $displayVersion = (Get-ItemProperty -LiteralPath $path -Name DisplayVersion -ErrorAction SilentlyContinue).DisplayVersion
+    if ($displayVersion -match '^\d+\.\d+\.\d+(?:\.\d+)?$') {
+        $compilerVersion = $displayVersion
+        break
+    }
+}
+if (!$compilerVersion) {
+    $fileVersion = (Get-Item -LiteralPath $Compiler).VersionInfo.ProductVersion
+    if ($fileVersion -match '^\d+\.\d+\.\d+(?:\.\d+)?$' -and $fileVersion -ne '0.0.0.0') {
+        $compilerVersion = $fileVersion
+    }
+}
 if ($compilerVersion -notmatch "^$([regex]::Escape($requiredCompilerVersion))(?:\.|$)") {
-    throw "Inno Setup $requiredCompilerVersion is required; found '$compilerVersion'."
+    throw "Inno Setup $requiredCompilerVersion is required; found '$($compilerVersion ?? 'unknown')'."
 }
 $version = ([xml](Get-Content -Raw (Join-Path $PSScriptRoot '../Directory.Build.props'))).Project.PropertyGroup.Version
 if ($version -notmatch '^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$') { throw 'Invalid package version.' }
