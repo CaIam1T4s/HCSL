@@ -11,7 +11,11 @@ if (args is ["--only", "shared-vpk-generation"]) { WindowsSharedVpkTests.Run(); 
 #if DEBUG
 if (args is ["--only", "client-runtime-stage"])
 {
-    if (!OperatingSystem.IsWindows()) return 0;
+    if (!OperatingSystem.IsWindows())
+    {
+        Console.WriteLine("SKIP: Windows client runtime staging test requires Windows.");
+        return 0;
+    }
     var fixture = Path.Combine(Path.GetTempPath(), "hcsl-client-stage-" + Guid.NewGuid().ToString("N"));
     var game = Path.Combine(fixture, "steam", "game");
     var exe = Path.Combine(game, "bin", "win64", "cs2.exe");

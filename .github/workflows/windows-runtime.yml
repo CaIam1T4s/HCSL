@@ -20,8 +20,12 @@ jobs:
           dotnet-version: 10.0.x
       - name: Restore server tests
         run: dotnet restore tests/HCSL.ServerTests/HCSL.ServerTests.csproj
+      - name: Restore Windows deployment tests
+        run: dotnet restore tests/HCSL.DeploymentTests/HCSL.DeploymentTests.csproj
       - name: Build daemon and server tests
         run: dotnet build tests/HCSL.ServerTests/HCSL.ServerTests.csproj --no-restore -v:q
+      - name: Build Windows deployment tests
+        run: dotnet build tests/HCSL.DeploymentTests/HCSL.DeploymentTests.csproj --no-restore -v:q
       - name: Run independent Windows sections and summarize
         run: dotnet run --file build/TestSummary.cs -- windows
       - name: Upload Windows test logs

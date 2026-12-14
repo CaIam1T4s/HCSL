@@ -17,6 +17,9 @@ if (args[0] == "windows")
 {
     runs.Add(("HCSL.ServerTests", "windows-runtime"));
     runs.Add(("HCSL.ServerTests", "frameworks"));
+    runs.Add(("HCSL.DeploymentTests", "client-plugins"));
+    runs.Add(("HCSL.DeploymentTests", "shared-vpk-generation"));
+    runs.Add(("HCSL.DeploymentTests", "client-runtime-stage"));
 }
 else
 {
@@ -40,7 +43,7 @@ else
 }
 
 if (runs.Count == 0) return 2;
-var results = new List<(string Name, int Exit, TimeSpan Duration, string Log, bool Skipped)>();
+var results = new List<(string Name, int Exit, TimeSpan Duration, string Log, bool HasPass, bool HasSkip)>();
 foreach (var (project, section) in runs)
 {
     var name = section is null ? project : $"{project}.{section}";
@@ -75,16 +78,23 @@ foreach (var (project, section) in runs)
     {
         Console.Error.WriteLine($"{name}: {e.Message}");
     }
-    var skipped = exit == 0 && section == "windows-runtime" && !OperatingSystem.IsWindows();
-    results.Add((name, exit, clock.Elapsed, log, skipped));
+    var lines = File.Exists(log) ? File.ReadAllLines(log) : [];
+    var hasPass = lines.Any(line => line.StartsWith("PASS", StringComparison.Ordinal));
+    var hasSkip = lines.Any(line => line.StartsWith("SKIP", StringComparison.Ordinal));
+    results.Add((name, exit, clock.Elapsed, log, hasPass, hasSkip));
     if (exit != 0 && File.Exists(log))
-        foreach (var line in File.ReadLines(log).TakeLast(12)) Console.Error.WriteLine(line);
+        foreach (var line in lines.TakeLast(12)) Console.Error.WriteLine(line);
 }
 
 Console.WriteLine("=== Summary ===");
 foreach (var result in results)
-    Console.WriteLine($"{(result.Skipped ? "SKIP" : result.Exit == 0 ? "PASS" : "FAIL")}  {result.Name}  exit={result.Exit}  {result.Duration.TotalSeconds:F1}s  {result.Log}");
+{
+    var status = result.Exit != 0 ? "FAIL" : result.HasSkip && result.HasPass ? "PARTIAL" : result.HasSkip ? "SKIP" : "PASS";
+    Console.WriteLine($"{status}  {result.Name}  exit={result.Exit}  {result.Duration.TotalSeconds:F1}s  {result.Log}");
+}
 var failures = results.Count(result => result.Exit != 0);
-var skips = results.Count(result => result.Skipped);
-Console.WriteLine($"{results.Count - failures - skips} passed, {failures} failed, {skips} skipped");
+var skips = results.Count(result => result.Exit == 0 && result.HasSkip && !result.HasPass);
+var partial = results.Count(result => result.Exit == 0 && result.HasSkip && result.HasPass);
+var passed = results.Count(result => result.Exit == 0 && !result.HasSkip);
+Console.WriteLine($"{passed} passed, {partial} partial (some checks skipped), {failures} failed, {skips} skipped");
 return failures == 0 ? 0 : 1;
