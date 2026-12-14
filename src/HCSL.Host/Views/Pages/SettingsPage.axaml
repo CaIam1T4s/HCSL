@@ -20,20 +20,32 @@
             <TextBlock x:Name="BackgroundStatus" Classes="muted" IsVisible="False" VerticalAlignment="Center"/>
           </StackPanel>
         </arc:SettingsRow>
-        <arc:SettingsRow Header="背景显示强度">
-          <arc:Slider x:Name="BackgroundOpacitySlider" Width="280" Minimum="0" Maximum="100"
-                      Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}"
-                      AutomationProperties.Name="背景显示强度，百分比"/>
+        <arc:SettingsRow Header="背景显示强度（%）">
+          <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
+            <arc:Slider x:Name="BackgroundOpacitySlider" Width="280" HorizontalAlignment="Left" IsValueVisible="False"
+                        Minimum="0" Maximum="100" Value="{Binding BackgroundOpacityPercent, Mode=TwoWay}"
+                        AutomationProperties.Name="背景显示强度，百分比"/>
+            <TextBlock Text="{Binding BackgroundOpacityLabel}" MinWidth="{arc:ArcDesignTokenResource Space12}"
+                       VerticalAlignment="Center" HorizontalAlignment="Right"/>
+          </StackPanel>
         </arc:SettingsRow>
-        <arc:SettingsRow Header="着色不透明度">
-          <arc:Slider x:Name="SidebarTintSlider" Width="280" Minimum="0" Maximum="100"
-                      Value="{Binding SidebarTintPercent, Mode=TwoWay}"
-                      AutomationProperties.Name="标题栏与侧栏着色不透明度，百分比"/>
+        <arc:SettingsRow Header="着色不透明度（%）">
+          <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
+            <arc:Slider x:Name="SidebarTintSlider" Width="280" HorizontalAlignment="Left" IsValueVisible="False"
+                        Minimum="0" Maximum="100" Value="{Binding SidebarTintPercent, Mode=TwoWay}"
+                        AutomationProperties.Name="标题栏与侧栏着色不透明度，百分比"/>
+            <TextBlock Text="{Binding SidebarTintLabel}" MinWidth="{arc:ArcDesignTokenResource Space12}"
+                       VerticalAlignment="Center" HorizontalAlignment="Right"/>
+          </StackPanel>
         </arc:SettingsRow>
-        <arc:SettingsRow Header="模糊强度">
-          <arc:Slider x:Name="SidebarBlurSlider" Width="280" Minimum="0" Maximum="32"
-                      Value="{Binding SidebarBlurRadius, Mode=TwoWay}"
-                      AutomationProperties.Name="标题栏与侧栏模糊半径"/>
+        <arc:SettingsRow Header="模糊强度（px）">
+          <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
+            <arc:Slider x:Name="SidebarBlurSlider" Width="280" HorizontalAlignment="Left" IsValueVisible="False"
+                        Minimum="0" Maximum="32" Value="{Binding SidebarBlurRadius, Mode=TwoWay}"
+                        AutomationProperties.Name="标题栏与侧栏模糊半径"/>
+            <TextBlock Text="{Binding SidebarBlurLabel}" MinWidth="{arc:ArcDesignTokenResource Space12}"
+                       VerticalAlignment="Center" HorizontalAlignment="Right"/>
+          </StackPanel>
         </arc:SettingsRow>
       </arc:SettingsGroup>
 
@@ -84,9 +96,9 @@
               <TextBlock Text="{Binding Baseline.StatusText}" Classes="muted" TextWrapping="Wrap"/>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
                 <arc:Button Content="检查状态" Click="CheckBaseline" IsEnabled="{Binding Baseline.CanRefresh}"
-                            Variant="Ghost" Size="Small"/>
+                            Variant="Ghost" Size="Small" Height="{arc:ArcDesignTokenResource ControlSizeSM}" MinHeight="0"/>
                 <arc:Button Content="校验并重建" Click="RebuildBaseline" IsEnabled="{Binding Baseline.CanRefresh}"
-                            Variant="Secondary" Size="Small"/>
+                            Variant="Secondary" Size="Small" Height="{arc:ArcDesignTokenResource ControlSizeSM}" MinHeight="0"/>
               </StackPanel>
             </StackPanel>
           </arc:SettingsRow>

@@ -9,15 +9,9 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
-        BackgroundOpacitySlider.ValueFormatter = FormatPercent;
-        SidebarTintSlider.ValueFormatter = FormatPercent;
-        SidebarBlurSlider.ValueFormatter = FormatPixels;
     }
 
     public ScrollViewer ContentScrollViewer => SettingsScrollViewer;
-
-    private static string FormatPercent(double value) => $"{value:0}%";
-    private static string FormatPixels(double value) => $"{value:0} px";
 
     public void ShowDownloadSettings() => DownloadSettingsSection.BringIntoView();
     private HCSL.Host.ViewModels.ShellViewModel? Model => DataContext as HCSL.Host.ViewModels.ShellViewModel;

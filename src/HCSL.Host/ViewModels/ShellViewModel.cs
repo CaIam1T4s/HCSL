@@ -229,10 +229,11 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 100);
             if (_backgroundOpacityPercent == clamped) return;
             _backgroundOpacityPercent = clamped;
-            Notify(); Notify(nameof(BackgroundOpacity));
+            Notify(); Notify(nameof(BackgroundOpacity)); Notify(nameof(BackgroundOpacityLabel));
         }
     }
     public double BackgroundOpacity => BackgroundOpacityPercent / 100;
+    public string BackgroundOpacityLabel => $"{BackgroundOpacityPercent:0}%";
     private double _sidebarTintPercent = 72;
     public double SidebarTintPercent
     {
@@ -243,10 +244,11 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 100);
             if (_sidebarTintPercent == clamped) return;
             _sidebarTintPercent = clamped;
-            Notify(); Notify(nameof(SidebarTintOpacity));
+            Notify(); Notify(nameof(SidebarTintOpacity)); Notify(nameof(SidebarTintLabel));
         }
     }
     public double SidebarTintOpacity => SidebarTintPercent / 100;
+    public string SidebarTintLabel => $"{SidebarTintPercent:0}%";
 
     private double _sidebarBlurRadius = 18;
     public double SidebarBlurRadius
@@ -258,9 +260,10 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 32);
             if (_sidebarBlurRadius == clamped) return;
             _sidebarBlurRadius = clamped;
-            Notify();
+            Notify(); Notify(nameof(SidebarBlurLabel));
         }
     }
+    public string SidebarBlurLabel => $"{SidebarBlurRadius:0} px";
     public string VersionLabel => ProductVersion.Display;
     public bool DownloadsBlocked { get; set; }
     public ICommand NavigateCommand { get; }
