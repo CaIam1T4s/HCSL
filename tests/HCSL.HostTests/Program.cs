@@ -18,6 +18,7 @@ using HCSL.UI.Shared.Styles.Themes;
 using HCSL.UI.Shared.Controls;
 using System.Text.Json;
 using TKCode.Arc;
+using TKCode.Arc.Motion;
 
 // Real Arc templates, fake IPC only: no desktop, Steam, files, daemon or CS2 process.
 var only = ParseOnly(args);
@@ -89,11 +90,31 @@ if (only is null or "settings")
     foreach (var size in new[] { new Size(1280, 800), new Size(900, 600) })
     {
         owner.Width = size.Width; owner.Height = size.Height; Layout();
+        var pageOrigin = page.TranslatePoint(default, scroll)!.Value;
         var libraryInput = page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!;
-        var inputOrigin = libraryInput.TranslatePoint(default, scroll)!.Value;
-        Check(inputOrigin.X >= 0 && inputOrigin.X + libraryInput.Bounds.Width <= scroll.Viewport.Width,
-            $"The content library path input is clipped at {size}: x={inputOrigin.X}, width={libraryInput.Bounds.Width}, viewport={scroll.Viewport.Width}.");
-        foreach (var key in new[] { "appearance", "downloads", "maintenance", "about", "maintenance" })
+        var executableInput = page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")!;
+        var loginInput = page.FindControl<TKCode.Arc.Input>("LoginTimeoutInput")!;
+        var installInput = page.FindControl<TKCode.Arc.Input>("InstallTimeoutInput")!;
+        foreach (var input in new Control[] { libraryInput, executableInput, loginInput, installInput })
+        {
+            var inputOrigin = input.TranslatePoint(default, scroll)!.Value;
+            Check(inputOrigin.X >= 0 && inputOrigin.X + input.Bounds.Width <= pageOrigin.X + scroll.Viewport.Width,
+                $"Settings input is clipped at {size}: x={inputOrigin.X}, width={input.Bounds.Width}, viewport={scroll.Viewport.Width}.");
+        }
+        var inputRight = new[] { "LibraryRootInput", "ExecutablePathInput", "LoginTimeoutInput", "InstallTimeoutInput" }
+            .Select(name => page.FindControl<TKCode.Arc.Input>(name)!.TranslatePoint(default, scroll)!.Value.X +
+                            page.FindControl<TKCode.Arc.Input>(name)!.Bounds.Width).ToArray();
+        var settingRight = new[] { "LibraryRootInput", "ExecutablePathInput", "LoginTimeoutInput", "InstallTimeoutInput" }
+            .Select(name => page.FindControl<TKCode.Arc.Input>(name)!.FindAncestorOfType<SettingsRow>()!)
+            .Select(row => row.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "PART_ContentPresenter" && ReferenceEquals(presenter.TemplatedParent, row)))
+            .Select(presenter => presenter.TranslatePoint(default, scroll)!.Value.X + presenter.Bounds.Width).ToArray();
+        Check(settingRight.All(right => Math.Abs(right - settingRight[0]) < 0.5),
+            $"Setting controls must align right: {string.Join(",", settingRight)} (input bounds {string.Join(",", inputRight)}).");
+        var themeRight = page.FindControl<SegmentedControl>("ThemeSelector")!.TranslatePoint(default, scroll)!.Value.X +
+                         page.FindControl<SegmentedControl>("ThemeSelector")!.Bounds.Width;
+        Check(Math.Abs(themeRight - settingRight[0]) < 0.5,
+            $"All setting controls must align right: theme={themeRight}, inputs={settingRight[0]}.");
+        foreach (var key in new[] { "appearance", "downloads", "about", "downloads" })
         {
             sidebar.RaiseEvent(new SidebarItemInvokedEventArgs(Sidebar.ItemInvokedEvent,
                 sidebar.Sections.SelectMany(section => section.Items).Single(item => item.Key == key)));
@@ -102,7 +123,7 @@ if (only is null or "settings")
             Check(page.ActiveSection == key && sidebar.SelectedKey == key,
                 $"Settings target {key} lost its selection at {size}: {page.ActiveSection}/{sidebar.SelectedKey}.");
             var headingName = key switch { "appearance" => "AppearanceHeading", "downloads" => "DownloadsHeading",
-                "maintenance" => "MaintenanceHeading", _ => "AboutHeading" };
+                _ => "AboutHeading" };
             var heading = page.FindControl<TextBlock>(headingName)!;
             var headingY = heading.TranslatePoint(default, scroll)!.Value.Y;
             Check(headingY >= 0 && headingY < scroll.Viewport.Height,
@@ -113,6 +134,49 @@ if (only is null or "settings")
         owner.OpenDownloadSettings(); Layout();
         Check(sidebar.SelectedKey == "downloads", "Download recovery must link to download settings.");
     }
+    var originalTint = shell.SidebarTintPercent;
+    var originalBlur = shell.SidebarBlurRadius;
+    var originalLibrary = steam.LibraryRoot;
+    var originalExecutable = steam.ExecutablePath;
+    var originalLoginTimeout = steam.TimeoutSeconds;
+    var originalInstallTimeout = steam.InstallTimeoutSeconds;
+    if (!steam.Connected) PumpUntil(steam.ConnectAsync());
+    var defaultLibrary = steam.LibraryRoot;
+    steam.LibraryRoot = "/custom-library";
+    steam.ExecutablePath = "/custom-steamcmd";
+    steam.TimeoutSeconds = "42";
+    steam.InstallTimeoutSeconds = "43";
+    foreach (var key in new[] { "library", "executable", "login-timeout", "install-timeout" })
+    {
+        page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key))
+            .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Layout();
+    }
+    Check(steam.LibraryRoot == defaultLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
+        "Download resets must restore the daemon library, managed SteamCMD and individual timeout defaults.");
+    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset"))
+        .All(button => button.GetVisualDescendants().OfType<TKCode.Arc.Icons.Lucide.LucideIcon>().Any(icon => icon.Kind == TKCode.Arc.Icons.Lucide.LucideIconKind.Undo2)),
+        "Every reset must use the Lucide undo-2 icon.");
+    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse")) == 3,
+        "Wallpaper, library and executable must each offer an icon-only picker.");
+    steam.LibraryRoot = originalLibrary; steam.ExecutablePath = originalExecutable;
+    steam.TimeoutSeconds = originalLoginTimeout; steam.InstallTimeoutSeconds = originalInstallTimeout;
+    shell.BackgroundOpacityPercent = 81;
+    shell.SidebarTintPercent = 55;
+    shell.SidebarBlurRadius = 12;
+    Layout();
+    var opacityReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "opacity"));
+    opacityReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    Check(shell.BackgroundOpacityPercent == 100 && shell.SidebarTintPercent == 55 && shell.SidebarBlurRadius == 12,
+        "Resetting wallpaper strength must leave other appearance settings unchanged.");
+    var tintReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "tint"));
+    tintReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    Check(shell.SidebarTintPercent == 72 && shell.SidebarBlurRadius == 12,
+        "Resetting tint must leave blur unchanged.");
+    var blurReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "blur"));
+    blurReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    Check(shell.SidebarBlurRadius == 18, "Blur reset failed.");
+    shell.SidebarTintPercent = originalTint; shell.SidebarBlurRadius = originalBlur;
     shell.NavigateCommand.Execute("downloads"); Layout();
     shell.NavigateCommand.Execute("settings"); Layout();
     Click(owner, "返回上一页"); Layout();
@@ -1160,8 +1224,12 @@ if (only is "frameworks") return 0;
 
 if (only is null or "baseline")
 {
-    // The baseline lives on the settings page now; the downloads page only links to it after a failed refresh.
-    ((ShellViewModel)owner.DataContext!).NavigateCommand.Execute("settings"); Layout();
+    // Repair actions live in the collapsed download recovery group, outside ordinary settings.
+    ((ShellViewModel)owner.DataContext!).NavigateCommand.Execute("downloads"); Layout();
+    var recoveryPage = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.DownloadsPage>().Single();
+    var recovery = recoveryPage.FindControl<Accordion>("RecoveryAccordion")!;
+    Check(recovery.ExpandedIndex == -1, "Download repairs must be collapsed by default.");
+    recovery.ExpandedIndex = 0; ArcMotion.SetLevel(recovery, ArcMotionLevel.Off); Layout();
     baseline.RefreshStatusAsync().GetAwaiter().GetResult();
     Layout();
     var refreshButton = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
@@ -1238,7 +1306,7 @@ if (only is null or "errors")
     {
         ("HCSL-DEPLOY-INSTALL-STATE", "安装记录缺少有效版本"),
         ("HCSL-DEPLOY-VALIDATION-INTERRUPTED", "服务端校验未完成"),
-        ("HCSL-DEPLOY-BASELINE", "「设置 → 启动基线」")
+        ("HCSL-DEPLOY-BASELINE", "「下载中心 → 故障修复」")
     })
     {
         daemon.StartFailureCode = code;

@@ -24,7 +24,7 @@
   <ItemGroup><ProjectReference Include="../HCSL.Infrastructure/HCSL.Infrastructure.csproj" /><ProjectReference Include="../HCSL.Frontend/HCSL.Frontend.csproj" /><ProjectReference Include="../HCSL.UI.Shared/HCSL.UI.Shared.csproj" /></ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="HCSL.HostTests" />
-    <LucideIcon Include="PackageOpen;LoaderCircle;Rocket;CircleCheckBig;Clock;CircleAlert;TriangleAlert;Pause;ArrowLeft;RotateCw;Play;EllipsisVertical;ScrollText;Settings;PencilLine;Trash;FolderSync;FolderOpen;Plus;ArrowUp;ArrowDown;Info;CircleSmall;Send;ChevronUp;ChevronDown;CaseSensitive;Palette" />
+    <LucideIcon Include="PackageOpen;LoaderCircle;Rocket;CircleCheckBig;Clock;CircleAlert;TriangleAlert;Pause;ArrowLeft;RotateCw;Play;EllipsisVertical;ScrollText;Settings;PencilLine;Trash;FolderSync;FolderOpen;Plus;ArrowUp;ArrowDown;Info;CircleSmall;Send;ChevronUp;ChevronDown;CaseSensitive;Palette;Undo2;ImagePlus" />
   </ItemGroup>
   <Import Project="../../build/DaemonPayload.targets" />
 </Project>

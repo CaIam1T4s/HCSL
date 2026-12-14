@@ -19,6 +19,8 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     private int requestInFlight;
     private bool disposed, connected, connectionUnknown, english, connecting;
     private string settings = "", data = "", library = "", executable = "", account = "", timeout = "600", installTimeout = "21600", error = "";
+    private string defaultLibrary = "";
+    public void ResetLibraryRoot() { if (CanEdit && defaultLibrary.Length > 0) LibraryRoot = defaultLibrary; }
     private bool bootstrap = true;
     public event PropertyChangedEventHandler? PropertyChanged;
     public string SettingsRoot { get => settings; set => Set(ref settings, value); }
@@ -111,6 +113,7 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
                 connectionUnknown = false;
                 if (response.Defaults is { } defaults)
                 {
+                    defaultLibrary = defaults.LibraryRoot;
                     if (settings.Length == 0) settings = defaults.SettingsRoot;
                     if (data.Length == 0) data = defaults.DataRoot;
                     if (library.Length == 0) library = defaults.LibraryRoot;

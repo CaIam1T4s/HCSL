@@ -36,7 +36,6 @@
               <arc:SidebarSection Header="设置">
                 <arc:SidebarItem Key="appearance" Label="外观"/>
                 <arc:SidebarItem Key="downloads" Label="下载" Icon="{x:Static arc:ArcIcons.Download}"/>
-                <arc:SidebarItem Key="maintenance" Label="维护" Icon="{x:Static arc:ArcIcons.Settings}"/>
                 <arc:SidebarItem Key="about" Label="关于"/>
               </arc:SidebarSection>
             </arc:Sidebar>

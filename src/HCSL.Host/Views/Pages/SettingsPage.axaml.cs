@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using HCSL.Host.ViewModels;
 
 namespace HCSL.Host.Views.Pages;
 
@@ -15,9 +16,9 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
-        sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading),
-            ("maintenance", MaintenanceHeading), ("about", AboutHeading)];
+        sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
         SettingsScrollViewer.ScrollChanged += (_, _) => RefreshNavigation();
+
     }
 
     public void RefreshNavigation()
@@ -64,21 +65,54 @@ public partial class SettingsPage : UserControl
     }
 
     public void ShowDownloadSettings() => ShowSection("downloads");
-    private HCSL.Host.ViewModels.ShellViewModel? Model => DataContext as HCSL.Host.ViewModels.ShellViewModel;
-    private async void RecoverDownload(object? sender, RoutedEventArgs e)
+    private ShellViewModel? Model => DataContext as ShellViewModel;
+
+    private void ResetSetting(object? sender, RoutedEventArgs e)
     {
-        if (Model is { } model && model.SteamCmd.CanStart) await model.SteamCmd.RecoverAsync();
+        if (Model is not { } model || (sender as TKCode.Arc.Button)?.Tag is not string key) return;
+        if (key is "library" or "executable" or "login-timeout" or "install-timeout" && !model.SteamCmd.CanEdit) return;
+        switch (key)
+        {
+            case "theme": model.SelectedTheme = "跟随系统"; break;
+            case "opacity": model.BackgroundOpacityPercent = 100; break;
+            case "tint": model.SidebarTintPercent = 72; break;
+            case "blur": model.SidebarBlurRadius = 18; break;
+            case "library": model.SteamCmd.ResetLibraryRoot(); break;
+            case "executable": model.SteamCmd.ExecutablePath = ""; break;
+            case "login-timeout": model.SteamCmd.TimeoutSeconds = "600"; break;
+            case "install-timeout": model.SteamCmd.InstallTimeoutSeconds = "21600"; break;
+        }
     }
-    private async void CheckBaseline(object? sender, RoutedEventArgs e)
+
+    private async void ChooseLibrary(object? sender, RoutedEventArgs e)
     {
-        if (Model is { } model && model.Baseline.CanRefresh) await model.Baseline.RefreshStatusAsync();
+        if (TopLevel.GetTopLevel(this) is not MainWindow window || Model is not { SteamCmd.CanEdit: true } model) return;
+        try
+        {
+            var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+                { Title = "选择内容库文件夹", AllowMultiple = false });
+            if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path && model.SteamCmd.CanEdit)
+                model.SteamCmd.LibraryRoot = path;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        { window.ShowInstanceNotification("无法选择文件夹", error.Message); }
     }
-    private async void RebuildBaseline(object? sender, RoutedEventArgs e)
+
+    private async void ChooseExecutable(object? sender, RoutedEventArgs e)
     {
-        if (Model is not { } model || !model.Baseline.CanRefresh || TopLevel.GetTopLevel(this) is not MainWindow owner) return;
-        if (await owner.ChooseAsync("重建启动基线", "将重新校验当前内容库中的服务端文件并重建部署校验记录。不会启动服务器。", "取消", "校验并重建") != 1) return;
-        await model.Baseline.RefreshBaselineAsync();
-        await owner.ChooseAsync("启动基线", model.Baseline.StatusText, "返回");
+        if (TopLevel.GetTopLevel(this) is not MainWindow window || Model is not { SteamCmd.CanEdit: true } model) return;
+        try
+        {
+            var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "选择 SteamCMD 可执行文件", AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("SteamCMD") { Patterns = ["*.exe", "steamcmd", "steamcmd.sh"] }]
+            });
+            if (files.FirstOrDefault()?.TryGetLocalPath() is { } path && model.SteamCmd.CanEdit)
+                model.SteamCmd.ExecutablePath = path;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        { window.ShowInstanceNotification("无法选择 SteamCMD", error.Message); }
     }
 
     private async void ChooseBackground(object? sender, RoutedEventArgs e)

@@ -68,6 +68,24 @@
     <Setter Property="ToolTip.ServiceEnabled" Value="False"/>
     <Setter Property="controls:CaptionGlyph.SuppressToolTip" Value="True"/>
   </Style>
+  <Style Selector="arc|Button.setting-reset">
+    <Setter Property="Variant" Value="Ghost"/>
+    <Setter Property="Size" Value="Small"/>
+    <Setter Property="Width" Value="{arc:ArcDesignTokenResource Space5}"/>
+    <Setter Property="Height" Value="{arc:ArcDesignTokenResource Space5}"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="arc|Button.setting-browse">
+    <Setter Property="Variant" Value="Secondary"/>
+    <Setter Property="Size" Value="Small"/>
+    <Setter Property="Width" Value="{arc:ArcDesignTokenResource ControlSizeSM}"/>
+    <Setter Property="Height" Value="{arc:ArcDesignTokenResource ControlSizeSM}"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
   <Style Selector="arc|Button.circle-back">
     <Setter Property="Width" Value="24"/>
     <Setter Property="Height" Value="24"/>
