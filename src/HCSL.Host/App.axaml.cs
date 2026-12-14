@@ -66,7 +66,13 @@ public partial class App : Avalonia.Application
                     }
                 };
             else
-                desktop.MainWindow.Opened += (_, _) => { _ = steamCmd.ConnectAsync(); _ = servers.InitializeAsync(); _ = baseline.RefreshStatusAsync(); };
+                desktop.MainWindow.Opened += async (_, _) =>
+                {
+                    var connection = steamCmd.ConnectAsync();
+                    var serverInitialization = servers.InitializeAsync();
+                    await Task.WhenAll(connection, serverInitialization);
+                    if (steamCmd.Connected) await baseline.RefreshStatusAsync();
+                };
         }
         base.OnFrameworkInitializationCompleted();
     }

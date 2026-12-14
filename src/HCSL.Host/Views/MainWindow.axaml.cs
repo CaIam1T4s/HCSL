@@ -62,6 +62,8 @@ public partial class MainWindow : ArcWindow
         }, RoutingStrategies.Tunnel);
         MainSidebar.SizeChanged += (_, _) => UpdateChrome();
         DataContextChanged += (_, _) => SetChromeModel(DataContext as ShellViewModel);
+        SettingsToc.Target = SettingsPageView.ContentScrollViewer;
+        SettingsToc.Refresh();
         Closed += (_, _) => { windowClosed = true; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ResetBackground(); };
         Closing += OnClosing;
         KeyDown += (_, e) =>

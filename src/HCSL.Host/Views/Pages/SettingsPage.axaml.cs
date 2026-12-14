@@ -14,6 +14,8 @@ public partial class SettingsPage : UserControl
         SidebarBlurSlider.ValueFormatter = FormatPixels;
     }
 
+    public ScrollViewer ContentScrollViewer => SettingsScrollViewer;
+
     private static string FormatPercent(double value) => $"{value:0}%";
     private static string FormatPixels(double value) => $"{value:0} px";
 
@@ -50,10 +52,12 @@ public partial class SettingsPage : UserControl
             await using var stream = await files[0].OpenReadAsync();
             window.SetBackground(stream);
             BackgroundStatus.Text = $"当前背景：{files[0].Name}（本次会话）";
+            BackgroundStatus.IsVisible = true;
         }
         catch (Exception)
         {
             BackgroundStatus.Text = "无法读取图片，请选择有效的 PNG 或 JPEG 文件。";
+            BackgroundStatus.IsVisible = true;
         }
     }
 
@@ -61,5 +65,6 @@ public partial class SettingsPage : UserControl
     {
         if (TopLevel.GetTopLevel(this) is MainWindow window) window.ResetBackground();
         BackgroundStatus.Text = "";
+        BackgroundStatus.IsVisible = false;
     }
 }

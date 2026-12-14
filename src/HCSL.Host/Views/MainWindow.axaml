@@ -25,8 +25,16 @@
       <Grid ZIndex="1">
           <Border Classes="sidebar">
             <Panel>
+            <arc:TocProgress x:Name="SettingsToc" IsVisible="{Binding IsSettings}" DisplayMode="List"
+                             ShowsPercent="False" ActivationRatio="0.1"
+                             ScrollMargin="{arc:ArcDesignTokenResource Space6}"
+                             Margin="{DynamicResource PanelPadding}" VerticalAlignment="Top">
+              <arc:TocProgress.Labels>
+                <arc:TocProgressLabels Title="设置" Current="当前位置" Read="已浏览" CompactIdle="设置目录"/>
+              </arc:TocProgress.Labels>
+            </arc:TocProgress>
             <arc:Sidebar x:Name="MainSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
-                         IsCollapseButtonVisible="False" IsFilterVisible="False" IsVisible="{Binding !IsInstance}"
+                         IsCollapseButtonVisible="False" IsFilterVisible="False"
                          Background="Transparent" Label="主导航"
                          SelectedKey="{Binding SelectedPage.Id, Mode=OneWay}" ItemInvoked="SidebarItemInvoked">
               <arc:Sidebar.Header>

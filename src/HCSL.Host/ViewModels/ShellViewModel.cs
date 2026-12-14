@@ -265,6 +265,15 @@ public sealed class ShellViewModel : ObservableObject
     public bool DownloadsBlocked { get; set; }
     public ICommand NavigateCommand { get; }
 
+    private NavigationItem? settingsReturnPage;
+
+    public void ExitSettings()
+    {
+        if (!IsSettings || DownloadsBlocked) return;
+        SelectedPage = settingsReturnPage ?? Pages[0];
+        settingsReturnPage = null;
+    }
+
     public ShellViewModel(IThemeService themeService, SteamCmdController steamCmd, HostServerController servers, BaselineController baseline)
     {
         SteamCmd = steamCmd;
@@ -275,6 +284,12 @@ public sealed class ShellViewModel : ObservableObject
         NavigateCommand = new RelayCommand(value =>
         {
             if (DownloadsBlocked || value is not string id || Pages.FirstOrDefault(page => page.Id == id) is not { } page) return;
+            if (id == "settings")
+            {
+                if (!IsSettings) settingsReturnPage = SelectedPage;
+                SelectedPage = page;
+                return;
+            }
             if (id == "instance") { EnterInstanceScope(); return; }
             returnPageId = null;
             if (id == "home" && StartupInstanceId is { } startup &&

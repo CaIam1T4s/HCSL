@@ -97,6 +97,7 @@ public partial class MainWindow
     private void LeaveInstanceScope(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not ShellViewModel shell) return;
+        if (shell.IsSettings) { shell.ExitSettings(); return; }
         if (shell.IsInstances) { shell.NavigateCommand.Execute("home"); return; }
         if (shell.IsPresetScope) { shell.ExitPresetScope(); return; }
         shell.ExitInstanceScope();
@@ -149,8 +150,12 @@ public partial class MainWindow
     private void ShellPageChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ShellViewModel.IsInstance) or nameof(ShellViewModel.IsPresetScope)
-            or nameof(ShellViewModel.ManagedPresetName))
-            Dispatcher.UIThread.Post(UpdateShellStatus);
+            or nameof(ShellViewModel.IsSettings) or nameof(ShellViewModel.ManagedPresetName))
+            Dispatcher.UIThread.Post(() =>
+            {
+                UpdateShellStatus();
+                if (shellModel?.IsSettings == true) SettingsToc.Refresh();
+            });
     }
 
     /// <summary>Link state changes are transient results, so they use the 3-second toast stack.</summary>
@@ -172,13 +177,14 @@ public partial class MainWindow
         var inScope = scopedName is { Length: > 0 };
         var browsingLibraries = shell?.IsInstances == true;
         UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
-        ScopeBackButton.IsVisible = inScope || browsingLibraries;
-        ScopeTitleText.IsVisible = inScope || browsingLibraries;
-        ScopeTitleText.Text = browsingLibraries ? "实例列表" : !inScope ? ""
+        var settings = shell?.IsSettings == true;
+        ScopeBackButton.IsVisible = inScope || browsingLibraries || settings;
+        ScopeTitleText.IsVisible = inScope || browsingLibraries || settings;
+        ScopeTitleText.Text = settings ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
-        if (ShellTitleBar.Title != (inScope || browsingLibraries ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries ? "" : BaseTitle;
-        var hideIcon = inScope || browsingLibraries;
+        if (ShellTitleBar.Title != (inScope || browsingLibraries || settings ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries || settings ? "" : BaseTitle;
+        var hideIcon = inScope || browsingLibraries || settings;
         if (hideIcon != (ShellTitleBar.Icon is null))
             ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;

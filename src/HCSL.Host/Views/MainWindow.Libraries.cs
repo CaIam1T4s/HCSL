@@ -19,7 +19,7 @@ public partial class MainWindow
     private void UpdateLibraryScope(bool visible, bool instanceScope)
     {
         LibrarySidebar.IsVisible = visible;
-        MainSidebar.IsVisible = !visible && !instanceScope;
+        MainSidebar.IsVisible = !visible && !instanceScope && DataContext is not HCSL.Host.ViewModels.ShellViewModel { IsSettings: true };
         DefaultInstancesPage.IsVisible = visible;
         if (visible && !libraryButtonsReady) RebuildLibraryButtons();
     }
