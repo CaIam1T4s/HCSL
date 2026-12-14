@@ -26,8 +26,14 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     public string LibraryRoot { get => library; set { if (library == value) return; contentStatus = null; Set(ref library, value); Notify(); } }
     public string ExecutablePath { get => executable; set => Set(ref executable, value); }
     public string AccountName { get => account; set => Set(ref account, value); }
-    public string TimeoutSeconds { get => timeout; set => Set(ref timeout, value); }
-    public string InstallTimeoutSeconds { get => installTimeout; set => Set(ref installTimeout, value); }
+    public string TimeoutSeconds { get => timeout; set { Set(ref timeout, value); PropertyChanged?.Invoke(this, new(nameof(TimeoutError))); } }
+    public string InstallTimeoutSeconds { get => installTimeout; set { Set(ref installTimeout, value); PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutError))); } }
+    public string? TimeoutError => int.TryParse(timeout, out var seconds) && seconds is >= 1 and <= 3600
+        ? null : T("请输入 1–3600 之间的整数。", "Enter a whole number from 1 to 3600.");
+    public string? InstallTimeoutError => int.TryParse(installTimeout, out var seconds) && seconds is >= 1 and <= 86400
+        ? null : T("请输入 1–86400 之间的整数。", "Enter a whole number from 1 to 86400.");
+    public bool HasError => error.Length != 0;
+    public string ErrorText => error;
     public string ServerDirectory => string.IsNullOrWhiteSpace(library) ? "" : Path.Combine(library, "server");
     public double ProgressPercent => snapshot?.Percent ?? 0;
     public bool ProgressIndeterminate => snapshot?.Percent is null;
@@ -147,16 +153,18 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     private Task OptionsRequestAsync(RequestKind kind)
     {
         if (!CanStart) return Task.CompletedTask;
-        if (!int.TryParse(timeout, out var seconds) || seconds is < 1 or > 3600)
+        if (TimeoutError is { } timeoutError)
         {
-            Post(() => { error = T("超时须为 1..3600 秒。", "Timeout must be 1..3600 seconds."); Notify(); }, generation);
+            Post(() => { error = timeoutError; Notify(); }, generation);
             return Task.CompletedTask;
         }
-        if (!int.TryParse(installTimeout, out var installSeconds) || installSeconds is < 1 or > 86400)
+        if (InstallTimeoutError is { } installTimeoutError)
         {
-            Post(() => { error = T("安装超时须为 1..86400 秒。", "Installation timeout must be 1..86400 seconds."); Notify(); }, generation);
+            Post(() => { error = installTimeoutError; Notify(); }, generation);
             return Task.CompletedTask;
         }
+        var seconds = int.Parse(timeout);
+        var installSeconds = int.Parse(installTimeout);
         var options = new ProbeOptions(new(settings, data, library), Empty(executable), bootstrap, Empty(account), seconds, installSeconds);
         return SendActionAsync(Request(kind, options));
     }

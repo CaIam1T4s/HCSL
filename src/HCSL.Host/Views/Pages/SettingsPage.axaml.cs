@@ -42,7 +42,7 @@ public partial class SettingsPage : UserControl
         {
             var files = await window.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
-                Title = "选择首页背景", AllowMultiple = false,
+                Title = "选择窗口背景", AllowMultiple = false,
                 FileTypeFilter = [new FilePickerFileType("背景图片")
                 { Patterns = ["*.png", "*.jpg", "*.jpeg"], MimeTypes = ["image/png", "image/jpeg"] }]
             });

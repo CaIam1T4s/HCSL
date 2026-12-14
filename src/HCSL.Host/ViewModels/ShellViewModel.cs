@@ -261,11 +261,9 @@ public sealed class ShellViewModel : ObservableObject
             Notify();
         }
     }
-    public IReadOnlyList<string> Themes { get; } = ["跟随系统", "浅色", "深色"];
     public string VersionLabel => ProductVersion.Display;
     public bool DownloadsBlocked { get; set; }
     public ICommand NavigateCommand { get; }
-    public ICommand SetThemeCommand { get; }
 
     public ShellViewModel(IThemeService themeService, SteamCmdController steamCmd, HostServerController servers, BaselineController baseline)
     {
@@ -274,7 +272,6 @@ public sealed class ShellViewModel : ObservableObject
         Baseline = baseline;
         _selectedPage = Pages[0];
         _selectedPage.IsSelected = true;
-        SetThemeCommand = new RelayCommand(value => { if (value is string theme) SelectedTheme = theme; });
         NavigateCommand = new RelayCommand(value =>
         {
             if (DownloadsBlocked || value is not string id || Pages.FirstOrDefault(page => page.Id == id) is not { } page) return;
@@ -326,9 +323,6 @@ public sealed class ShellViewModel : ObservableObject
     public bool IsInstance => SelectedPage.Id == "instance";
     public bool IsInstances => SelectedPage.Id == "instances";
     public bool IsDownloads => SelectedPage.Id == "downloads";
-    public bool IsSystemTheme => SelectedTheme == "跟随系统";
-    public bool IsLightTheme => SelectedTheme == "浅色";
-    public bool IsDarkTheme => SelectedTheme == "深色";
     public string SelectedTheme
     {
         get => _selectedTheme;
@@ -342,7 +336,7 @@ public sealed class ShellViewModel : ObservableObject
                 "深色" => ThemePreference.Dark,
                 _ => ThemePreference.System
             });
-            Notify(); Notify(nameof(IsSystemTheme)); Notify(nameof(IsLightTheme)); Notify(nameof(IsDarkTheme));
+            Notify();
         }
     }
 }
