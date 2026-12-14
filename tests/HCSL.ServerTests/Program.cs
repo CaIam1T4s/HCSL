@@ -150,7 +150,7 @@ if (args is ["--fixture-daemon", var fixture, var endpoint])
     using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx => { ctx.Cancel = true; stop.Cancel(); });
     await using var steam = new SteamCmdOperations(new NoSteam());
     await using var servers = new ServerOperations(Service(fixture));
-    await new LocalDaemonServer(endpoint, steam, TimeSpan.FromSeconds(1), servers).RunAsync(stop.Token); return 0;
+    await new LocalDaemonServer(endpoint, steam, TimeSpan.FromSeconds(10), servers).RunAsync(stop.Token); return 0;
 }
 var root = Path.Combine(Path.GetTempPath(), "hcsl-server-tests-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
 var oldState = Environment.GetEnvironmentVariable("XDG_STATE_HOME"); Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "state"));
@@ -219,7 +219,13 @@ async Task Until(Func<Task<bool>> predicate, string label, int seconds = 35)
 {
     var timer = Stopwatch.StartNew();
     while (timer.Elapsed.TotalSeconds < seconds)
-    { try { if (await predicate()) return; } catch (Exception e) when (e is IOException or OperationCanceledException) { } await Task.Delay(100); }
+    {
+        try { if (await predicate()) return; }
+        catch (Exception e) when (e is IOException or OperationCanceledException) { }
+        if (children.LastOrDefault() is { HasExited: true } exited)
+            throw new Exception($"Daemon fixture exited before {label}; exit={exited.ExitCode}.");
+        await Task.Delay(100);
+    }
     throw new Exception("Timed out: " + label + " " + System.Text.Json.JsonSerializer.Serialize(observed));
 }
 async Task Test(string name, Func<Task> action) { await action(); Console.WriteLine("PASS " + name); passed++; }
@@ -418,7 +424,7 @@ try
     });
     await Test("idle exit resumes only after process cleanup", async () =>
     {
-        await daemon.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); Check(daemon.ExitCode == 0, "idle exit failed");
+        await daemon.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)); Check(daemon.ExitCode == 0, "idle exit failed");
         daemon = StartDaemon(); await Until(async () => (await Status()).State == ServerState.Idle, "replacement daemon");
     });
     await Test("console is admitted while the map is still loading", async () =>

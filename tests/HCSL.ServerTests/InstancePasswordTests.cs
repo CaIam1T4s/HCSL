@@ -57,9 +57,9 @@ public static class InstancePasswordTests
                 catch (InstanceException e) when (e.Code == "HCSL-INSTANCE-PASSWORD") { }
                 Check(InstancePasswordConfig.Read(instance) == "test pass?#% 世界", "invalid request changed secret");
             }
-            using (var lease = new LocalWorkspaceManager().Acquire(workspace))
+            using (LocalWorkspaceManager.AcquireInstanceUnderIndex(workspace.DataRoot, id))
             {
-                try { store.Execute(workspace, new(InstanceAction.SetPassword, id, Revision: entry.Definition!.Revision, Password: "blocked")); throw new Exception("mutation ignored live workspace lease"); }
+                try { store.Execute(workspace, new(InstanceAction.SetPassword, id, Revision: entry.Definition!.Revision, Password: "blocked")); throw new Exception("mutation ignored live instance lease"); }
                 catch (WorkspaceException e) when (e.Code == "HCSL-LOCK") { }
                 Check(store.Execute(workspace, new(InstanceAction.List)).Instances.Single().HasPassword, "locked status unavailable");
             }
