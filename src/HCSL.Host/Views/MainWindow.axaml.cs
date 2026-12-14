@@ -62,8 +62,8 @@ public partial class MainWindow : ArcWindow
         }, RoutingStrategies.Tunnel);
         MainSidebar.SizeChanged += (_, _) => UpdateChrome();
         DataContextChanged += (_, _) => SetChromeModel(DataContext as ShellViewModel);
-        SettingsToc.Target = SettingsPageView.ContentScrollViewer;
-        SettingsToc.Refresh();
+        SettingsPageView.ActiveSectionChanged += key => SettingsSidebar.SelectedKey = key;
+        SettingsPageView.RefreshNavigation();
         Closed += (_, _) => { windowClosed = true; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ResetBackground(); };
         Closing += OnClosing;
         KeyDown += (_, e) =>
@@ -214,6 +214,11 @@ public partial class MainWindow : ArcWindow
     {
         if (DataContext is ShellViewModel shell && e.Item.Key is { } route)
             shell.NavigateCommand.Execute(route);
+    }
+
+    private void SettingsSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
+    {
+        if (e.Item.Key is { } key) SettingsPageView.ShowSection(key);
     }
 
     internal Task OpenFrameworkDownloadsAsync(string frameworkId, Guid instanceId, Guid presetId, string? presetVersion)

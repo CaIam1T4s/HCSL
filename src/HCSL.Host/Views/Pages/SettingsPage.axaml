@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.Pages.SettingsPage" x:DataType="vm:ShellViewModel">
   <ScrollViewer x:Name="SettingsScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-    <StackPanel MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthLG}" HorizontalAlignment="Stretch"
+    <StackPanel x:Name="SettingsContent" MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthLG}" HorizontalAlignment="Stretch"
                 Margin="{DynamicResource PanelPadding}" Spacing="{arc:ArcDesignTokenResource Space8}">
 
-      <TextBlock Classes="subheading" Text="外观" arc:TocProgress.Heading="外观"/>
+      <TextBlock x:Name="AppearanceHeading" Classes="subheading" Text="外观"/>
       <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Stretch">
         <arc:SettingsRow Header="应用主题">
           <arc:SegmentedControl x:Name="ThemeSelector" SelectedValue="{Binding SelectedTheme, Mode=TwoWay}"
@@ -50,14 +50,14 @@
       </arc:SettingsGroup>
 
       <StackPanel x:Name="DownloadSettingsSection" Spacing="{arc:ArcDesignTokenResource Space3}">
-        <TextBlock Classes="subheading" Text="下载" arc:TocProgress.Heading="下载"/>
+        <TextBlock x:Name="DownloadsHeading" Classes="subheading" Text="下载"/>
         <TextBlock Text="{Binding SteamCmd.ConnectionText}" Classes="muted"/>
         <arc:Alert x:Name="DownloadError" Title="操作未完成" Tone="Danger" IsOpen="{Binding SteamCmd.HasError, Mode=OneWay}"
                    IsDismissible="False" Content="{Binding SteamCmd.ErrorText}"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Stretch">
           <arc:SettingsRow Header="内容库" IsEnabled="{Binding SteamCmd.CanEdit}">
             <controls:ElevatedSurface HorizontalAlignment="Stretch">
-              <arc:Input Label="内容库" IsLabelVisible="False" HorizontalAlignment="Stretch" Text="{Binding SteamCmd.LibraryRoot, Mode=TwoWay}"/>
+              <arc:Input x:Name="LibraryRootInput" Label="内容库" IsLabelVisible="False" HorizontalAlignment="Stretch" Text="{Binding SteamCmd.LibraryRoot, Mode=TwoWay}"/>
             </controls:ElevatedSurface>
           </arc:SettingsRow>
           <arc:SettingsRow Header="SteamCMD 路径" IsEnabled="{Binding SteamCmd.CanEdit}">
@@ -89,7 +89,7 @@
       </StackPanel>
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
-        <TextBlock Classes="subheading" Text="维护" arc:TocProgress.Heading="维护"/>
+        <TextBlock x:Name="MaintenanceHeading" Classes="subheading" Text="维护"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Stretch">
           <arc:SettingsRow Header="部署校验记录">
             <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
@@ -106,7 +106,7 @@
       </StackPanel>
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
-        <TextBlock Classes="subheading" Text="关于" arc:TocProgress.Heading="关于"/>
+        <TextBlock x:Name="AboutHeading" Classes="subheading" Text="关于"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Stretch">
           <arc:SettingsRow Header="版本">
             <TextBlock Text="{Binding VersionLabel}" AutomationProperties.Name="当前版本"/>

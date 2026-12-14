@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -6,14 +7,63 @@ namespace HCSL.Host.Views.Pages;
 
 public partial class SettingsPage : UserControl
 {
+    private readonly (string Key, Control Heading)[] sections;
+    private (string Key, double Offset)? navigationTarget;
+    public string ActiveSection { get; private set; } = "appearance";
+    public event Action<string>? ActiveSectionChanged;
+
     public SettingsPage()
     {
         InitializeComponent();
+        sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading),
+            ("maintenance", MaintenanceHeading), ("about", AboutHeading)];
+        SettingsScrollViewer.ScrollChanged += (_, _) => RefreshNavigation();
     }
 
-    public ScrollViewer ContentScrollViewer => SettingsScrollViewer;
+    public void RefreshNavigation()
+    {
+        if (SettingsScrollViewer.Viewport.Height <= 0) return;
+        // A short final section shares the bottom offset with the section above it.
+        if (navigationTarget is { } target && Math.Abs(SettingsScrollViewer.Offset.Y - target.Offset) < 0.5)
+        {
+            SetActiveSection(target.Key);
+            return;
+        }
+        navigationTarget = null;
+        var maxOffset = Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height);
+        var active = SettingsScrollViewer.Offset.Y >= maxOffset - 0.5
+            ? sections[^1].Key
+            : sections[0].Key;
+        if (SettingsScrollViewer.Offset.Y < maxOffset - 0.5)
+        {
+            foreach (var section in sections)
+            {
+                if (section.Heading.TranslatePoint(default, SettingsContent) is not { } position ||
+                    position.Y > SettingsScrollViewer.Offset.Y + 0.5) continue;
+                active = section.Key;
+            }
+        }
+        SetActiveSection(active);
+    }
 
-    public void ShowDownloadSettings() => DownloadSettingsSection.BringIntoView();
+    private void SetActiveSection(string key)
+    {
+        if (key == ActiveSection) return;
+        ActiveSection = key;
+        ActiveSectionChanged?.Invoke(key);
+    }
+
+    public void ShowSection(string key)
+    {
+        var section = sections.FirstOrDefault(section => section.Key == key);
+        if (section.Heading is not { } heading || heading.TranslatePoint(default, SettingsContent) is not { } position) return;
+        var offset = Math.Min(position.Y, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
+        navigationTarget = (section.Key, offset);
+        SettingsScrollViewer.Offset = new Vector(0, offset);
+        SetActiveSection(section.Key);
+    }
+
+    public void ShowDownloadSettings() => ShowSection("downloads");
     private HCSL.Host.ViewModels.ShellViewModel? Model => DataContext as HCSL.Host.ViewModels.ShellViewModel;
     private async void RecoverDownload(object? sender, RoutedEventArgs e)
     {

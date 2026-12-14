@@ -56,6 +56,9 @@ public partial class MainWindow
         UpdateThemeText();
         UpdateShellStatus();
         // The sidebars are plain section lists; their icons are geometry, so they are resolved once here.
+        foreach (var item in SettingsSidebar.Sections.SelectMany(section => section.Items))
+            if (item.Key is "appearance" or "about")
+                item.Icon = Lucide.Geometry(item.Key == "appearance" ? LucideIconKind.Palette : LucideIconKind.Info);
         foreach (var item in InstanceSidebar.Sections.SelectMany(section => section.Items))
             item.Icon = Lucide.Geometry(item.Key switch
             {
@@ -154,7 +157,7 @@ public partial class MainWindow
             Dispatcher.UIThread.Post(() =>
             {
                 UpdateShellStatus();
-                if (shellModel?.IsSettings == true) SettingsToc.Refresh();
+                if (shellModel?.IsSettings == true) SettingsPageView.RefreshNavigation();
             });
     }
 
@@ -177,14 +180,13 @@ public partial class MainWindow
         var inScope = scopedName is { Length: > 0 };
         var browsingLibraries = shell?.IsInstances == true;
         UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
-        var settings = shell?.IsSettings == true;
-        ScopeBackButton.IsVisible = inScope || browsingLibraries || settings;
-        ScopeTitleText.IsVisible = inScope || browsingLibraries || settings;
-        ScopeTitleText.Text = settings ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
+        ScopeBackButton.IsVisible = inScope || browsingLibraries;
+        ScopeTitleText.IsVisible = inScope || browsingLibraries;
+        ScopeTitleText.Text = browsingLibraries ? "实例列表" : !inScope ? ""
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
-        if (ShellTitleBar.Title != (inScope || browsingLibraries || settings ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries || settings ? "" : BaseTitle;
-        var hideIcon = inScope || browsingLibraries || settings;
+        if (ShellTitleBar.Title != (inScope || browsingLibraries ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries ? "" : BaseTitle;
+        var hideIcon = inScope || browsingLibraries;
         if (hideIcon != (ShellTitleBar.Icon is null))
             ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;

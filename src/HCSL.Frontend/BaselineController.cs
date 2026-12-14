@@ -16,13 +16,23 @@ public sealed class BaselineController(BaselineClient client) : INotifyPropertyC
     public bool CanRefresh => !busy;
     public string Status { get => status; private set { if (status == value) return; status = value; Notify(); } }
     public string StatusText => result is null
-        ? Status
+        ? DescribeStatus(Status)
         : "安装 BuildId " + result.BuildId + " · 基线：" + (result.Source switch
         {
             "Local" => "本地" + (result.LocalBuildId is { Length: > 0 } local ? "（" + local + "）" : ""),
             "Embedded" => "内置",
             _ => "缺失，需刷新"
         });
+    private static string DescribeStatus(string value)
+    {
+        if (value.StartsWith("HCSL-BASELINE-NOT-READY:", StringComparison.Ordinal))
+            return value.Contains("No managed CS2 installation", StringComparison.Ordinal)
+                ? "尚无可用的 CS2 安装，请先在下载中心安装或修复。"
+                : "CS2 安装尚未就绪，请先在下载中心完成或修复安装。";
+        if (value.StartsWith("HCSL-BASELINE-BUSY:", StringComparison.Ordinal))
+            return "服务器或 SteamCMD 正在运行，请停止相关任务并完成恢复检查后再刷新。";
+        return value;
+    }
     public string? InstalledBuildId => result?.BuildId;
     public bool NeedsRefresh => result is { Source: "None" };
 
@@ -60,7 +70,7 @@ public sealed class BaselineController(BaselineClient client) : INotifyPropertyC
             return true;
         }
         catch (Exception e) when (e is IOException or OperationCanceledException)
-        { Status = e.Message; return false; }
+        { Status = e.Message; result = null; return false; }
         finally
         {
             Busy = false; Notify(nameof(StatusText)); Notify(nameof(NeedsRefresh)); Notify(nameof(InstalledBuildId));

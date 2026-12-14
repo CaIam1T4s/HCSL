@@ -73,6 +73,56 @@ if (only == "theme-raster")
     return 0;
 }
 Layout();
+if (only is null or "settings")
+{
+    var shell = (ShellViewModel)owner.DataContext!;
+    var page = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.SettingsPage>().Single();
+    var sidebar = owner.FindControl<Sidebar>("SettingsSidebar")!;
+    var scroll = page.FindControl<ScrollViewer>("SettingsScrollViewer")!;
+    var title = owner.FindControl<TitleBar>("ShellTitleBar")!.Title;
+    shell.NavigateCommand.Execute("settings"); Layout();
+    Check(sidebar.IsEffectivelyVisible && !owner.FindControl<Sidebar>("MainSidebar")!.IsVisible,
+        "Settings must use its own native sidebar without overlapping the main navigation.");
+    Check(owner.FindControl<TitleBar>("ShellTitleBar")!.Title == title &&
+          !owner.FindControl<TextBlock>("ScopeTitleText")!.IsVisible,
+        "Entering settings must preserve the product title.");
+    foreach (var size in new[] { new Size(1280, 800), new Size(900, 600) })
+    {
+        owner.Width = size.Width; owner.Height = size.Height; Layout();
+        var libraryInput = page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!;
+        var inputOrigin = libraryInput.TranslatePoint(default, scroll)!.Value;
+        Check(inputOrigin.X >= 0 && inputOrigin.X + libraryInput.Bounds.Width <= scroll.Viewport.Width,
+            $"The content library path input is clipped at {size}: x={inputOrigin.X}, width={libraryInput.Bounds.Width}, viewport={scroll.Viewport.Width}.");
+        foreach (var key in new[] { "appearance", "downloads", "maintenance", "about", "maintenance" })
+        {
+            sidebar.RaiseEvent(new SidebarItemInvokedEventArgs(Sidebar.ItemInvokedEvent,
+                sidebar.Sections.SelectMany(section => section.Items).Single(item => item.Key == key)));
+            Layout();
+            page.RefreshNavigation();
+            Check(page.ActiveSection == key && sidebar.SelectedKey == key,
+                $"Settings target {key} lost its selection at {size}: {page.ActiveSection}/{sidebar.SelectedKey}.");
+            var headingName = key switch { "appearance" => "AppearanceHeading", "downloads" => "DownloadsHeading",
+                "maintenance" => "MaintenanceHeading", _ => "AboutHeading" };
+            var heading = page.FindControl<TextBlock>(headingName)!;
+            var headingY = heading.TranslatePoint(default, scroll)!.Value.Y;
+            Check(headingY >= 0 && headingY < scroll.Viewport.Height,
+                $"Settings target {key} is outside the viewport at {size}: y={headingY}.");
+        }
+        scroll.Offset = default; Layout();
+        Check(sidebar.SelectedKey == "appearance", "Manual scrolling must restore appearance selection.");
+        owner.OpenDownloadSettings(); Layout();
+        Check(sidebar.SelectedKey == "downloads", "Download recovery must link to download settings.");
+    }
+    shell.NavigateCommand.Execute("downloads"); Layout();
+    shell.NavigateCommand.Execute("settings"); Layout();
+    Click(owner, "返回上一页"); Layout();
+    Check(shell.IsDownloads && !sidebar.IsEffectivelyVisible && owner.FindControl<Sidebar>("MainSidebar")!.IsVisible,
+        "Settings return must restore the previous page and main sidebar.");
+    shell.NavigateCommand.Execute("home");
+    owner.Width = 1280; owner.Height = 800; Layout();
+    Console.WriteLine("PASS gui.settings.native-sidebar-targets-scroll-title-and-return");
+    if (only is "settings") return 0;
+}
 if (only is null or "background")
 {
     var home = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.HomePage>().Single();
@@ -1142,7 +1192,19 @@ if (only is null or "baseline")
     daemon.Baseline = new("26598758", "None");
     Check(!baseline.RefreshBaselineAsync().GetAwaiter().GetResult(), "Busy refresh claimed success.");
     Check(baseline.Status.Contains("HCSL-BASELINE-BUSY", StringComparison.Ordinal), "Busy code not preserved: " + baseline.Status);
+    Check(baseline.StatusText.Contains("停止相关任务", StringComparison.Ordinal) && baseline.InstalledBuildId is null,
+        "A failed rebuild must display the failure instead of stale successful baseline data.");
     daemon.BaselineBusy = false;
+    daemon.BaselineStatusError = "No managed CS2 installation is available.";
+    PumpUntil(baseline.RefreshStatusAsync());
+    Check(baseline.Status.Contains("HCSL-BASELINE-NOT-READY", StringComparison.Ordinal) &&
+          baseline.StatusText.Contains("下载中心", StringComparison.Ordinal) &&
+          !baseline.StatusText.Contains("HCSL-", StringComparison.Ordinal),
+        "Missing installation must show a Chinese next step while preserving the diagnostic status.");
+    daemon.BaselineStatusError = "CS2 installation is not Ready; finish or repair it first.";
+    PumpUntil(baseline.RefreshStatusAsync());
+    Check(baseline.StatusText.Contains("尚未就绪", StringComparison.Ordinal), "Incomplete installation must not be reported as absent.");
+    daemon.BaselineStatusError = null;
     Console.WriteLine("PASS gui.baseline.status-refresh-confirm-and-host-code");
 if (only is "baseline") return 0;
 }
@@ -1367,6 +1429,7 @@ sealed class FakeDaemon : IDaemonClient
     public Guid? ListRunInstanceId;
     public int BaselineRefreshes;
     public bool BaselineBusy;
+    public string? BaselineStatusError;
     public BaselineResult Baseline = new("26598758", "None");
     public int CfgWrites;
     public int PoolWrites, PoolReads;
@@ -1483,6 +1546,8 @@ sealed class FakeDaemon : IDaemonClient
         if (request.Kind == RequestKind.Baseline)
         {
             var command = JsonSerializer.Deserialize<BaselineCommand>(request.BaselineJson!)!;
+            if (command.Action == BaselineAction.Status && BaselineStatusError is { } baselineError)
+                return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false, "HCSL-BASELINE-NOT-READY", baselineError));
             if (command.Action == BaselineAction.Refresh)
             {
                 if (BaselineBusy) return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, false, "HCSL-BASELINE-BUSY", "Stop the server first."));
