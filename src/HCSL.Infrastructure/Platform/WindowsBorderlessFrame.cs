@@ -6,6 +6,7 @@ namespace HCSL.Infrastructure.Platform;
 public static class WindowsBorderlessFrame
 {
     private const uint NcCalcSize = 0x0083;
+    private const uint NcHitTest = 0x0084;
     private const uint GetMinMaxInfo = 0x0024;
     private const uint NcDestroy = 0x0082;
     private const uint FrameChangedWithoutMoving = 0x0037;
@@ -41,6 +42,8 @@ public static class WindowsBorderlessFrame
 
     private static nint HandleMessage(nint window, uint message, nuint wParam, nint lParam, nuint id, nuint data)
     {
+        if (message == NcHitTest && !IsZoomed(window) && TryGetResizeHit(window, lParam, out var hit))
+            return hit;
         if (message == GetMinMaxInfo)
         {
             var result = DefSubclassProc(window, message, wParam, lParam);
@@ -66,6 +69,37 @@ public static class WindowsBorderlessFrame
         if (message == NcDestroy)
             RemoveWindowSubclass(window, FrameProc, id);
         return DefSubclassProc(window, message, wParam, lParam);
+    }
+
+    private static bool TryGetResizeHit(nint window, nint coordinates, out nint hit)
+    {
+        hit = 0;
+        if (!GetWindowRect(window, out var bounds)) return false;
+        var x = unchecked((short)((long)coordinates & 0xffff));
+        var y = unchecked((short)(((long)coordinates >> 16) & 0xffff));
+        var dpi = GetDpiForWindow(window);
+        if (dpi == 0) dpi = 96;
+        var borderX = Math.Max(1, GetSystemMetricsForDpi(32, dpi) + GetSystemMetricsForDpi(92, dpi));
+        var borderY = Math.Max(1, GetSystemMetricsForDpi(33, dpi) + GetSystemMetricsForDpi(92, dpi));
+        var left = x < bounds.Left + borderX;
+        var right = x >= bounds.Right - borderX;
+        var top = y < bounds.Top + borderY;
+        var bottom = y >= bounds.Bottom - borderY;
+        var code = (left, right, top, bottom) switch
+        {
+            (true, _, true, _) => 13,    // HTTOPLEFT
+            (_, true, true, _) => 14,    // HTTOPRIGHT
+            (true, _, _, true) => 16,    // HTBOTTOMLEFT
+            (_, true, _, true) => 17,    // HTBOTTOMRIGHT
+            (true, _, _, _) => 10,       // HTLEFT
+            (_, true, _, _) => 11,       // HTRIGHT
+            (_, _, true, _) => 12,       // HTTOP
+            (_, _, _, true) => 15,       // HTBOTTOM
+            _ => 0
+        };
+        if (code == 0) return false;
+        hit = code;
+        return true;
     }
 
     private static void ApplyMaximizedWorkArea(nint window, nint address)
@@ -103,6 +137,8 @@ public static class WindowsBorderlessFrame
     private static extern int DwmExtendFrameIntoClientArea(nint window, ref Margins margins);
     [DllImport("user32.dll")]
     private static extern bool IsZoomed(nint window);
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(nint window, out NativeRect rect);
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(nint window);
     [DllImport("user32.dll")]

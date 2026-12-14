@@ -60,6 +60,6 @@ public partial class SettingsPage : UserControl
     private void ResetBackground(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is MainWindow window) window.ResetBackground();
-        BackgroundStatus.Text = "当前使用默认背景";
+        BackgroundStatus.Text = "";
     }
 }

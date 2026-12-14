@@ -2,7 +2,6 @@
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthLG}" HorizontalAlignment="Center"
                 Margin="{DynamicResource PanelPadding}" Spacing="{arc:ArcDesignTokenResource Space6}">
-      <TextBlock Classes="muted" Text="外观、下载和服务端维护。"/>
 
       <Border Classes="panel">
         <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
@@ -30,7 +29,7 @@
                   <arc:Button Content="选择图片" Click="ChooseBackground" Variant="Secondary"/>
                   <arc:Button Content="恢复默认" Click="ResetBackground" Variant="Secondary"/>
                 </StackPanel>
-                <TextBlock x:Name="BackgroundStatus" Classes="muted" Text="当前使用默认背景"/>
+                <TextBlock x:Name="BackgroundStatus" Classes="muted"/>
               </StackPanel>
             </arc:SettingsRow>
             <arc:SettingsRow Header="背景显示强度">
@@ -117,9 +116,6 @@
           <arc:SettingsGroup Appearance="Plain">
             <arc:SettingsRow Header="版本">
               <TextBlock Text="{Binding VersionLabel}" AutomationProperties.Name="当前版本"/>
-            </arc:SettingsRow>
-            <arc:SettingsRow Header="版本状态">
-              <TextBlock Classes="muted" Text="开发预览 · 提供实例配置、SteamCMD 操作和服务端维护功能。" TextWrapping="Wrap"/>
             </arc:SettingsRow>
           </arc:SettingsGroup>
         </StackPanel>
