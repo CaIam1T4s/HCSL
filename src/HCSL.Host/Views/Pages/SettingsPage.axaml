@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.Pages.SettingsPage" x:DataType="vm:ShellViewModel">
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthLG}" HorizontalAlignment="Center"
-                Margin="{arc:ArcDesignTokenResource Space8}" Spacing="{arc:ArcDesignTokenResource Space6}">
+                Margin="{DynamicResource PanelPadding}" Spacing="{arc:ArcDesignTokenResource Space6}">
       <TextBlock Classes="muted" Text="外观、下载和服务端维护。"/>
 
       <Border Classes="panel">
