@@ -129,20 +129,15 @@ public partial class SettingsPage : UserControl
             if (files.Count == 0) return;
             await using var stream = await files[0].OpenReadAsync();
             window.SetBackground(stream);
-            BackgroundStatus.Text = $"当前背景：{files[0].Name}（本次会话）";
-            BackgroundStatus.IsVisible = true;
         }
         catch (Exception)
         {
-            BackgroundStatus.Text = "无法读取图片，请选择有效的 PNG 或 JPEG 文件。";
-            BackgroundStatus.IsVisible = true;
+            window.ShowInstanceNotification("无法读取图片", "请选择有效的 PNG 或 JPEG 文件。");
         }
     }
 
     private void ResetBackground(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is MainWindow window) window.ResetBackground();
-        BackgroundStatus.Text = "";
-        BackgroundStatus.IsVisible = false;
     }
 }

@@ -177,16 +177,18 @@ public partial class MainWindow
         // replaces the icon and title text so both stay in one place.
         var shell = DataContext as ShellViewModel;
         var scopedName = shell?.IsInstance == true ? shellServers?.Selected?.Entry.Definition?.Name : null;
+        var settingsScope = shell?.IsSettings == true;
         var inScope = scopedName is { Length: > 0 };
         var browsingLibraries = shell?.IsInstances == true;
+        var titleScope = inScope || browsingLibraries || settingsScope;
         UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
-        ScopeBackButton.IsVisible = inScope || browsingLibraries;
-        ScopeTitleText.IsVisible = inScope || browsingLibraries;
-        ScopeTitleText.Text = browsingLibraries ? "实例列表" : !inScope ? ""
+        ScopeBackButton.IsVisible = titleScope;
+        ScopeTitleText.IsVisible = titleScope;
+        ScopeTitleText.Text = settingsScope ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
-        if (ShellTitleBar.Title != (inScope || browsingLibraries ? "" : BaseTitle)) ShellTitleBar.Title = inScope || browsingLibraries ? "" : BaseTitle;
-        var hideIcon = inScope || browsingLibraries;
+        if (ShellTitleBar.Title != (titleScope ? "" : BaseTitle)) ShellTitleBar.Title = titleScope ? "" : BaseTitle;
+        var hideIcon = titleScope;
         if (hideIcon != (ShellTitleBar.Icon is null))
             ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;

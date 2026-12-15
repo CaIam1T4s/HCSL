@@ -32,7 +32,10 @@ targeted inverse change. Preserve unrelated work and do not rewrite history.
 
 Build only the affected project (`dotnet build <project> -c Debug --no-restore -v:q`) and run only the
 matching test section (`dotnet run --project tests/<suite> -c Debug --no-build -- --only <section>`).
-Use Debug for routine builds and verification. Windows client functionality must behave the same in
+Use Debug for routine builds and verification. Keep Host Debug output in
+`src/HCSL.Host/bin/Debug/net10.0` and launch the Host from that directory. Do not redirect
+Debug builds to temporary output directories; resolve output locks without stopping an active Daemon task.
+Windows client functionality must behave the same in
 Debug and Release; do not gate Windows client capabilities behind `DEBUG`.
 
 **Never run the full suite** (`./build/test-fast.sh full`) without explicit permission from the

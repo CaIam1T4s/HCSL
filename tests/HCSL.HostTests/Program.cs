@@ -84,9 +84,13 @@ if (only is null or "settings")
     shell.NavigateCommand.Execute("settings"); Layout();
     Check(sidebar.IsEffectivelyVisible && !owner.FindControl<Sidebar>("MainSidebar")!.IsVisible,
         "Settings must use its own native sidebar without overlapping the main navigation.");
-    Check(owner.FindControl<TitleBar>("ShellTitleBar")!.Title == title &&
-          !owner.FindControl<TextBlock>("ScopeTitleText")!.IsVisible,
-        "Entering settings must preserve the product title.");
+    Check(owner.FindControl<TitleBar>("ShellTitleBar")!.Title == "" &&
+          owner.FindControl<TitleBar>("ShellTitleBar")!.Icon is null &&
+          owner.FindControl<TextBlock>("ScopeTitleText") is { IsEffectivelyVisible: true, Text: "设置" } &&
+          owner.FindControl<TKCode.Arc.Button>("ScopeBackButton")!.IsEffectivelyVisible && sidebar.Header is null,
+        "Settings must share the scope title and title-bar back arrow, without a second sidebar back button.");
+    Check(page.FindControl<TextBlock>("BackgroundStatus") is null,
+        "Settings must omit the current-background description.");
     foreach (var size in new[] { new Size(1280, 800), new Size(900, 600) })
     {
         owner.Width = size.Width; owner.Height = size.Height; Layout();
@@ -179,10 +183,14 @@ if (only is null or "settings")
     shell.SidebarTintPercent = originalTint; shell.SidebarBlurRadius = originalBlur;
     shell.NavigateCommand.Execute("downloads"); Layout();
     shell.NavigateCommand.Execute("settings"); Layout();
-    Click(owner, "返回上一页"); Layout();
+    owner.FindControl<TKCode.Arc.Button>("ScopeBackButton")!
+        .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
     Check(shell.IsDownloads && !sidebar.IsEffectivelyVisible && owner.FindControl<Sidebar>("MainSidebar")!.IsVisible,
         "Settings return must restore the previous page and main sidebar.");
-    shell.NavigateCommand.Execute("home");
+    shell.NavigateCommand.Execute("home"); Layout();
+    Check(owner.FindControl<TitleBar>("ShellTitleBar")!.Title == title &&
+          !owner.FindControl<TKCode.Arc.Button>("ScopeBackButton")!.IsVisible,
+        "Returning home must restore the product title and hide the scope back arrow.");
     owner.Width = 1280; owner.Height = 800; Layout();
     Console.WriteLine("PASS gui.settings.native-sidebar-targets-scroll-title-and-return");
     if (only is "settings") return 0;

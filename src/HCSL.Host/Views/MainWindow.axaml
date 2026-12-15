@@ -7,7 +7,7 @@
                page and instance, then the live status. -->
           <arc:Button x:Name="ScopeBackButton" Classes="circle-back" Variant="Ghost" Size="Small" IsVisible="False"
                       Padding="0" Width="{arc:ArcDesignTokenResource Space6}"
-                      Height="{arc:ArcDesignTokenResource Space6}" Click="LeaveInstanceScope">
+                      Height="{arc:ArcDesignTokenResource Space6}" Click="LeaveInstanceScope" AutomationProperties.Name="返回上一页">
             <lucide:LucideIcon Kind="ArrowLeft" Width="16" Height="16"/>
           </arc:Button>
           <TextBlock x:Name="ScopeTitleText" IsVisible="False" VerticalAlignment="Center"
@@ -29,10 +29,6 @@
                          BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
                          IsCollapseButtonVisible="False" IsFilterVisible="False" Background="Transparent"
                          Label="设置导航" SelectedKey="appearance" ItemInvoked="SettingsSidebarItemInvoked">
-              <arc:Sidebar.Header>
-                <arc:Button Content="返回上一页" Click="LeaveInstanceScope" Variant="Ghost" Size="Small"
-                            HorizontalAlignment="Left" AutomationProperties.Name="返回上一页面"/>
-              </arc:Sidebar.Header>
               <arc:SidebarSection Header="设置">
                 <arc:SidebarItem Key="appearance" Label="外观"/>
                 <arc:SidebarItem Key="downloads" Label="下载" Icon="{x:Static arc:ArcIcons.Download}"/>

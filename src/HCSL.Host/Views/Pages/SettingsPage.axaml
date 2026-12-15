@@ -30,14 +30,10 @@
               </arc:Button>
             </StackPanel>
           </arc:SettingsRow.Leading>
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
-            <TextBlock x:Name="BackgroundStatus" Classes="muted" IsVisible="False" VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" MaxWidth="{arc:ArcDesignTokenResource MediaSizeXL}"/>
-            <arc:Button x:Name="BackgroundPickerButton" Grid.Column="1" Classes="setting-browse" Click="ChooseBackground"
-                        AutomationProperties.Name="选择背景图片" ToolTip.Tip="选择背景图片">
-              <lucide:LucideIcon Kind="ImagePlus"/>
-            </arc:Button>
-          </Grid>
+          <arc:Button x:Name="BackgroundPickerButton" Classes="setting-browse" Click="ChooseBackground"
+                      AutomationProperties.Name="选择背景图片" ToolTip.Tip="选择背景图片">
+            <lucide:LucideIcon Kind="ImagePlus"/>
+          </arc:Button>
         </arc:SettingsRow>
         <arc:SettingsRow>
           <arc:SettingsRow.Leading>
