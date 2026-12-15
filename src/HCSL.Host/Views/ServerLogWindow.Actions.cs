@@ -114,7 +114,6 @@ public sealed partial class ServerLogWindow
     {
         var button = new ArcButton { Variant = ButtonVariant.Ghost, Size = ControlSize.Small, Content = new LucideIcon { Kind = icon } };
         Avalonia.Automation.AutomationProperties.SetName(button, name);
-        ToolTip.SetTip(button, name);
         button.Click += (_, _) => clicked();
         return button;
     }

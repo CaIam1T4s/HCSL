@@ -43,13 +43,12 @@
                 <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
                   <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
                               Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="EditAdmin"
-                              IsVisible="{CompiledBinding CanEdit}" ToolTip.Tip="编辑管理员"
-                              AutomationProperties.Name="编辑管理员">
+                              IsVisible="{CompiledBinding CanEdit}" AutomationProperties.Name="编辑管理员">
                     <lucide:LucideIcon Kind="Pencil"/>
                   </arc:Button>
                   <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
                               Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="RemoveAdmin"
-                              ToolTip.Tip="移除管理员" AutomationProperties.Name="移除管理员">
+                              AutomationProperties.Name="移除管理员">
                     <lucide:LucideIcon Kind="Trash2"/>
                   </arc:Button>
                 </StackPanel>
@@ -75,12 +74,12 @@
                               IsVisible="{CompiledBinding CanManage}">
                     <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
                                 Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="EditGroup"
-                                ToolTip.Tip="编辑权限组" AutomationProperties.Name="编辑权限组">
+                                AutomationProperties.Name="编辑权限组">
                       <lucide:LucideIcon Kind="Pencil"/>
                     </arc:Button>
                     <arc:Button Variant="Ghost" Size="Small" Width="{arc:ArcDesignTokenResource Space6}"
                                 Height="{arc:ArcDesignTokenResource Space6}" Padding="0" Click="RemoveGroup"
-                                ToolTip.Tip="删除权限组" AutomationProperties.Name="删除权限组">
+                                AutomationProperties.Name="删除权限组">
                       <lucide:LucideIcon Kind="Trash2"/>
                     </arc:Button>
                   </StackPanel>

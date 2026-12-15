@@ -91,6 +91,42 @@ if (only is null or "settings")
         "Settings must share the scope title and title-bar back arrow, without a second sidebar back button.");
     Check(page.FindControl<TextBlock>("BackgroundStatus") is null,
         "Settings must omit the current-background description.");
+    Check(page.GetVisualDescendants().OfType<SettingsRow>().All(row => row.Bounds.Height <= 61),
+        "Settings must use compact native row insets instead of the spacious default.");
+    Check(page.FindControl<TextBlock>("AppearanceHeading") is { FontSize: > 14 and <= 20, FontWeight: var headingWeight } &&
+          headingWeight == Avalonia.Media.FontWeight.Bold,
+        "Section headings must be slightly larger and bold, not page-title sized.");
+    var nativeTooltipControls = owner.GetVisualDescendants().OfType<Control>()
+        .Where(control => control.GetValue(Avalonia.Controls.ToolTip.ServiceEnabledProperty) &&
+            Avalonia.Controls.ToolTip.GetTip(control) is not null).ToArray();
+    Check(nativeTooltipControls.Length == 0,
+        "Settings must not assign Avalonia ToolTip tips to product controls: " +
+        string.Join(", ", nativeTooltipControls.Select(control => control.GetType().Name + "#" + control.Name)));
+    foreach (var slider in page.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
+    {
+        var beforePointer = slider.Value;
+        var point = slider.TranslatePoint(new Point(slider.Bounds.Width / 2, slider.Bounds.Height / 2), owner)!.Value;
+        owner.MouseMove(point); owner.MouseDown(point, Avalonia.Input.MouseButton.Left);
+        owner.MouseMove(new Point(point.X + 35, point.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton); Layout();
+        Check(slider.Value != beforePointer, "Settings sliders must still respond to pointer interaction.");
+        var bubbles = slider.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble").ToArray();
+        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Opacity == 0),
+            "Pressing a settings slider must not paint its thumb value bubble: " +
+            string.Join(", ", bubbles.Select(bubble => $"{bubble.GetType().FullName} opacity={bubble.Opacity}")));
+        owner.MouseUp(point, Avalonia.Input.MouseButton.Left); Layout();
+        slider.Focus();
+        var beforeKey = slider.Value;
+        owner.KeyPress(Key.Right, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, ""); Layout();
+        Check(slider.Value != beforeKey, "Settings sliders must still respond to keyboard interaction.");
+        Check(bubbles.All(bubble => bubble.Opacity == 0),
+            "Keyboard editing a settings slider must not paint its thumb value bubble.");
+    }
+    shell.BackgroundOpacityPercent = 100; shell.SidebarTintPercent = 72; shell.SidebarBlurRadius = 18; Layout();
+    Check(page.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == shell.BackgroundOpacityLabel) &&
+          page.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == shell.SidebarTintLabel) &&
+          page.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == shell.SidebarBlurLabel),
+        "Unit-bearing values beside settings sliders must remain visible.");
     Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset"))
         .All(button => !button.IsEffectivelyVisible),
         "Reset buttons must be hidden while every setting is at its default value.");
@@ -149,8 +185,16 @@ if (only is null or "settings")
             Check(headingY >= 0 && headingY < scroll.Viewport.Height,
                 $"Settings target {key} is outside the viewport at {size}: y={headingY}.");
         }
-        scroll.Offset = default; Layout();
-        Check(sidebar.SelectedKey == "appearance", "Manual scrolling must restore appearance selection.");
+        if (scroll.Extent.Height > scroll.Viewport.Height + 0.5)
+        {
+            scroll.Offset = default; Layout();
+            Check(sidebar.SelectedKey == "appearance", "Manual scrolling must restore appearance selection.");
+        }
+        else
+        {
+            page.ShowSection("appearance"); Layout();
+            Check(sidebar.SelectedKey == "appearance", "A compact page that fits must still allow explicit section selection.");
+        }
         owner.OpenDownloadSettings(); Layout();
         Check(sidebar.SelectedKey == "downloads", "Download recovery must link to download settings.");
     }

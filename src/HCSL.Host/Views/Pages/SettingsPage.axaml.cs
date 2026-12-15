@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using HCSL.Host.ViewModels;
 
 namespace HCSL.Host.Views.Pages;
@@ -18,7 +19,23 @@ public partial class SettingsPage : UserControl
         InitializeComponent();
         sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
         SettingsScrollViewer.ScrollChanged += (_, _) => RefreshNavigation();
+        Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+        foreach (var slider in new[] { BackgroundOpacitySlider, SidebarTintSlider, SidebarBlurSlider })
+        {
+            slider.TemplateApplied += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+            slider.PointerPressed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+            slider.GotFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+        }
+    }
 
+    private void HideSliderBubbles()
+    {
+        // Arc 1.1.0 exposes no bubble switch. Its internal rail children are visual-only, so styles do not reach them.
+        // Keep the native input/automation behavior and hide only the painted bubble, not the unit-bearing readout.
+        foreach (var slider in this.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
+            foreach (var bubble in slider.GetVisualDescendants().OfType<Control>()
+                         .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
+                bubble.Opacity = 0;
     }
 
     public void RefreshNavigation()

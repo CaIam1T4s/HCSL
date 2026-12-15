@@ -248,7 +248,7 @@
           </arc:SkeletonMorph>
         </Grid>
         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
-          <TextBlock x:Name="TaskSpeed" Text="-" VerticalAlignment="Center" ToolTip.Tip="仅在下载阶段显示；校验和应用阶段不计速"/>
+          <TextBlock x:Name="TaskSpeed" Text="-" VerticalAlignment="Center"/>
           <TextBlock x:Name="TaskBytes" Grid.Column="1" Text="-" VerticalAlignment="Center"/>
           <controls:ElevatedSurface Grid.Column="2" Height="32"><arc:Button x:Name="CancelButton" Content="取消" Variant="Ghost" Click="CancelProbe"/></controls:ElevatedSurface>
         </Grid>
