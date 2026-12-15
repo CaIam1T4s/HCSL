@@ -107,19 +107,20 @@ if (only is null or "settings")
         var beforePointer = slider.Value;
         var point = slider.TranslatePoint(new Point(slider.Bounds.Width / 2, slider.Bounds.Height / 2), owner)!.Value;
         owner.MouseMove(point); owner.MouseDown(point, Avalonia.Input.MouseButton.Left);
-        owner.MouseMove(new Point(point.X + 35, point.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton); Layout();
-        Check(slider.Value != beforePointer, "Settings sliders must still respond to pointer interaction.");
         var bubbles = slider.GetVisualDescendants().OfType<Control>()
             .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble").ToArray();
-        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Opacity == 0),
-            "Pressing a settings slider must not paint its thumb value bubble: " +
-            string.Join(", ", bubbles.Select(bubble => $"{bubble.GetType().FullName} opacity={bubble.Opacity}")));
+        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
+            "A settings slider bubble must be hidden in the pointer-press event itself.");
+        owner.MouseMove(new Point(point.X + 35, point.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton); Layout();
+        Check(slider.Value != beforePointer, "Settings sliders must still respond to pointer interaction.");
+        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
+            "Pressing a settings slider must not paint its thumb value bubble.");
         owner.MouseUp(point, Avalonia.Input.MouseButton.Left); Layout();
         slider.Focus();
         var beforeKey = slider.Value;
         owner.KeyPress(Key.Right, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, ""); Layout();
         Check(slider.Value != beforeKey, "Settings sliders must still respond to keyboard interaction.");
-        Check(bubbles.All(bubble => bubble.Opacity == 0),
+        Check(bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
             "Keyboard editing a settings slider must not paint its thumb value bubble.");
     }
     shell.BackgroundOpacityPercent = 100; shell.SidebarTintPercent = 72; shell.SidebarBlurRadius = 18; Layout();
@@ -172,18 +173,29 @@ if (only is null or "settings")
             $"All setting controls must align right: theme={themeRight}, inputs={settingRight[0]}.");
         foreach (var key in new[] { "appearance", "downloads", "about", "downloads" })
         {
+            var beforeScroll = scroll.Offset.Y;
+            var headingName = key switch { "appearance" => "AppearanceHeading", "downloads" => "DownloadsHeading",
+                _ => "AboutHeading" };
+            var heading = page.FindControl<TextBlock>(headingName)!;
             sidebar.RaiseEvent(new SidebarItemInvokedEventArgs(Sidebar.ItemInvokedEvent,
                 sidebar.Sections.SelectMany(section => section.Items).Single(item => item.Key == key)));
+            var headingOffset = heading.TranslatePoint(default, page.FindControl<StackPanel>("SettingsContent")!)!.Value.Y;
+            var targetScroll = Math.Min(headingOffset, Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height));
+            Check(Math.Abs(scroll.Offset.Y - beforeScroll) < 0.5 || Math.Abs(targetScroll - beforeScroll) < 0.5,
+                "Sidebar selection must begin with the current scroll position intact.");
+            if (Math.Abs(targetScroll - beforeScroll) > 0.5)
+            {
+                Check(Math.Abs(scroll.Offset.Y - targetScroll) > 0.5,
+                    "Sidebar selection must animate instead of jumping directly to its destination.");
+            }
             Layout();
             page.RefreshNavigation();
             Check(page.ActiveSection == key && sidebar.SelectedKey == key,
                 $"Settings target {key} lost its selection at {size}: {page.ActiveSection}/{sidebar.SelectedKey}.");
-            var headingName = key switch { "appearance" => "AppearanceHeading", "downloads" => "DownloadsHeading",
-                _ => "AboutHeading" };
-            var heading = page.FindControl<TextBlock>(headingName)!;
             var headingY = heading.TranslatePoint(default, scroll)!.Value.Y;
-            Check(headingY >= 0 && headingY < scroll.Viewport.Height,
-                $"Settings target {key} is outside the viewport at {size}: y={headingY}.");
+            if (Math.Abs(scroll.Offset.Y - targetScroll) < 0.5)
+                Check(headingY >= 0 && headingY < scroll.Viewport.Height,
+                    $"Settings target {key} is outside the viewport at {size}: y={headingY}.");
         }
         if (scroll.Extent.Height > scroll.Viewport.Height + 0.5)
         {

@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using HCSL.Host.ViewModels;
+using TKCode.Arc.Motion;
 
 namespace HCSL.Host.Views.Pages;
 
@@ -11,20 +13,44 @@ public partial class SettingsPage : UserControl
 {
     private readonly (string Key, Control Heading)[] sections;
     private (string Key, double Offset)? navigationTarget;
+    private readonly MotionValue<double> sectionScrollMotion;
+    private double? animatedScrollOffset;
     public string ActiveSection { get; private set; } = "appearance";
     public event Action<string>? ActiveSectionChanged;
 
     public SettingsPage()
     {
         InitializeComponent();
+        // The destination is measured after layout and a new click must retarget the running spring.
+        // Arc owns scheduling and Reduced/Off behavior; a theme transition cannot coordinate scroll cancellation.
+        sectionScrollMotion = new MotionValue<double>(this, SettingsScrollViewer.Offset.Y, MotionVectors.Double);
+        sectionScrollMotion.Changed += offset =>
+        {
+            animatedScrollOffset = Math.Clamp(offset,
+                0, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
+            SettingsScrollViewer.Offset = new Vector(0, animatedScrollOffset.Value);
+        };
         sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
-        SettingsScrollViewer.ScrollChanged += (_, _) => RefreshNavigation();
+        SettingsScrollViewer.ScrollChanged += (_, _) =>
+        {
+            var currentOffset = SettingsScrollViewer.Offset.Y;
+            if (animatedScrollOffset is { } expected && Math.Abs(currentOffset - expected) < 0.5)
+                animatedScrollOffset = null;
+            else
+            {
+                animatedScrollOffset = null;
+                navigationTarget = null;
+                sectionScrollMotion.Jump(currentOffset);
+            }
+            RefreshNavigation();
+        };
         Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
         foreach (var slider in new[] { BackgroundOpacitySlider, SidebarTintSlider, SidebarBlurSlider })
         {
             slider.TemplateApplied += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
-            slider.PointerPressed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
-            slider.GotFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+            slider.AddHandler(InputElement.PointerPressedEvent, (_, _) => HideSliderBubbles(), RoutingStrategies.Tunnel);
+            slider.AddHandler(InputElement.PointerPressedEvent, (_, _) => HideSliderBubbles(), RoutingStrategies.Bubble, handledEventsToo: true);
+            slider.GotFocus += (_, _) => HideSliderBubbles();
         }
     }
 
@@ -35,19 +61,18 @@ public partial class SettingsPage : UserControl
         foreach (var slider in this.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
             foreach (var bubble in slider.GetVisualDescendants().OfType<Control>()
                          .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
-                bubble.Opacity = 0;
+                bubble.Clip = new Avalonia.Media.RectangleGeometry(default(Rect));
     }
 
     public void RefreshNavigation()
     {
         if (SettingsScrollViewer.Viewport.Height <= 0) return;
         // A short final section shares the bottom offset with the section above it.
-        if (navigationTarget is { } target && Math.Abs(SettingsScrollViewer.Offset.Y - target.Offset) < 0.5)
+        if (navigationTarget is { } target)
         {
             SetActiveSection(target.Key);
             return;
         }
-        navigationTarget = null;
         var maxOffset = Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height);
         var active = SettingsScrollViewer.Offset.Y >= maxOffset - 0.5
             ? sections[^1].Key
@@ -77,8 +102,8 @@ public partial class SettingsPage : UserControl
         if (section.Heading is not { } heading || heading.TranslatePoint(default, SettingsContent) is not { } position) return;
         var offset = Math.Min(position.Y, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
         navigationTarget = (section.Key, offset);
-        SettingsScrollViewer.Offset = new Vector(0, offset);
         SetActiveSection(section.Key);
+        _ = sectionScrollMotion.AnimateTo(offset, MotionSpec.Spring(ArcSpring.Morph));
     }
 
     public void ShowDownloadSettings() => ShowSection("downloads");
