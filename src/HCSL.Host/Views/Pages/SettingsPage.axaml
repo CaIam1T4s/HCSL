@@ -1,15 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.Pages.SettingsPage" x:DataType="vm:ShellViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.settings-section-heading">
+      <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource Type2XL}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer x:Name="SettingsScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel x:Name="SettingsContent" MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthLG}" HorizontalAlignment="Center"
                 Margin="{DynamicResource PanelPadding}" Spacing="{arc:ArcDesignTokenResource Space8}">
 
-      <TextBlock x:Name="AppearanceHeading" Classes="subheading" Text="外观"/>
+      <TextBlock x:Name="AppearanceHeading" Classes="settings-section-heading" Text="外观"/>
       <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
         <arc:SettingsRow>
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="应用主题" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="theme" Click="ResetSetting" AutomationProperties.Name="恢复默认应用主题" ToolTip.Tip="恢复默认">
+              <arc:Button Classes="setting-reset" Tag="theme" Click="ResetSetting" IsVisible="{Binding !IsThemeDefault}" AutomationProperties.Name="恢复默认应用主题" ToolTip.Tip="恢复默认">
                 <lucide:LucideIcon Kind="Undo2"/>
               </arc:Button>
             </StackPanel>
@@ -25,7 +32,7 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="背景图片" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Click="ResetBackground" AutomationProperties.Name="恢复默认背景图片" ToolTip.Tip="恢复默认">
+              <arc:Button Classes="setting-reset" x:Name="BackgroundResetButton" Click="ResetBackground" IsVisible="False" AutomationProperties.Name="恢复默认背景图片" ToolTip.Tip="恢复默认">
                 <lucide:LucideIcon Kind="Undo2"/>
               </arc:Button>
             </StackPanel>
@@ -39,7 +46,7 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="背景显示强度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="opacity" Click="ResetSetting" AutomationProperties.Name="恢复默认背景显示强度" ToolTip.Tip="恢复默认">
+              <arc:Button Classes="setting-reset" Tag="opacity" Click="ResetSetting" IsVisible="{Binding !IsBackgroundOpacityDefault}" AutomationProperties.Name="恢复默认背景显示强度" ToolTip.Tip="恢复默认">
                 <lucide:LucideIcon Kind="Undo2"/>
               </arc:Button>
             </StackPanel>
@@ -56,7 +63,7 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="着色不透明度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="tint" Click="ResetSetting" AutomationProperties.Name="恢复默认着色不透明度" ToolTip.Tip="恢复默认">
+              <arc:Button Classes="setting-reset" Tag="tint" Click="ResetSetting" IsVisible="{Binding !IsSidebarTintDefault}" AutomationProperties.Name="恢复默认着色不透明度" ToolTip.Tip="恢复默认">
                 <lucide:LucideIcon Kind="Undo2"/>
               </arc:Button>
             </StackPanel>
@@ -73,7 +80,7 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="模糊强度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="blur" Click="ResetSetting" AutomationProperties.Name="恢复默认模糊强度" ToolTip.Tip="恢复默认">
+              <arc:Button Classes="setting-reset" Tag="blur" Click="ResetSetting" IsVisible="{Binding !IsSidebarBlurDefault}" AutomationProperties.Name="恢复默认模糊强度" ToolTip.Tip="恢复默认">
                 <lucide:LucideIcon Kind="Undo2"/>
               </arc:Button>
             </StackPanel>
@@ -89,52 +96,55 @@
       </arc:SettingsGroup>
 
       <StackPanel x:Name="DownloadSettingsSection" Spacing="{arc:ArcDesignTokenResource Space3}">
-        <TextBlock x:Name="DownloadsHeading" Classes="subheading" Text="下载"/>
+        <TextBlock x:Name="DownloadsHeading" Classes="settings-section-heading" Text="下载"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
           <arc:SettingsRow ContentAlignment="Stretch" IsEnabled="{Binding SteamCmd.CanEdit}">
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="内容库" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="library" Click="ResetSetting" AutomationProperties.Name="恢复默认内容库路径" ToolTip.Tip="恢复默认">
+                <arc:Button Classes="setting-reset" Tag="library" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsLibraryRootDefault}" AutomationProperties.Name="恢复默认内容库路径" ToolTip.Tip="恢复默认">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
-              <controls:ElevatedSurface HorizontalAlignment="Stretch">
-                <arc:Input x:Name="LibraryRootInput" Label="内容库" IsLabelVisible="False" HorizontalAlignment="Stretch" Text="{Binding SteamCmd.LibraryRoot, Mode=TwoWay}"/>
-              </controls:ElevatedSurface>
-              <arc:Button Grid.Column="1" Classes="setting-browse" Click="ChooseLibrary"
-                          AutomationProperties.Name="选择内容库文件夹" ToolTip.Tip="选择文件夹">
-                <lucide:LucideIcon Kind="FolderOpen"/>
-              </arc:Button>
-            </Grid>
+            <controls:ElevatedSurface HorizontalAlignment="Stretch">
+              <arc:Input x:Name="LibraryRootInput" Label="内容库" IsLabelVisible="False" HorizontalAlignment="Stretch"
+                         Text="{Binding SteamCmd.LibraryRoot, Mode=TwoWay}">
+                <arc:Input.Suffix>
+                  <arc:Button Classes="setting-browse-inline" Click="ChooseLibrary"
+                              AutomationProperties.Name="选择内容库文件夹" ToolTip.Tip="选择文件夹">
+                    <lucide:LucideIcon Kind="FolderOpen"/>
+                  </arc:Button>
+                </arc:Input.Suffix>
+              </arc:Input>
+            </controls:ElevatedSurface>
           </arc:SettingsRow>
           <arc:SettingsRow ContentAlignment="Stretch" IsEnabled="{Binding SteamCmd.CanEdit}">
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="SteamCMD 路径" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="executable" Click="ResetSetting" AutomationProperties.Name="恢复受管 SteamCMD" ToolTip.Tip="恢复受管工具">
+                <arc:Button Classes="setting-reset" Tag="executable" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsExecutablePathDefault}" AutomationProperties.Name="恢复受管 SteamCMD" ToolTip.Tip="恢复受管工具">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
-              <controls:ElevatedSurface HorizontalAlignment="Stretch">
-                <arc:Input x:Name="ExecutablePathInput" Label="SteamCMD 路径" IsLabelVisible="False" HorizontalAlignment="Stretch"
-                           Text="{Binding SteamCmd.ExecutablePath, Mode=TwoWay}" PlaceholderText="留空使用受管工具"/>
-              </controls:ElevatedSurface>
-              <arc:Button Grid.Column="1" Classes="setting-browse" Click="ChooseExecutable"
-                          AutomationProperties.Name="选择 SteamCMD 可执行文件" ToolTip.Tip="选择文件">
-                <lucide:LucideIcon Kind="FolderOpen"/>
-              </arc:Button>
-            </Grid>
+            <controls:ElevatedSurface HorizontalAlignment="Stretch">
+              <arc:Input x:Name="ExecutablePathInput" Label="SteamCMD 路径" IsLabelVisible="False" HorizontalAlignment="Stretch"
+                         Text="{Binding SteamCmd.ExecutablePath, Mode=TwoWay}" PlaceholderText="留空使用受管工具">
+                <arc:Input.Suffix>
+                  <arc:Button Classes="setting-browse-inline" Click="ChooseExecutable"
+                              AutomationProperties.Name="选择 SteamCMD 可执行文件" ToolTip.Tip="选择文件">
+                    <lucide:LucideIcon Kind="FolderOpen"/>
+                  </arc:Button>
+                </arc:Input.Suffix>
+              </arc:Input>
+            </controls:ElevatedSurface>
           </arc:SettingsRow>
           <arc:SettingsRow IsEnabled="{Binding SteamCmd.CanEdit}">
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="登录超时（秒）" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="login-timeout" Click="ResetSetting" AutomationProperties.Name="恢复默认登录超时" ToolTip.Tip="恢复默认">
+                <arc:Button Classes="setting-reset" Tag="login-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsTimeoutDefault}" AutomationProperties.Name="恢复默认登录超时" ToolTip.Tip="恢复默认">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
@@ -148,7 +158,7 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="安装超时（秒）" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="install-timeout" Click="ResetSetting" AutomationProperties.Name="恢复默认安装超时" ToolTip.Tip="恢复默认">
+                <arc:Button Classes="setting-reset" Tag="install-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsInstallTimeoutDefault}" AutomationProperties.Name="恢复默认安装超时" ToolTip.Tip="恢复默认">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
@@ -162,7 +172,7 @@
       </StackPanel>
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
-        <TextBlock x:Name="AboutHeading" Classes="subheading" Text="关于"/>
+        <TextBlock x:Name="AboutHeading" Classes="settings-section-heading" Text="关于"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
           <arc:SettingsRow Header="版本">
             <TextBlock Text="{Binding VersionLabel}" AutomationProperties.Name="当前版本"/>

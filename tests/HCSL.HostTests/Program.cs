@@ -91,6 +91,22 @@ if (only is null or "settings")
         "Settings must share the scope title and title-bar back arrow, without a second sidebar back button.");
     Check(page.FindControl<TextBlock>("BackgroundStatus") is null,
         "Settings must omit the current-background description.");
+    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset"))
+        .All(button => !button.IsEffectivelyVisible),
+        "Reset buttons must be hidden while every setting is at its default value.");
+    Check(page.FindControl<TKCode.Arc.Button>("BackgroundResetButton") is { IsVisible: false },
+        "Background reset must stay hidden until a custom image is selected.");
+    using (var wallpaper = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96)))
+    using (var wallpaperStream = new MemoryStream())
+    {
+        wallpaper.Save(wallpaperStream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        wallpaperStream.Position = 0;
+        owner.SetBackground(wallpaperStream); Layout();
+    }
+    var backgroundReset = page.FindControl<TKCode.Arc.Button>("BackgroundResetButton")!;
+    Check(backgroundReset.IsEffectivelyVisible, "Selecting a custom wallpaper must reveal its reset action.");
+    backgroundReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    Check(!backgroundReset.IsEffectivelyVisible, "Resetting wallpaper must hide its reset action.");
     foreach (var size in new[] { new Size(1280, 800), new Size(900, 600) })
     {
         owner.Width = size.Width; owner.Height = size.Height; Layout();
@@ -150,36 +166,56 @@ if (only is null or "settings")
     steam.ExecutablePath = "/custom-steamcmd";
     steam.TimeoutSeconds = "42";
     steam.InstallTimeoutSeconds = "43";
+    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset") && button.IsEffectivelyVisible)
+        .All(button => button.Content is TKCode.Arc.Icons.Lucide.LucideIcon icon && icon.Kind == TKCode.Arc.Icons.Lucide.LucideIconKind.Undo2),
+        "Every visible reset must use the Lucide undo-2 icon.");
     foreach (var key in new[] { "library", "executable", "login-timeout", "install-timeout" })
     {
+        Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key)).IsEffectivelyVisible,
+            $"The {key} reset must appear when its value differs from default.");
         page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key))
             .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
         Layout();
+        Check(!page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key)).IsEffectivelyVisible,
+            $"The {key} reset must disappear after restoring the default value.");
     }
     Check(steam.LibraryRoot == defaultLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
         "Download resets must restore the daemon library, managed SteamCMD and individual timeout defaults.");
-    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset"))
-        .All(button => button.GetVisualDescendants().OfType<TKCode.Arc.Icons.Lucide.LucideIcon>().Any(icon => icon.Kind == TKCode.Arc.Icons.Lucide.LucideIconKind.Undo2)),
-        "Every reset must use the Lucide undo-2 icon.");
-    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse")) == 3,
-        "Wallpaper, library and executable must each offer an icon-only picker.");
+    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse")) == 1 &&
+          page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse-inline")) == 2,
+        "Wallpaper uses a standalone picker; both path pickers sit inside their inputs.");
+    Check(new[] { page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!, page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")! }
+        .All(input => input.Suffix is TKCode.Arc.Button button && button.Classes.Contains("setting-browse-inline")),
+        "Path selectors must use Arc Input's native suffix action slot.");
     steam.LibraryRoot = originalLibrary; steam.ExecutablePath = originalExecutable;
     steam.TimeoutSeconds = originalLoginTimeout; steam.InstallTimeoutSeconds = originalInstallTimeout;
     shell.BackgroundOpacityPercent = 81;
     shell.SidebarTintPercent = 55;
     shell.SidebarBlurRadius = 12;
+    shell.SelectedTheme = "深色";
     Layout();
+    var appearanceResetKeys = new[] { "theme", "opacity", "tint", "blur" };
+    Check(appearanceResetKeys.All(key => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .Single(button => Equals(button.Tag, key)).IsEffectivelyVisible),
+        "Appearance resets must appear only after their values differ from defaults.");
+    owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "theme"))
+        .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    Check(shell.IsThemeDefault && !owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .Single(button => Equals(button.Tag, "theme")).IsEffectivelyVisible,
+        "Theme reset must disappear after restoring the system theme.");
     var opacityReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "opacity"));
     opacityReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
-    Check(shell.BackgroundOpacityPercent == 100 && shell.SidebarTintPercent == 55 && shell.SidebarBlurRadius == 12,
-        "Resetting wallpaper strength must leave other appearance settings unchanged.");
+    Check(shell.BackgroundOpacityPercent == 100 && shell.SidebarTintPercent == 55 && shell.SidebarBlurRadius == 12 &&
+          !opacityReset.IsEffectivelyVisible,
+        "Resetting wallpaper strength must hide its reset button and leave other appearance settings unchanged.");
     var tintReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "tint"));
     tintReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
-    Check(shell.SidebarTintPercent == 72 && shell.SidebarBlurRadius == 12,
-        "Resetting tint must leave blur unchanged.");
+    Check(shell.SidebarTintPercent == 72 && shell.SidebarBlurRadius == 12 && !tintReset.IsEffectivelyVisible,
+        "Resetting tint must hide its reset button and leave blur unchanged.");
     var blurReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "blur"));
     blurReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
-    Check(shell.SidebarBlurRadius == 18, "Blur reset failed.");
+    Check(shell.SidebarBlurRadius == 18 && !blurReset.IsEffectivelyVisible,
+        "Blur reset must hide its reset button after restoring the default.");
     shell.SidebarTintPercent = originalTint; shell.SidebarBlurRadius = originalBlur;
     shell.NavigateCommand.Execute("downloads"); Layout();
     shell.NavigateCommand.Execute("settings"); Layout();

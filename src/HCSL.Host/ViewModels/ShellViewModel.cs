@@ -220,6 +220,9 @@ public sealed class ShellViewModel : ObservableObject
     private NavigationItem _selectedPage;
     private string _selectedTheme = "跟随系统";
     private double _backgroundOpacityPercent = 100;
+    public bool IsBackgroundOpacityDefault => BackgroundOpacityPercent == 100;
+    public bool IsSidebarTintDefault => SidebarTintPercent == 72;
+    public bool IsSidebarBlurDefault => SidebarBlurRadius == 18;
     public double BackgroundOpacityPercent
     {
         get => _backgroundOpacityPercent;
@@ -229,7 +232,7 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 100);
             if (_backgroundOpacityPercent == clamped) return;
             _backgroundOpacityPercent = clamped;
-            Notify(); Notify(nameof(BackgroundOpacity)); Notify(nameof(BackgroundOpacityLabel));
+            Notify(); Notify(nameof(IsBackgroundOpacityDefault)); Notify(nameof(BackgroundOpacity)); Notify(nameof(BackgroundOpacityLabel));
         }
     }
     public double BackgroundOpacity => BackgroundOpacityPercent / 100;
@@ -244,7 +247,7 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 100);
             if (_sidebarTintPercent == clamped) return;
             _sidebarTintPercent = clamped;
-            Notify(); Notify(nameof(SidebarTintOpacity)); Notify(nameof(SidebarTintLabel));
+            Notify(); Notify(nameof(IsSidebarTintDefault)); Notify(nameof(SidebarTintOpacity)); Notify(nameof(SidebarTintLabel));
         }
     }
     public double SidebarTintOpacity => SidebarTintPercent / 100;
@@ -260,7 +263,7 @@ public sealed class ShellViewModel : ObservableObject
             var clamped = Math.Clamp(value, 0, 32);
             if (_sidebarBlurRadius == clamped) return;
             _sidebarBlurRadius = clamped;
-            Notify(); Notify(nameof(SidebarBlurLabel));
+            Notify(); Notify(nameof(IsSidebarBlurDefault)); Notify(nameof(SidebarBlurLabel));
         }
     }
     public string SidebarBlurLabel => $"{SidebarBlurRadius:0} px";
@@ -354,7 +357,8 @@ public sealed class ShellViewModel : ObservableObject
                 "深色" => ThemePreference.Dark,
                 _ => ThemePreference.System
             });
-            Notify();
+            Notify(); Notify(nameof(IsThemeDefault));
         }
     }
+    public bool IsThemeDefault => SelectedTheme == "跟随系统";
 }

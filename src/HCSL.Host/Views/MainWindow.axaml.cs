@@ -585,6 +585,7 @@ public partial class MainWindow : ArcWindow
         Classes.Set("has-wallpaper", image is not null);
         _background?.Dispose();
         _background = image;
+        SettingsPageView.UpdateBackgroundReset(true);
     }
     public void ResetBackground()
     {
@@ -592,5 +593,6 @@ public partial class MainWindow : ArcWindow
         Classes.Set("has-wallpaper", false);
         _background?.Dispose();
         _background = null;
+        SettingsPageView.UpdateBackgroundReset(false);
     }
 }

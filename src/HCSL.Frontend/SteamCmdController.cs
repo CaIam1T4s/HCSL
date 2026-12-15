@@ -25,11 +25,15 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     public event PropertyChangedEventHandler? PropertyChanged;
     public string SettingsRoot { get => settings; set => Set(ref settings, value); }
     public string DataRoot { get => data; set => Set(ref data, value); }
-    public string LibraryRoot { get => library; set { if (library == value) return; contentStatus = null; Set(ref library, value); Notify(); } }
-    public string ExecutablePath { get => executable; set => Set(ref executable, value); }
+    public string LibraryRoot { get => library; set { if (library == value) return; contentStatus = null; Set(ref library, value); Notify(); PropertyChanged?.Invoke(this, new(nameof(IsLibraryRootDefault))); } }
+    public bool IsLibraryRootDefault => defaultLibrary.Length == 0 || library == defaultLibrary;
+    public string ExecutablePath { get => executable; set { if (SetValue(ref executable, value)) PropertyChanged?.Invoke(this, new(nameof(IsExecutablePathDefault))); } }
+    public bool IsExecutablePathDefault => executable.Length == 0;
     public string AccountName { get => account; set => Set(ref account, value); }
-    public string TimeoutSeconds { get => timeout; set { Set(ref timeout, value); PropertyChanged?.Invoke(this, new(nameof(TimeoutError))); } }
-    public string InstallTimeoutSeconds { get => installTimeout; set { Set(ref installTimeout, value); PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutError))); } }
+    public string TimeoutSeconds { get => timeout; set { if (SetValue(ref timeout, value)) PropertyChanged?.Invoke(this, new(nameof(IsTimeoutDefault))); PropertyChanged?.Invoke(this, new(nameof(TimeoutError))); } }
+    public bool IsTimeoutDefault => timeout == "600";
+    public string InstallTimeoutSeconds { get => installTimeout; set { if (SetValue(ref installTimeout, value)) PropertyChanged?.Invoke(this, new(nameof(IsInstallTimeoutDefault))); PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutError))); } }
+    public bool IsInstallTimeoutDefault => installTimeout == "21600";
     public string? TimeoutError => int.TryParse(timeout, out var seconds) && seconds is >= 1 and <= 3600
         ? null : T("请输入 1–3600 之间的整数。", "Enter a whole number from 1 to 3600.");
     public string? InstallTimeoutError => int.TryParse(installTimeout, out var seconds) && seconds is >= 1 and <= 86400
@@ -114,9 +118,15 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
                 if (response.Defaults is { } defaults)
                 {
                     defaultLibrary = defaults.LibraryRoot;
+                    PropertyChanged?.Invoke(this, new(nameof(IsLibraryRootDefault)));
                     if (settings.Length == 0) settings = defaults.SettingsRoot;
                     if (data.Length == 0) data = defaults.DataRoot;
-                    if (library.Length == 0) library = defaults.LibraryRoot;
+                    if (library.Length == 0)
+                    {
+                        library = defaults.LibraryRoot;
+                        PropertyChanged?.Invoke(this, new(nameof(LibraryRoot)));
+                        PropertyChanged?.Invoke(this, new(nameof(IsLibraryRootDefault)));
+                    }
                 }
                 Apply(response.Snapshot);
                 Notify();
@@ -232,11 +242,16 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     private static string? Empty(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     private static LocalRequest Request(RequestKind kind, ProbeOptions? options = null, Guid? operation = null,
         Guid? challenge = null, string? secret = null) => new(LocalProtocol.Version, Guid.NewGuid(), kind, options, operation, challenge, secret);
-    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    private bool SetValue<T>(ref T field, T value, [CallerMemberName] string? name = null)
     {
-        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
         field = value;
         PropertyChanged?.Invoke(this, new(name));
+        return true;
+    }
+    private void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        SetValue(ref field, value, name);
     }
     private void Notify() => PropertyChanged?.Invoke(this, new(null));
     private string StageName(ProbeStage stage) => english ? stage.ToString() : stage switch
