@@ -255,8 +255,8 @@ if (only is null or "settings")
         }
         var libraryInput = page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!;
         var executableInput = page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")!;
-        var loginInput = page.FindControl<TKCode.Arc.Input>("LoginTimeoutInput")!;
-        var installInput = page.FindControl<TKCode.Arc.Input>("InstallTimeoutInput")!;
+        var loginInput = page.FindControl<Control>("LoginTimeoutInput")!;
+        var installInput = page.FindControl<Control>("InstallTimeoutInput")!;
         foreach (var input in new Control[] { libraryInput, executableInput, loginInput, installInput })
         {
             var inputOrigin = input.TranslatePoint(default, scroll)!.Value;
@@ -264,10 +264,10 @@ if (only is null or "settings")
                 $"Settings input is clipped at {size}: x={inputOrigin.X}, width={input.Bounds.Width}, viewport={scroll.Viewport.Width}.");
         }
         var inputRight = new[] { "LibraryRootInput", "ExecutablePathInput", "LoginTimeoutInput", "InstallTimeoutInput" }
-            .Select(name => page.FindControl<TKCode.Arc.Input>(name)!.TranslatePoint(default, scroll)!.Value.X +
-                            page.FindControl<TKCode.Arc.Input>(name)!.Bounds.Width).ToArray();
+            .Select(name => page.FindControl<Control>(name)!.TranslatePoint(default, scroll)!.Value.X +
+                            page.FindControl<Control>(name)!.Bounds.Width).ToArray();
         var settingRight = new[] { "LibraryRootInput", "ExecutablePathInput", "LoginTimeoutInput", "InstallTimeoutInput" }
-            .Select(name => page.FindControl<TKCode.Arc.Input>(name)!.FindAncestorOfType<SettingsRow>()!)
+            .Select(name => page.FindControl<Control>(name)!.FindAncestorOfType<SettingsRow>()!)
             .Select(row => row.GetVisualDescendants().OfType<ContentPresenter>().Single(presenter => presenter.Name == "PART_ContentPresenter" && ReferenceEquals(presenter.TemplatedParent, row)))
             .Select(presenter => presenter.TranslatePoint(default, scroll)!.Value.X + presenter.Bounds.Width).ToArray();
         Check(settingRight.All(right => Math.Abs(right - settingRight[0]) < 0.5),
