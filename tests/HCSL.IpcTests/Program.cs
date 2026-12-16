@@ -425,7 +425,7 @@ try
         var options = Fixture("preferences-cancel", "hang");
         var start = await Send(RequestKind.StartProbe, options);
         await WaitForFile(Path.Combine(Path.GetDirectoryName(options.ExecutablePath)!, "child.pid"));
-        var path = Path.Combine(configuredSettings, "settings.json");
+        var path = Path.Combine(configuredSettings, LocalWorkspaceManager.BindingsFileName);
         var original = File.ReadAllBytes(path);
         try
         {

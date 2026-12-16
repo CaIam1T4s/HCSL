@@ -13,6 +13,7 @@ public static class LocalPaths
 
     public static WorkspaceRequest Defaults(string? settingsRoot = null)
     {
+        if (settingsRoot is null) return UserSettingsProfile.Discover().Workspace;
         if (OperatingSystem.IsWindows())
         {
             var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

@@ -33,10 +33,10 @@ try
                     "new data root is not private");
             }
         }
-        var settings = File.ReadAllBytes(Path.Combine(request.SettingsRoot, "settings.json"));
+        var settings = File.ReadAllBytes(Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName));
         using var again = manager.Acquire(request);
         Check(identity == again.Identity, "identities changed");
-        Check(settings.SequenceEqual(File.ReadAllBytes(Path.Combine(request.SettingsRoot, "settings.json"))),
+        Check(settings.SequenceEqual(File.ReadAllBytes(Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName))),
             "unchanged settings were rewritten");
     });
     Run("unowned nonempty roots are untouched", () =>
@@ -81,7 +81,7 @@ try
     {
         var request = Request("migration");
         using (manager.Acquire(request)) { }
-        var path = Path.Combine(request.SettingsRoot, "settings.json");
+        var path = Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName);
         var before = File.ReadAllBytes(path);
         var other = request with { LibraryRoot = Path.Combine(root, "migration-new-library") };
         Expect("HCSL-MIGRATION", () => manager.Acquire(other));
@@ -209,7 +209,7 @@ try
     {
         var request = Request("invalid-settings");
         using (manager.Acquire(request)) { }
-        var settings = Path.Combine(request.SettingsRoot, "settings.json");
+        var settings = Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName);
         File.WriteAllText(settings, "{broken");
         var before = Snapshot(Path.GetDirectoryName(request.DataRoot)!);
         Expect("HCSL-FORMAT", () => manager.Acquire(request));
@@ -258,7 +258,7 @@ try
     {
         var request = Request("corrupt-defaults");
         using (manager.Acquire(request)) { }
-        var settings = Path.Combine(request.SettingsRoot, "settings.json");
+        var settings = Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName);
         var original = File.ReadAllBytes(settings);
         File.WriteAllText(settings, "{broken");
         try { LocalPaths.Defaults(request.SettingsRoot); throw new Exception("corrupt settings accepted"); }
@@ -310,6 +310,7 @@ WorkspaceRequest Request(string name)
 }
 void Run(string name, Action action)
 {
+    if (args is ["--only", "settings"] && !name.Contains("settings", StringComparison.OrdinalIgnoreCase) && !name.Contains("default", StringComparison.OrdinalIgnoreCase)) return;
     action();
     passed++;
     Console.WriteLine("PASS: " + name);

@@ -17,6 +17,12 @@ void Reject(string code, Action action)
 }
 try
 {
+    if (args is ["--only", "user-settings"])
+    {
+        UserSettingsTests.Run(root);
+        return 0;
+    }
+
     if (args is ["--only", "client-cfg-copy"])
     {
         var sourceCfg = Path.Combine(root, "source", "game", "csgo", "cfg");

@@ -8,7 +8,12 @@ namespace HCSL.Infrastructure.Storage;
 /// <summary>Single-user local workspace ownership. Does not start or supervise child processes.</summary>
 public sealed partial class LocalWorkspaceManager : IWorkspaceManager
 {
+    public const string BindingsFileName = "bindings.json";
     private const string LockName = ".hcsl-management.lock";
+    private static string BindingsPath(string root) => File.Exists(Path.Combine(root, BindingsFileName))
+        ? Path.Combine(root, BindingsFileName)
+        : File.Exists(Path.Combine(root, "settings.json")) ? Path.Combine(root, "settings.json") : Path.Combine(root, BindingsFileName);
+    private static string ResolveRoot(string path, string settingsRoot) => LocalPaths.Canonicalize(Path.GetFullPath(path, settingsRoot));
     [JsonSourceGenerationOptions(WriteIndented = true)]
     [JsonSerializable(typeof(Marker))]
     [JsonSerializable(typeof(Settings))]
@@ -24,7 +29,7 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
     internal static WorkspaceRequest ConfiguredOrDefault(WorkspaceRequest defaults)
     {
         var config = LocalPaths.Canonicalize(defaults.SettingsRoot);
-        var path = Path.Combine(config, "settings.json");
+        var path = BindingsPath(config);
         try
         {
             LocalPaths.RejectLink(path);
@@ -32,8 +37,8 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
             var saved = ReadJson<Settings>(path);
             if (saved.FormatVersion != 1 || saved.DataId == Guid.Empty || saved.LibraryId == Guid.Empty)
                 throw new WorkspaceException("HCSL-FORMAT", "Unknown or invalid saved workspace settings.");
-            var data = LocalPaths.Canonicalize(saved.DataRoot);
-            var library = LocalPaths.Canonicalize(saved.LibraryRoot);
+            var data = ResolveRoot(saved.DataRoot, config);
+            var library = ResolveRoot(saved.LibraryRoot, config);
             LocalPaths.ValidateRoots(config, data, library);
             foreach (var marker in new[] { Path.Combine(config, "workspace.json"),
                 Path.Combine(data, "workspace.json"), Path.Combine(library, "library.json") })
@@ -56,7 +61,7 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
     internal static IDisposable AcquireInstanceIndex(WorkspaceRequest request)
     {
         var settings = LocalPaths.Canonicalize(request.SettingsRoot);
-        if (!File.Exists(Path.Combine(settings, "settings.json")))
+        if (!File.Exists(BindingsPath(settings)))
             InitializeInstanceWorkspace(request);
         var configured = ConfiguredOrDefault(request);
         var data = LocalPaths.Canonicalize(configured.DataRoot);
@@ -114,9 +119,9 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
                 if (!File.Exists(path)) AtomicWrite(path, marker);
             }
             foreach (var child in children) LocalPaths.CreatePrivateDirectory(child);
-            var settingsPath = Path.Combine(config, "settings.json");
+            var settingsPath = BindingsPath(config);
             LocalPaths.RejectLink(settingsPath);
-            if (!File.Exists(settingsPath)) AtomicWrite(settingsPath, new Settings(1, data, library, dataMarker.Id, libraryMarker.Id));
+            if (!File.Exists(settingsPath)) AtomicWrite(settingsPath, new Settings(1, Path.GetRelativePath(config, data), Path.GetRelativePath(config, library), dataMarker.Id, libraryMarker.Id));
         }
         finally { for (var i = locks.Count - 1; i >= 0; i--) locks[i].Dispose(); }
     }
@@ -178,13 +183,13 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
             // Another process could have initialized between preflight and acquiring the locks.
             foreach (var root in roots) Preflight(root.Path, root.Kind, root.Marker, hasLease: true);
             var markers = roots.Select(r => ReadMarker(r.Path, r.Kind, r.Marker)).ToArray();
-            var settingsPath = Path.Combine(config, "settings.json");
+            var settingsPath = BindingsPath(config);
             LocalPaths.RejectLink(settingsPath);
             if (File.Exists(settingsPath))
             {
                 var saved = ReadJson<Settings>(settingsPath);
-                if (saved.FormatVersion != 1 || !string.Equals(saved.DataRoot, data, LocalPaths.Comparison) ||
-                    !string.Equals(saved.LibraryRoot, library, LocalPaths.Comparison) ||
+                if (saved.FormatVersion != 1 || !string.Equals(ResolveRoot(saved.DataRoot, config), data, LocalPaths.Comparison) ||
+                    !string.Equals(ResolveRoot(saved.LibraryRoot, config), library, LocalPaths.Comparison) ||
                     saved.DataId != markers[1].Id || saved.LibraryId != markers[2].Id)
                     throw new WorkspaceException("HCSL-MIGRATION", "Stored paths/identities differ; migration is not implemented. Original settings were preserved.");
             }
@@ -207,7 +212,7 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
             }
             foreach (var child in children) LocalPaths.CreatePrivateDirectory(child);
             if (!File.Exists(settingsPath))
-                AtomicWrite(settingsPath, new Settings(1, data, library, markers[1].Id, markers[2].Id));
+                AtomicWrite(settingsPath, new Settings(1, Path.GetRelativePath(config, data), Path.GetRelativePath(config, library), markers[1].Id, markers[2].Id));
             if (!serverRecovery)
             {
                 var session = Path.Combine(library, ".hcsl", "server-session.json");
