@@ -89,12 +89,13 @@ public partial class SettingsPage : UserControl
         if (anchors.Length == 0) return;
         var maxOffset = Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height);
         var progress = maxOffset <= 0.5 ? 0 : Math.Clamp(SettingsScrollViewer.Offset.Y / maxOffset, 0, 1);
-        var referenceY = anchors[0].Y + (anchors[^1].Y - anchors[0].Y) * progress;
-        var active = anchors[0].Key;
+        var sectionSpan = Math.Max(0, anchors[^1].Y - anchors[0].Y);
+        var referenceY = anchors[0].Y + sectionSpan * Math.Max(0, progress - 0.12);
+        var active = progress >= 1 - 0.005 ? anchors[^1].Key : anchors[0].Key;
         foreach (var anchor in anchors)
         {
             if (anchor.Y > referenceY + 0.5) continue;
-            active = anchor.Key;
+            if (progress < 1 - 0.005) active = anchor.Key;
         }
         SetActiveSection(active);
     }
