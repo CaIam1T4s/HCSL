@@ -111,7 +111,7 @@
             <arc:Switch x:Name="PortableModeSwitch" IsChecked="False" AutomationProperties.Name="便携模式"/>
           </arc:SettingsRow>
           <arc:SettingsRow x:Name="DefaultWorkspaceRow" LabelWidth="0" ContentAlignment="Stretch">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+            <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="默认工作区"/>
                 <TextBlock x:Name="DefaultWorkspacePath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
@@ -124,7 +124,7 @@
             </Grid>
           </arc:SettingsRow>
           <arc:SettingsRow x:Name="DefaultLibraryRow" LabelWidth="0" ContentAlignment="Stretch">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+            <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="内容库"/>
                 <TextBlock x:Name="DefaultLibraryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
@@ -193,8 +193,9 @@
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <arc:NumberField x:Name="LoginTimeoutInput" Label="登录超时（秒）" IsLabelVisible="False"
-                             Minimum="1" Maximum="3600" Step="10" Value="{Binding SteamCmd.TimeoutSecondsValue, Mode=TwoWay}"
+            <arc:NumberField x:Name="LoginTimeoutInput" Label="登录超时（秒）" IsLabelVisible="False" Size="Small"
+                             Minimum="1" Maximum="3600" Step="1" LargeStep="10" Value="{Binding SteamCmd.TimeoutSecondsValue, Mode=TwoWay}"
+                             Suffix=" s"
                              AutomationProperties.Name="SteamCMD 登录超时，单位秒"/>
           </arc:SettingsRow>
           <arc:SettingsRow IsEnabled="{Binding SteamCmd.CanEdit}">
@@ -206,8 +207,9 @@
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <arc:NumberField x:Name="InstallTimeoutInput" Label="安装超时（秒）" IsLabelVisible="False"
-                             Minimum="1" Maximum="86400" Step="10" Value="{Binding SteamCmd.InstallTimeoutSecondsValue, Mode=TwoWay}"
+            <arc:NumberField x:Name="InstallTimeoutInput" Label="安装超时（秒）" IsLabelVisible="False" Size="Small"
+                             Minimum="1" Maximum="86400" Step="1" LargeStep="10" Value="{Binding SteamCmd.InstallTimeoutSecondsValue, Mode=TwoWay}"
+                             Suffix=" s"
                              AutomationProperties.Name="SteamCMD 安装超时，单位秒"/>
           </arc:SettingsRow>
         </arc:SettingsGroup>
