@@ -81,17 +81,20 @@ public partial class SettingsPage : UserControl
             SetActiveSection(target.Key);
             return;
         }
+        var anchors = sections
+            .Select(section => (section.Key, Position: section.Heading.TranslatePoint(default, SettingsContent)))
+            .Where(section => section.Position is not null)
+            .Select(section => (section.Key, Y: section.Position!.Value.Y))
+            .ToArray();
+        if (anchors.Length == 0) return;
         var maxOffset = Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height);
-        // Sections can all remain in view when only a small part of the page overflows, so map scroll progress across the full content.
-        var progressPosition = maxOffset <= 0.5
-            ? 0
-            : SettingsScrollViewer.Offset.Y / maxOffset * SettingsContent.Bounds.Height;
-        var active = sections[0].Key;
-        foreach (var section in sections)
+        var progress = maxOffset <= 0.5 ? 0 : Math.Clamp(SettingsScrollViewer.Offset.Y / maxOffset, 0, 1);
+        var referenceY = anchors[0].Y + (anchors[^1].Y - anchors[0].Y) * progress;
+        var active = anchors[0].Key;
+        foreach (var anchor in anchors)
         {
-            if (section.Heading.TranslatePoint(default, SettingsContent) is not { } position ||
-                position.Y > progressPosition + 0.5) continue;
-            active = section.Key;
+            if (anchor.Y > referenceY + 0.5) continue;
+            active = anchor.Key;
         }
         SetActiveSection(active);
     }
