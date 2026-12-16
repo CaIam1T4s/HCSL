@@ -30,9 +30,39 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     public string ExecutablePath { get => executable; set { if (SetValue(ref executable, value)) PropertyChanged?.Invoke(this, new(nameof(IsExecutablePathDefault))); } }
     public bool IsExecutablePathDefault => executable.Length == 0;
     public string AccountName { get => account; set => Set(ref account, value); }
-    public string TimeoutSeconds { get => timeout; set { if (SetValue(ref timeout, value)) PropertyChanged?.Invoke(this, new(nameof(IsTimeoutDefault))); PropertyChanged?.Invoke(this, new(nameof(TimeoutError))); } }
+    public string TimeoutSeconds
+    {
+        get => timeout;
+        set
+        {
+            if (!SetValue(ref timeout, value)) return;
+            PropertyChanged?.Invoke(this, new(nameof(TimeoutSecondsValue)));
+            PropertyChanged?.Invoke(this, new(nameof(IsTimeoutDefault)));
+            PropertyChanged?.Invoke(this, new(nameof(TimeoutError)));
+        }
+    }
+    public decimal TimeoutSecondsValue
+    {
+        get => int.TryParse(timeout, out var value) ? value : 600;
+        set => TimeoutSeconds = decimal.ToInt32(Math.Clamp(decimal.Round(value), 1, 3600)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
     public bool IsTimeoutDefault => timeout == "600";
-    public string InstallTimeoutSeconds { get => installTimeout; set { if (SetValue(ref installTimeout, value)) PropertyChanged?.Invoke(this, new(nameof(IsInstallTimeoutDefault))); PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutError))); } }
+    public string InstallTimeoutSeconds
+    {
+        get => installTimeout;
+        set
+        {
+            if (!SetValue(ref installTimeout, value)) return;
+            PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutSecondsValue)));
+            PropertyChanged?.Invoke(this, new(nameof(IsInstallTimeoutDefault)));
+            PropertyChanged?.Invoke(this, new(nameof(InstallTimeoutError)));
+        }
+    }
+    public decimal InstallTimeoutSecondsValue
+    {
+        get => int.TryParse(installTimeout, out var value) ? value : 21600;
+        set => InstallTimeoutSeconds = decimal.ToInt32(Math.Clamp(decimal.Round(value), 1, 86400)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
     public bool IsInstallTimeoutDefault => installTimeout == "21600";
     public string? TimeoutError => int.TryParse(timeout, out var seconds) && seconds is >= 1 and <= 3600
         ? null : T("请输入 1–3600 之间的整数。", "Enter a whole number from 1 to 3600.");

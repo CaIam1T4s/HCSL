@@ -110,7 +110,7 @@
           <arc:SettingsRow Header="便携模式">
             <arc:Switch x:Name="PortableModeSwitch" IsChecked="False" AutomationProperties.Name="便携模式"/>
           </arc:SettingsRow>
-          <arc:SettingsRow x:Name="DefaultWorkspaceRow" ContentAlignment="Stretch">
+          <arc:SettingsRow x:Name="DefaultWorkspaceRow" LabelWidth="0" ContentAlignment="Stretch">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="默认工作区"/>
@@ -123,7 +123,7 @@
               </arc:Button>
             </Grid>
           </arc:SettingsRow>
-          <arc:SettingsRow x:Name="DefaultLibraryRow" ContentAlignment="Stretch">
+          <arc:SettingsRow x:Name="DefaultLibraryRow" LabelWidth="0" ContentAlignment="Stretch">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="内容库"/>
@@ -187,30 +187,28 @@
           <arc:SettingsRow IsEnabled="{Binding SteamCmd.CanEdit}">
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
-                <TextBlock Text="登录超时（秒）" VerticalAlignment="Center"/>
+                <TextBlock Text="登录超时" VerticalAlignment="Center"/>
                 <arc:Button Classes="setting-reset" Tag="login-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsTimeoutDefault}" AutomationProperties.Name="恢复默认登录超时">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <controls:ElevatedSurface Width="{arc:ArcDesignTokenResource Space24}" HorizontalAlignment="Right">
-              <arc:Input x:Name="LoginTimeoutInput" Label="登录超时（秒）" IsLabelVisible="False"
-                         Text="{Binding SteamCmd.TimeoutSeconds, Mode=TwoWay}" ErrorMessage="{Binding SteamCmd.TimeoutError}"/>
-            </controls:ElevatedSurface>
+            <arc:NumberField x:Name="LoginTimeoutInput" Label="登录超时（秒）" IsLabelVisible="False"
+                             Minimum="1" Maximum="3600" Step="10" Value="{Binding SteamCmd.TimeoutSecondsValue, Mode=TwoWay}"
+                             AutomationProperties.Name="SteamCMD 登录超时，单位秒"/>
           </arc:SettingsRow>
           <arc:SettingsRow IsEnabled="{Binding SteamCmd.CanEdit}">
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
-                <TextBlock Text="安装超时（秒）" VerticalAlignment="Center"/>
+                <TextBlock Text="安装超时" VerticalAlignment="Center"/>
                 <arc:Button Classes="setting-reset" Tag="install-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsInstallTimeoutDefault}" AutomationProperties.Name="恢复默认安装超时">
                   <lucide:LucideIcon Kind="Undo2"/>
                 </arc:Button>
               </StackPanel>
             </arc:SettingsRow.Leading>
-            <controls:ElevatedSurface Width="{arc:ArcDesignTokenResource Space24}" HorizontalAlignment="Right">
-              <arc:Input x:Name="InstallTimeoutInput" Label="安装超时（秒）" IsLabelVisible="False"
-                         Text="{Binding SteamCmd.InstallTimeoutSeconds, Mode=TwoWay}" ErrorMessage="{Binding SteamCmd.InstallTimeoutError}"/>
-            </controls:ElevatedSurface>
+            <arc:NumberField x:Name="InstallTimeoutInput" Label="安装超时（秒）" IsLabelVisible="False"
+                             Minimum="1" Maximum="86400" Step="10" Value="{Binding SteamCmd.InstallTimeoutSecondsValue, Mode=TwoWay}"
+                             AutomationProperties.Name="SteamCMD 安装超时，单位秒"/>
           </arc:SettingsRow>
         </arc:SettingsGroup>
       </StackPanel>
