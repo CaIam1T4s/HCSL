@@ -49,6 +49,56 @@ try
         if (OperatingSystem.IsLinux()) File.SetUnixFileMode(target, File.GetUnixFileMode(file));
     }
     var pipe = "hcsl-auto-" + Guid.NewGuid().ToString("N");
+    if (args is ["--only", "user-settings"])
+    {
+        var profiles = new[] { "portable A with spaces", "portable B", "standard" }.Select(name =>
+            HCSL.Infrastructure.Storage.UserSettingsProfile.Defaults(name == "standard"
+                ? HCSL.Infrastructure.Storage.UserSettingsMode.Standard : HCSL.Infrastructure.Storage.UserSettingsMode.Portable,
+                Path.Combine(root, name, "settings.json"))).ToArray();
+        foreach (var profile in profiles) profile.Save();
+        var hellos = new List<LocalResponse>();
+        foreach (var profile in profiles)
+        {
+            var name = LocalProtocol.SettingsPipeName(profile.SettingsFilePath);
+            await new DaemonBootstrapper(name, payload, profile.SettingsFilePath).EnsureRunningAsync();
+            var hello = await Hello(name);
+            daemons.Add(hello.ProcessId);
+            hellos.Add(hello);
+            Check(hello.Defaults == new WorkspacePaths(profile.SettingsDirectory, profile.DataRoot, profile.LibraryRoot),
+                "daemon resolved a different workspace from the frontend's explicit settings file");
+            var result = await new InstanceClient(new DaemonClient(name)).ExecuteAsync(new(HCSL.Core.InstanceAction.Create, Name: "Isolated"));
+            Check(result.Instances.Single().Definition?.Name == "Isolated" && Directory.Exists(Path.Combine(profile.DataRoot, "instances", "Isolated")),
+                "instance request did not use the daemon's configured defaults");
+            Check(Directory.Exists(Path.Combine(profile.SettingsFileDirectory, "daemon")) && Directory.Exists(Path.Combine(profile.SettingsFileDirectory, "logs")),
+                "daemon state and logs escaped the selected profile");
+        }
+        Check(hellos.Select(value => value.ProcessId).Distinct().Count() == 3, "independent profiles reused a shared daemon");
+        var changed = profiles[0] with { LibraryRoot = Path.Combine(root, "replacement content") };
+        changed.Save();
+        var changedPipe = LocalProtocol.SettingsPipeName(changed.SettingsFilePath);
+        await new DaemonBootstrapper(changedPipe, payload, changed.SettingsFilePath,
+            new(changed.SettingsDirectory, changed.DataRoot, changed.LibraryRoot)).EnsureRunningAsync();
+        var replacement = await Hello(changedPipe); daemons.Add(replacement.ProcessId);
+        Check(replacement.InstanceId != hellos[0].InstanceId && replacement.Defaults?.LibraryRoot == changed.LibraryRoot,
+            "changed settings must replace an idle daemon and prepare the new content library");
+        hellos[0] = replacement;
+        Check((await new InstanceClient(new DaemonClient(changedPipe)).ExecuteAsync(new(HCSL.Core.InstanceAction.List))).Instances.Count() == 1,
+            "changing a content library lost the existing instance catalog");
+        Console.WriteLine("PASS bootstrap.settings.changed-library-replaces-idle-daemon-and-preserves-instances");
+        var missingFile = Path.Combine(root, "missing profile", "settings.json");
+        var missingPipe = LocalProtocol.SettingsPipeName(missingFile);
+        await new DaemonBootstrapper(missingPipe, payload, missingFile).EnsureRunningAsync();
+        var missingHello = await Hello(missingPipe); daemons.Add(missingHello.ProcessId);
+        Check(missingHello.Defaults?.DataRoot == Path.Combine(root, "missing profile", "data"), "missing explicit settings fell back to the user's real workspace");
+        foreach (var (hello, index) in hellos.Select((value, index) => (value, index)))
+        {
+            var name = LocalProtocol.SettingsPipeName(profiles[index].SettingsFilePath);
+            var response = await new DaemonClient(name).SendAsync(new(LocalProtocol.Version, Guid.NewGuid(), RequestKind.ShutdownIfIdle));
+            Check(response.Success, "isolated daemon did not accept idle shutdown");
+        }
+        Console.WriteLine("PASS bootstrap.settings.explicit-file-defaults-state-logs-and-independent-processes");
+        return 0;
+    }
     if (args is ["--only", "native-upgrade", var image])
     {
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("This isolated fixture uses Linux XDG paths.");
@@ -183,12 +233,17 @@ finally
         {
             using var process = Process.GetProcessById(pid);
             if (OperatingSystem.IsLinux()) Kill(pid, 15);
-            else process.Kill(true);
+            else if (!process.HasExited) process.Kill(true);
             process.WaitForExit(10000);
         }
         catch (ArgumentException) { }
     }
-    Directory.Delete(root, true);
+    for (var attempt = 0; Directory.Exists(root) && attempt < 10; attempt++)
+    {
+        try { Directory.Delete(root, true); break; }
+        catch (UnauthorizedAccessException) when (attempt < 9) { await Task.Delay(100); }
+    }
+    if (Directory.Exists(root)) throw new IOException("Bootstrap fixture payload remained locked after daemon shutdown: " + root);
     if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", oldState);
 }
 Process StartWorker(string name, string payload)

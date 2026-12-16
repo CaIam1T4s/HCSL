@@ -74,6 +74,88 @@ if (only == "theme-raster")
     return 0;
 }
 Layout();
+if (only == "settings-persistence")
+{
+    var root = Path.Combine(Path.GetTempPath(), "hcsl-gui-settings-" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        var profile = HCSL.Infrastructure.Storage.UserSettingsProfile.Defaults(HCSL.Infrastructure.Storage.UserSettingsMode.Portable,
+            Path.Combine(root, "app", "settings.json"));
+        var session = new HCSL.Infrastructure.Storage.UserSettingsSession(profile, Path.Combine(root, "app"), Path.Combine(root, "user"));
+        profile.Save();
+        owner.AttachUserSettings(session);
+        var shell = (ShellViewModel)owner.DataContext!;
+        using var binding = new UserPreferencesBinding(session, shell);
+        shell.SelectedTheme = "浅色";
+        shell.BackgroundOpacityPercent = 43;
+        shell.SidebarTintPercent = 61;
+        shell.SidebarBlurRadius = 12;
+        steam.ExecutablePath = Path.Combine(root, "tools", "steamcmd.exe");
+        steam.InstallIfMissing = false;
+        steam.TimeoutSeconds = "150";
+        steam.InstallTimeoutSeconds = "10000";
+        var loaded = HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath);
+        Check(loaded.Theme == "light" && loaded.BackgroundOpacityPercent == 43 && loaded.SidebarTintPercent == 61 && loaded.SidebarBlurRadius == 12 &&
+              loaded.SteamCmdExecutablePath == steam.ExecutablePath && !loaded.SteamCmdInstallIfMissing && loaded.SteamCmdLoginTimeoutSeconds == 150 && loaded.SteamCmdInstallTimeoutSeconds == 10000,
+            "Host preference changes must round trip through the user settings file.");
+        steam.TimeoutSeconds = "not a number";
+        Check(HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath).SteamCmdLoginTimeoutSeconds == 150,
+            "An incomplete timeout edit must preserve the last valid preference.");
+        using (var bitmap = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96)))
+        using (var stream = new MemoryStream())
+        {
+            bitmap.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            stream.Position = 0;
+            owner.SetBackground(stream);
+        }
+        var saved = HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath);
+        Check(File.Exists(saved.BackgroundAsset), "Background bytes must be owned by the selected profile.");
+        var connection = new InstanceLibraryDaemonClient(daemon);
+        var external = Path.Combine(root, "external");
+        Directory.CreateDirectory(external);
+        session.Update(value => value with { ExternalLibraries = [new("External scrims", external)], SelectedExternalLibrary = external });
+        var reopened = new MainWindow { InstanceLibraryConnection = connection };
+        var reopenedSession = new HCSL.Infrastructure.Storage.UserSettingsSession(HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath));
+        reopened.AttachUserSettings(reopenedSession);
+        reopened.Show(); Layout();
+        Check(WindowBackdrop.GetImageSource(reopened) is not null && reopened.Classes.Contains("has-wallpaper"), "A new window must restore the saved background.");
+        PumpUntil(reopened.RestoreInstanceLibraryAsync());
+        Check(connection.Workspace?.DataRoot == external, "A new window must restore the selected external library before instance initialization.");
+        reopened.Close(); Layout();
+        Check(File.Exists(saved.BackgroundAsset) && HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath).BackgroundAsset == saved.BackgroundAsset,
+            "Closing a window must release image resources without resetting its saved preference.");
+        owner.ResetBackground();
+        Check(!File.Exists(saved.BackgroundAsset) && HCSL.Infrastructure.Storage.UserSettingsProfile.Load(profile.SettingsFilePath).BackgroundAsset == "",
+            "The explicit reset must clear the preference and remove only the owned image.");
+        daemon.IdleForPresetTests = true;
+        PumpUntil(server.ConnectAsync());
+        PumpUntil(steam.ConnectAsync());
+        var standardProfile = HCSL.Infrastructure.Storage.UserSettingsProfile.Defaults(HCSL.Infrastructure.Storage.UserSettingsMode.Standard,
+            Path.Combine(root, "switch-user", "settings.json"));
+        standardProfile.Save();
+        var switchApp = Path.Combine(root, "switch-app");
+        var switchSession = new HCSL.Infrastructure.Storage.UserSettingsSession(standardProfile, switchApp, Path.GetDirectoryName(standardProfile.SettingsFilePath));
+        var switchWindow = new MainWindow { DataContext = new ShellViewModel(new ThemeService(Avalonia.Application.Current!), steam, model, baseline) };
+        switchWindow.AttachUserSettings(switchSession);
+        switchWindow.Show(); Layout();
+        switchWindow.FindControl<HCSL.Host.Views.Pages.SettingsPage>("SettingsPageView")!.FindControl<TKCode.Arc.Switch>("PortableModeSwitch")!.IsChecked = true;
+        Layout();
+        Check(switchSession.PortableRequested && HCSL.Infrastructure.Storage.UserSettingsProfile.Discover(applicationDirectory: switchApp,
+                standardDirectory: Path.GetDirectoryName(standardProfile.SettingsFilePath)).Mode == HCSL.Infrastructure.Storage.UserSettingsMode.Portable,
+            "The GUI switch must publish an enabled portable profile.");
+        switchWindow.FindControl<HCSL.Host.Views.Pages.SettingsPage>("SettingsPageView")!.FindControl<TKCode.Arc.Switch>("PortableModeSwitch")!.IsChecked = false;
+        Layout();
+        Check(!switchSession.PortableRequested && HCSL.Infrastructure.Storage.UserSettingsProfile.Discover(applicationDirectory: switchApp,
+                standardDirectory: Path.GetDirectoryName(standardProfile.SettingsFilePath)).Mode == HCSL.Infrastructure.Storage.UserSettingsMode.Standard,
+            "The GUI switch must disable the portable marker for the next launch.");
+        switchWindow.Close(); Layout();
+        Console.WriteLine("PASS gui.settings.portable-switch-is-bidirectional");
+
+        Console.WriteLine("PASS gui.settings.persistence-appearance-steamcmd-background-and-external-library");
+    }
+    finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    return 0;
+}
 if (only is null or "settings")
 {
     var shell = (ShellViewModel)owner.DataContext!;
@@ -91,6 +173,11 @@ if (only is null or "settings")
         "Settings must share the scope title and title-bar back arrow, without a second sidebar back button.");
     Check(page.FindControl<TextBlock>("BackgroundStatus") is null,
         "Settings must omit the current-background description.");
+    Check(page.FindControl<TKCode.Arc.Switch>("PortableModeSwitch") is not null &&
+          page.FindControl<TKCode.Arc.Button>("OpenWorkspaceButton") is { } workspaceButton &&
+          page.FindControl<TKCode.Arc.Button>("OpenLibraryButton") is { } libraryButton &&
+          workspaceButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon && libraryButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon,
+        "Storage settings must use one switch and icon-only directory actions.");
     Check(page.GetVisualDescendants().OfType<SettingsRow>().All(row => row.Bounds.Height <= 61),
         "Settings must use compact native row insets instead of the spacious default.");
     Check(page.FindControl<TextBlock>("AppearanceHeading") is { FontSize: > 14 and <= 20, FontWeight: var headingWeight } &&
@@ -212,13 +299,14 @@ if (only is null or "settings")
     }
     var originalTint = shell.SidebarTintPercent;
     var originalBlur = shell.SidebarBlurRadius;
-    var originalLibrary = steam.LibraryRoot;
+    var originalLibrary = shell.ContentLibraryRoot;
     var originalExecutable = steam.ExecutablePath;
     var originalLoginTimeout = steam.TimeoutSeconds;
     var originalInstallTimeout = steam.InstallTimeoutSeconds;
     if (!steam.Connected) PumpUntil(steam.ConnectAsync());
-    var defaultLibrary = steam.LibraryRoot;
-    steam.LibraryRoot = "/custom-library";
+    var defaultLibrary = shell.DefaultContentLibraryRoot;
+    var runningLibrary = steam.LibraryRoot;
+    shell.ContentLibraryRoot = "/custom-library";
     steam.ExecutablePath = "/custom-steamcmd";
     steam.TimeoutSeconds = "42";
     steam.InstallTimeoutSeconds = "43";
@@ -235,15 +323,15 @@ if (only is null or "settings")
         Check(!page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key)).IsEffectivelyVisible,
             $"The {key} reset must disappear after restoring the default value.");
     }
-    Check(steam.LibraryRoot == defaultLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
+    Check(shell.ContentLibraryRoot == defaultLibrary && steam.LibraryRoot == runningLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
         "Download resets must restore the daemon library, managed SteamCMD and individual timeout defaults.");
     Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse")) == 1 &&
-          page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse-inline")) == 2,
+          page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse-inline")) == 4,
         "Wallpaper uses a standalone picker; both path pickers sit inside their inputs.");
     Check(new[] { page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!, page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")! }
         .All(input => input.Suffix is TKCode.Arc.Button button && button.Classes.Contains("setting-browse-inline")),
         "Path selectors must use Arc Input's native suffix action slot.");
-    steam.LibraryRoot = originalLibrary; steam.ExecutablePath = originalExecutable;
+    shell.ContentLibraryRoot = originalLibrary; steam.ExecutablePath = originalExecutable;
     steam.TimeoutSeconds = originalLoginTimeout; steam.InstallTimeoutSeconds = originalInstallTimeout;
     shell.BackgroundOpacityPercent = 81;
     shell.SidebarTintPercent = 55;

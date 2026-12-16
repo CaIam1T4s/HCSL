@@ -13,7 +13,7 @@ using HCSL.Infrastructure.Storage;
 
 namespace HCSL.Daemon.Ipc;
 
-public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operations, TimeSpan? idleTimeout = null, ServerOperations? servers = null)
+public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operations, TimeSpan? idleTimeout = null, ServerOperations? servers = null, WorkspacePaths? defaultWorkspace = null)
 {
     private static readonly HCSL.Infrastructure.Frameworks.FrameworkManager Frameworks = new();
     /// <summary>Running framework installs, keyed by request id, so a later Cancel can abort the download.</summary>
@@ -703,9 +703,9 @@ public sealed class LocalDaemonServer(string pipeName, SteamCmdOperations operat
     }
     private LocalResponse Hello(LocalRequest request)
     {
-        var paths = LocalPaths.Defaults();
+        var paths = defaultWorkspace ?? new(LocalPaths.Defaults().SettingsRoot, LocalPaths.Defaults().DataRoot, LocalPaths.Defaults().LibraryRoot);
         return new(LocalProtocol.Version, request.Id, true,
-            Defaults: new(paths.SettingsRoot, paths.DataRoot, paths.LibraryRoot), Snapshot: operations.Snapshot());
+            Defaults: paths, Snapshot: operations.Snapshot());
     }
     private static ProbeOptions RequiredOptions(LocalRequest request) => request.Options
         ?? throw new OperationRejected("HCSL-OPTIONS", "Probe options are required.");

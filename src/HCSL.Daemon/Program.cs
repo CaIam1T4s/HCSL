@@ -28,7 +28,7 @@ if (args is ["--server-gate"]) return await ServerProcessGate.RunAsync();
 if (args is ["--process-gate"]) return SteamCmdProcessGate.Run();
 if (args is ["--help"])
 {
-    Console.WriteLine("HCSL local daemon. [--pipe <name>] [--background] [--idle-seconds 0..3600]\nCurrent-user-only local IPC; no TCP listener. Ctrl+C stops tasks and exits. Idle exit defaults to 60 seconds; 0 disables it.");
+    Console.WriteLine("HCSL local daemon. [--pipe <name>] [--settings-file <path>] [--background] [--idle-seconds 0..3600]\nCurrent-user-only local IPC; no TCP listener. Ctrl+C stops tasks and exits. Idle exit defaults to 60 seconds; 0 disables it.");
     return 0;
 }
 try
@@ -37,6 +37,7 @@ try
     bool background = false;
     int idleSeconds = 60;
     bool idleSpecified = false;
+    string? settingsFile = null;
     for (int i = 0; i < args.Length; i++)
     {
         if (args[i] == "--background" && !background) { background = true; continue; }
@@ -44,31 +45,35 @@ try
         if (args[i] == "--idle-seconds" && !idleSpecified && i + 1 < args.Length &&
             int.TryParse(args[++i], out idleSeconds) && idleSeconds is >= 0 and <= 3600)
         { idleSpecified = true; continue; }
+        if (args[i] == "--settings-file" && settingsFile is null && i + 1 < args.Length)
+        { settingsFile = Path.GetFullPath(args[++i]); continue; }
         throw new ArgumentException("Use --help.");
     }
     if (background) BackgroundConsole.Detach();
-    var pipe = LocalProtocol.PipeName(requestedPipe);
-    HCSL.Application.Diagnostics.DiagnosticsLog.Configure(LocalPaths.DiagnosticsDirectory(), "daemon.log");
+    var userSettings = UserSettingsProfile.Discover(settingsFile).PrepareStorage();
+    var pipe = LocalProtocol.PipeName(requestedPipe ?? LocalProtocol.ProfilePipeName(userSettings.SettingsFilePath, userSettings.UsesIsolatedDaemon));
+    HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "daemon.log");
     HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", "start pid=" + Environment.ProcessId + " pipe=" + pipe + " idle-seconds=" + idleSeconds + " background=" + background);
-    var state = OperatingSystem.IsWindows()
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HCSL", "daemon")
-        : Path.Combine(AbsoluteStateHome(), "hcsl", "daemon");
+    var state = userSettings.DaemonStateDirectory;
     if (OperatingSystem.IsWindows()) Directory.CreateDirectory(state);
     else Directory.CreateDirectory(state, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     var lockPath = Path.Combine(state, pipe + ".lock");
     if (new FileInfo(lockPath).LinkTarget is not null) throw new IOException("Invalid daemon lock.");
     using var singleton = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+    userSettings.PrepareWorkspace();
     using var stop = new CancellationTokenSource();
     if (!background || !OperatingSystem.IsWindows())
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
     using var term = OperatingSystem.IsLinux() ? PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx => { ctx.Cancel = true; stop.Cancel(); }) : null;
     await using var operations = new SteamCmdOperations(new SteamCmdService(DaemonBinary.Path));
-    var sessionMarker = Path.Combine(LocalPaths.Defaults().LibraryRoot, ".hcsl", "server-session.json");
+    var workspace = userSettings.Workspace;
+    var sessionMarker = Path.Combine(workspace.LibraryRoot, ".hcsl", "server-session.json");
     await using var servers = new ServerOperations(OperatingSystem.IsWindows()
         ? new WindowsServerRuntime() : new SystemdServerRuntime(DaemonBinary.Path), sessionMarker,
-        Path.Combine(LocalPaths.Defaults().DataRoot, "instances"));
+        Path.Combine(workspace.DataRoot, "instances"));
     Console.WriteLine("HCSL daemon ready: " + pipe);
-    await new LocalDaemonServer(pipe, operations, TimeSpan.FromSeconds(idleSeconds), servers).RunAsync(stop.Token);
+    await new LocalDaemonServer(pipe, operations, TimeSpan.FromSeconds(idleSeconds), servers,
+        new(workspace.SettingsRoot, workspace.DataRoot, workspace.LibraryRoot)).RunAsync(stop.Token);
     HCSL.Application.Diagnostics.DiagnosticsLog.Write("daemon", "exit reason=" + (stop.IsCancellationRequested ? "cancelled" : "completed"));
     return 0;
 }
@@ -81,11 +86,5 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or A
 {
     Console.Error.WriteLine("HCSL-DAEMON-START: Cannot start local daemon (invalid arguments, directory permissions or another owner).");
     return 2;
-}
-static string AbsoluteStateHome()
-{
-    var state = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-    return !string.IsNullOrWhiteSpace(state) && Path.IsPathFullyQualified(state) ? state
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "state");
 }
 public static class DaemonEntry { }

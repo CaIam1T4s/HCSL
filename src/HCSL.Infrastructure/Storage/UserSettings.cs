@@ -33,12 +33,12 @@ public sealed record UserSettingsProfile
     private JsonObject source = new();
 
     public WorkspaceRequest Workspace => new(SettingsDirectory, DataRoot, LibraryRoot);
-    public string DiagnosticsDirectory => Path.Combine(SettingsFileDirectory, "logs");
-    public string DaemonStateDirectory => Path.Combine(SettingsFileDirectory, "daemon");
-    // Include the current user even for a portable application on a shared local drive.
-    public string DaemonScope => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-        System.Text.Encoding.UTF8.GetBytes(Environment.UserDomainName + "\\" + Environment.UserName + "\n" +
-            (OperatingSystem.IsWindows() ? SettingsFilePath.ToUpperInvariant() : SettingsFilePath))))[..24].ToLowerInvariant();
+    public string DiagnosticsDirectory => Mode == UserSettingsMode.Portable || UsesIsolatedDaemon || OperatingSystem.IsWindows()
+        ? Path.Combine(SettingsFileDirectory, "logs") : Path.Combine(DataRoot, "logs");
+    public string DaemonStateDirectory => Mode == UserSettingsMode.Portable || UsesIsolatedDaemon || OperatingSystem.IsWindows()
+        ? Path.Combine(SettingsFileDirectory, "daemon") : Path.Combine(Xdg("XDG_STATE_HOME", Path.Combine(".local", "state")), "hcsl", "daemon");
+    public bool UsesIsolatedDaemon => Mode == UserSettingsMode.Portable || !string.Equals(SettingsFilePath,
+        Path.Combine(StandardDirectory, "settings.json"), LocalPaths.Comparison);
 
     public static string StandardDirectory => OperatingSystem.IsWindows()
         ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HCSL")
@@ -129,7 +129,8 @@ public sealed record UserSettingsProfile
         Directory.CreateDirectory(SettingsFileDirectory);
         // This lock serializes new frontends migrating metadata; the workspace lease refuses active tasks.
         using var migration = LocalPaths.CreateFile(Path.Combine(SettingsFileDirectory, ".settings-migration.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        if (Directory.Exists(target)) return Load(SettingsFilePath);
+        if (Directory.Exists(target))
+            throw new WorkspaceException("HCSL-MIGRATION", "Both legacy and new workspace metadata exist; select the original workspace explicitly.");
         using (new LocalWorkspaceManager().Acquire(Workspace)) { }
         var legacyFile = Path.Combine(SettingsDirectory, "settings.json");
         var legacyBindings = File.Exists(legacyFile) ? legacyFile : Path.Combine(SettingsDirectory, LocalWorkspaceManager.BindingsFileName);
@@ -149,6 +150,22 @@ public sealed record UserSettingsProfile
         if (!sameRoot) File.Delete(Path.Combine(target, "settings.json"));
         moved.Save();
         return moved;
+    }
+
+    /// <summary>Called by a newly owned daemon before accepting requests.</summary>
+    public void PrepareWorkspace()
+    {
+        if (!Directory.Exists(SettingsDirectory) || !File.Exists(Path.Combine(SettingsDirectory, LocalWorkspaceManager.BindingsFileName)) &&
+            !File.Exists(Path.Combine(SettingsDirectory, "settings.json")))
+        {
+            using (new LocalWorkspaceManager().Acquire(Workspace)) { }
+            return;
+        }
+        var configured = LocalPaths.Defaults(SettingsDirectory);
+        if (!string.Equals(configured.DataRoot, DataRoot, LocalPaths.Comparison))
+            throw new WorkspaceException("HCSL-MIGRATION", "Moving the data root requires an explicit workspace migration.");
+        if (string.Equals(configured.LibraryRoot, LibraryRoot, LocalPaths.Comparison)) return;
+        new LocalWorkspaceManager().RebindLibrary(configured, LibraryRoot);
     }
 
     public UserSettingsProfile WithMode(UserSettingsMode mode, string? targetFile = null)

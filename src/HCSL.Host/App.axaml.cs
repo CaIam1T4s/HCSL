@@ -24,11 +24,27 @@ public partial class App : Avalonia.Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var smoke = desktop.Args is ["--package-smoke"] ? new PackageTableSmoke() : null;
-            var bootstrapper = new DaemonBootstrapper(smoke?.Pipe);
-            IDaemonClient daemon = smoke is null ? new DaemonClient() : smoke;
-            var steamCmd = new SteamCmdController(daemon, action => Dispatcher.UIThread.Post(action), bootstrapper);
-            HCSL.Application.Diagnostics.DiagnosticsLog.Configure(
-                HCSL.Infrastructure.Storage.LocalPaths.DiagnosticsDirectory(), "host.log");
+            var smokeSettingsFile = smoke is null ? null : Path.Combine(Path.GetTempPath(), smoke.Pipe, "settings.json");
+            var userSettings = smoke is null
+                ? HCSL.Infrastructure.Storage.UserSettingsProfile.Discover().PrepareStorage()
+                : HCSL.Infrastructure.Storage.UserSettingsProfile.Defaults(HCSL.Infrastructure.Storage.UserSettingsMode.Standard, smokeSettingsFile);
+            var settingsSession = new HCSL.Infrastructure.Storage.UserSettingsSession(userSettings);
+            var pipe = HCSL.Contracts.LocalProtocol.ProfilePipeName(userSettings.SettingsFilePath, userSettings.UsesIsolatedDaemon);
+            var bootstrapper = new DaemonBootstrapper(smoke?.Pipe ?? pipe, settingsFile: userSettings.SettingsFilePath,
+                expectedWorkspace: smoke is null ? new(userSettings.SettingsDirectory, userSettings.DataRoot, userSettings.LibraryRoot) : null,
+                stateDirectory: userSettings.DaemonStateDirectory);
+            IDaemonClient daemon = smoke is null ? new DaemonClient(pipe) : smoke;
+            var steamCmd = new SteamCmdController(daemon, action => Dispatcher.UIThread.Post(action), bootstrapper)
+            {
+                SettingsRoot = userSettings.SettingsDirectory,
+                DataRoot = userSettings.DataRoot,
+                LibraryRoot = userSettings.LibraryRoot,
+                ExecutablePath = userSettings.SteamCmdExecutablePath,
+                InstallIfMissing = userSettings.SteamCmdInstallIfMissing,
+                TimeoutSeconds = userSettings.SteamCmdLoginTimeoutSeconds.ToString(),
+                InstallTimeoutSeconds = userSettings.SteamCmdInstallTimeoutSeconds.ToString()
+            };
+            if (smoke is null) HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "host.log");
             HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "start pid=" + Environment.ProcessId + " v" + ProductVersion.Current);
             var baseline = new BaselineController(new BaselineClient(daemon,
                 () => new(steamCmd.SettingsRoot, steamCmd.DataRoot, steamCmd.LibraryRoot)));
@@ -40,14 +56,36 @@ public partial class App : Avalonia.Application
             desktop.Exit += (_, _) =>
             {
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
+                if (smoke is not null) ShutdownIdleDaemonAsync(daemon).GetAwaiter().GetResult();
                 servers.Dispose(); steamCmd.Dispose(); baseline.Dispose(); smoke?.Dispose();
             };
+            var shell = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline)
+            {
+                DefaultContentLibraryRoot = HCSL.Infrastructure.Storage.UserSettingsProfile.Defaults(userSettings.Mode, userSettings.SettingsFilePath).LibraryRoot,
+                ContentLibraryRoot = userSettings.LibraryRoot,
+                SelectedTheme = userSettings.Theme switch
+                {
+                    HCSL.Infrastructure.Storage.UserSettingsProfile.LightTheme => "浅色",
+                    HCSL.Infrastructure.Storage.UserSettingsProfile.DarkTheme => "深色",
+                    _ => "跟随系统"
+                },
+                BackgroundOpacityPercent = userSettings.BackgroundOpacityPercent,
+                SidebarTintPercent = userSettings.SidebarTintPercent,
+                SidebarBlurRadius = userSettings.SidebarBlurRadius
+            };
+            var preferences = new UserPreferencesBinding(settingsSession, shell);
+            desktop.Exit += (_, _) => preferences.Dispose();
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline),
+                DataContext = shell,
                 InstanceLibraryConnection = instanceDaemon,
                 ShutdownIdleDaemon = smoke is null ? () => ShutdownIdleDaemonAsync(daemon) : null
             };
+            if (smoke is null)
+            {
+                preferences.SaveFailed += error => ((MainWindow)desktop.MainWindow).ShowInstanceNotification("设置未保存", error.Message);
+                ((MainWindow)desktop.MainWindow).AttachUserSettings(settingsSession);
+            }
             if (smoke is not null)
                 desktop.MainWindow.Opened += async (_, _) =>
                 {
@@ -68,9 +106,11 @@ public partial class App : Avalonia.Application
             else
                 desktop.MainWindow.Opened += async (_, _) =>
                 {
+                    await ((MainWindow)desktop.MainWindow).RestoreInstanceLibraryAsync();
                     var connection = steamCmd.ConnectAsync();
                     var serverInitialization = servers.InitializeAsync();
                     await Task.WhenAll(connection, serverInitialization);
+                    if (Guid.TryParse(settingsSession.Current.StartupInstanceId, out var startup)) shell.RestoreStartupInstance(startup);
                     if (steamCmd.Connected) await baseline.RefreshStatusAsync();
                 };
         }

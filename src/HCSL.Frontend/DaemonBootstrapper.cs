@@ -16,10 +16,12 @@ public sealed class DaemonStartupException(string code, string message, Exceptio
 }
 
 /// <summary>Application startup transport composition, not a SteamCMD/task launcher.</summary>
-public sealed class DaemonBootstrapper(string? pipeName = null, string? payloadDirectory = null) : IDaemonBootstrapper
+public sealed class DaemonBootstrapper(string? pipeName = null, string? payloadDirectory = null, string? settingsFile = null, WorkspacePaths? expectedWorkspace = null, string? stateDirectory = null) : IDaemonBootstrapper
 {
     private readonly string pipe = LocalProtocol.PipeName(pipeName);
     private readonly string payload = Path.GetFullPath(payloadDirectory ?? Path.Combine(AppContext.BaseDirectory, "daemon"));
+    private readonly string? settingsFilePath = settingsFile;
+    private readonly string? stateDirectoryOverride = stateDirectory;
 
     public async Task EnsureRunningAsync(CancellationToken cancellationToken = default)
     {
@@ -75,7 +77,7 @@ public sealed class DaemonBootstrapper(string? pipeName = null, string? payloadD
     {
         var hello = await ProbeAsync(ct);
         if (hello is null) return false;
-        if (!IsStale(hello)) return true;
+        if (!IsStale(hello) && (expectedWorkspace is null || hello.Defaults == expectedWorkspace)) return true;
         await ReplaceAsync(hello, ct);
         return false;
     }
@@ -204,6 +206,11 @@ public sealed class DaemonBootstrapper(string? pipeName = null, string? payloadD
         start.ArgumentList.Add("--background");
         start.ArgumentList.Add("--pipe");
         start.ArgumentList.Add(pipe);
+        if (!string.IsNullOrWhiteSpace(settingsFilePath))
+        {
+            start.ArgumentList.Add("--settings-file");
+            start.ArgumentList.Add(settingsFilePath);
+        }
         using var process = Process.Start(start) ?? throw new DaemonStartupException("HCSL-DAEMON-START", "Cannot launch the local daemon.");
         // The background child replaces its OS standard handles with null devices before accepting IPC.
         // Never kill it on frontend disposal or startup cancellation.
@@ -217,8 +224,11 @@ public sealed class DaemonBootstrapper(string? pipeName = null, string? payloadD
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
     private static string DotnetHost() => Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
-    private static string StateDirectory()
+    private string StateDirectory()
     {
+        if (!string.IsNullOrWhiteSpace(stateDirectoryOverride)) return Path.GetFullPath(stateDirectoryOverride);
+        if (!string.IsNullOrWhiteSpace(settingsFilePath))
+            return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsFilePath))!, "daemon");
         if (OperatingSystem.IsWindows())
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HCSL", "daemon");
         var state = Environment.GetEnvironmentVariable("XDG_STATE_HOME");

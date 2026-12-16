@@ -61,6 +61,15 @@ public static class LocalProtocol
             return "hcsl-v1-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16].ToLowerInvariant();
         }
     }
+    /// <summary>Shared standard installations retain the user pipe; portable and explicit profiles get their own scope.</summary>
+    public static string ProfilePipeName(string settingsFile, bool isolated) => PipeName(
+        Environment.GetEnvironmentVariable("HCSL_PIPE_NAME") ?? (isolated ? SettingsPipeName(settingsFile) : null));
+    public static string SettingsPipeName(string settingsFile)
+    {
+        var path = Path.GetFullPath(settingsFile);
+        if (OperatingSystem.IsWindows()) path = path.ToUpperInvariant();
+        return DefaultPipeName + "-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path)))[..16].ToLowerInvariant();
+    }
     public static string PipeName(string? name = null)
     {
         name ??= Environment.GetEnvironmentVariable("HCSL_PIPE_NAME") ?? DefaultPipeName;

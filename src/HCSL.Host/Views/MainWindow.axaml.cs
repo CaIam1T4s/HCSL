@@ -64,7 +64,7 @@ public partial class MainWindow : ArcWindow
         DataContextChanged += (_, _) => SetChromeModel(DataContext as ShellViewModel);
         SettingsPageView.ActiveSectionChanged += key => SettingsSidebar.SelectedKey = key;
         SettingsPageView.RefreshNavigation();
-        Closed += (_, _) => { windowClosed = true; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ResetBackground(); };
+        Closed += (_, _) => { windowClosed = true; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ReleaseBackground(); };
         Closing += OnClosing;
         KeyDown += (_, e) =>
         {
@@ -580,19 +580,44 @@ public partial class MainWindow : ArcWindow
 
     public void SetBackground(Stream stream)
     {
-        var image = new Bitmap(stream);
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        var bytes = buffer.ToArray();
+        using var validation = new MemoryStream(bytes);
+        var image = new Bitmap(validation);
+        try
+        {
+            if (UserSettings is { } settings)
+            {
+                using var copy = new MemoryStream(bytes);
+                var extension = bytes.Length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 ? ".jpg" : ".png";
+                settings.SaveBackground(copy, extension);
+            }
+        }
+        catch { image.Dispose(); throw; }
+        ApplyBackground(image);
+    }
+
+    private void ApplyBackground(Bitmap image)
+    {
         WindowBackdrop.SetImageSource(this, image);
-        Classes.Set("has-wallpaper", image is not null);
+        Classes.Set("has-wallpaper", true);
         _background?.Dispose();
         _background = image;
         SettingsPageView.UpdateBackgroundReset(true);
     }
-    public void ResetBackground()
+    private void ReleaseBackground()
     {
         WindowBackdrop.SetImageSource(this, null);
         Classes.Set("has-wallpaper", false);
         _background?.Dispose();
         _background = null;
+    }
+
+    public void ResetBackground()
+    {
+        UserSettings?.ClearBackground();
+        ReleaseBackground();
         SettingsPageView.UpdateBackgroundReset(false);
     }
 }

@@ -13,6 +13,7 @@ internal sealed class PackageTableSmoke : IDaemonClient, IDisposable
 {
     private const string PresetName = "AOT Test Preset", MapName = "de_inferno", PoolName = "AOT Test Pool";
     private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("hcsl-package-workspace-");
+    public string SettingsFilePath => Path.Combine(Path.GetTempPath(), Pipe, "settings.json");
     private readonly DaemonClient client;
     private readonly WorkspacePaths paths;
     public string Pipe { get; } = $"hcsl-package-smoke-{Guid.NewGuid():N}";
@@ -78,5 +79,10 @@ internal sealed class PackageTableSmoke : IDaemonClient, IDisposable
         }
     }
 
-    public void Dispose() => root.Delete(recursive: true);
+    public void Dispose()
+    {
+        root.Delete(recursive: true);
+        var profile = Path.GetDirectoryName(SettingsFilePath)!;
+        if (Directory.Exists(profile)) Directory.Delete(profile, recursive: true);
+    }
 }

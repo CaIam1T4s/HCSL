@@ -26,6 +26,16 @@ public sealed class UserSettingsSession(UserSettingsProfile profile, string? app
         Changed?.Invoke();
     }
 
+    public void RequestLibraryRoot(string path)
+    {
+        path = Path.GetFullPath(path);
+        var target = (Pending ?? Current) with { LibraryRoot = path };
+        LocalPaths.ValidateRoots(target.SettingsDirectory, target.DataRoot, path);
+        target.Save();
+        Pending = target;
+        Changed?.Invoke();
+    }
+
     public void RequestMode(UserSettingsMode mode)
     {
         if (mode == (Pending ?? Current).Mode) return;
@@ -71,6 +81,8 @@ public sealed class UserSettingsSession(UserSettingsProfile profile, string? app
 
     public string SaveBackground(Stream stream, string extension = ".png")
     {
+        var oldCurrent = Current;
+        var oldPending = Pending;
         var file = WriteBackground(Current, stream, extension);
         string? pendingFile = null;
         try
@@ -94,6 +106,8 @@ public sealed class UserSettingsSession(UserSettingsProfile profile, string? app
         }
         catch
         {
+            Current = oldCurrent;
+            Pending = oldPending;
             File.Delete(file);
             if (pendingFile is not null) File.Delete(pendingFile);
             throw;
@@ -102,13 +116,24 @@ public sealed class UserSettingsSession(UserSettingsProfile profile, string? app
 
     public void ClearBackground()
     {
+        var oldCurrent = Current;
+        var oldPendingProfile = Pending;
         var previous = Current.BackgroundAsset;
         var previousPending = Pending?.BackgroundAsset;
         Current = Current with { BackgroundAsset = "" };
         if (Pending is { } pending) Pending = pending with { BackgroundAsset = "" };
-        if (Pending is { Mode: UserSettingsMode.Standard } && Current.Mode == UserSettingsMode.Portable)
-            Pending.Save();
-        else { Current.Save(); Pending?.Save(); }
+        try
+        {
+            if (Pending is { Mode: UserSettingsMode.Standard } && Current.Mode == UserSettingsMode.Portable)
+                Pending.Save();
+            else { Current.Save(); Pending?.Save(); }
+        }
+        catch
+        {
+            Current = oldCurrent;
+            Pending = oldPendingProfile;
+            throw;
+        }
         DeleteOwnedAsset(previous, Current.SettingsFileDirectory);
         if (Pending is { } next) DeleteOwnedAsset(previousPending, next.SettingsFileDirectory);
         Changed?.Invoke();

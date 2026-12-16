@@ -13,6 +13,8 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
     private static string BindingsPath(string root) => File.Exists(Path.Combine(root, BindingsFileName))
         ? Path.Combine(root, BindingsFileName)
         : File.Exists(Path.Combine(root, "settings.json")) ? Path.Combine(root, "settings.json") : Path.Combine(root, BindingsFileName);
+    private static string BindingPath(string root, string target) =>
+        Path.GetRelativePath(root, target).Replace(Path.DirectorySeparatorChar, '/');
     private static string ResolveRoot(string path, string settingsRoot) => LocalPaths.Canonicalize(Path.GetFullPath(path, settingsRoot));
     [JsonSourceGenerationOptions(WriteIndented = true)]
     [JsonSerializable(typeof(Marker))]
@@ -121,7 +123,7 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
             foreach (var child in children) LocalPaths.CreatePrivateDirectory(child);
             var settingsPath = BindingsPath(config);
             LocalPaths.RejectLink(settingsPath);
-            if (!File.Exists(settingsPath)) AtomicWrite(settingsPath, new Settings(1, Path.GetRelativePath(config, data), Path.GetRelativePath(config, library), dataMarker.Id, libraryMarker.Id));
+            if (!File.Exists(settingsPath)) AtomicWrite(settingsPath, new Settings(1, BindingPath(config, data), BindingPath(config, library), dataMarker.Id, libraryMarker.Id));
         }
         finally { for (var i = locks.Count - 1; i >= 0; i--) locks[i].Dispose(); }
     }
@@ -212,7 +214,7 @@ public sealed partial class LocalWorkspaceManager : IWorkspaceManager
             }
             foreach (var child in children) LocalPaths.CreatePrivateDirectory(child);
             if (!File.Exists(settingsPath))
-                AtomicWrite(settingsPath, new Settings(1, Path.GetRelativePath(config, data), Path.GetRelativePath(config, library), markers[1].Id, markers[2].Id));
+                AtomicWrite(settingsPath, new Settings(1, BindingPath(config, data), BindingPath(config, library), markers[1].Id, markers[2].Id));
             if (!serverRecovery)
             {
                 var session = Path.Combine(library, ".hcsl", "server-session.json");

@@ -5,6 +5,8 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using HCSL.Host.ViewModels;
+using HCSL.Infrastructure.Storage;
+using TKCode.Arc;
 using TKCode.Arc.Motion;
 
 namespace HCSL.Host.Views.Pages;
@@ -12,6 +14,7 @@ namespace HCSL.Host.Views.Pages;
 public partial class SettingsPage : UserControl
 {
     private readonly (string Key, Control Heading)[] sections;
+
     private (string Key, double Offset)? navigationTarget;
     private readonly MotionValue<double> sectionScrollMotion;
     private double? animatedScrollOffset;
@@ -30,7 +33,12 @@ public partial class SettingsPage : UserControl
                 0, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
             SettingsScrollViewer.Offset = new Vector(0, animatedScrollOffset.Value);
         };
-        sections = [("appearance", AppearanceHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
+        sections = [("appearance", AppearanceHeading), ("storage", StorageHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
+        PortableModeSwitch.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TKCode.Arc.Switch.IsCheckedProperty)
+                PortableModeChanged();
+        };
         SettingsScrollViewer.ScrollChanged += (_, _) =>
         {
             var currentOffset = SettingsScrollViewer.Offset.Y;
@@ -109,6 +117,67 @@ public partial class SettingsPage : UserControl
     public void ShowDownloadSettings() => ShowSection("downloads");
     private ShellViewModel? Model => DataContext as ShellViewModel;
 
+    private UserSettingsSession? settings;
+    private bool refreshingStorage;
+
+    internal void AttachSettings(UserSettingsSession session)
+    {
+        settings = session;
+        session.Changed += RefreshStorage;
+        RefreshStorage();
+        Unloaded += (_, _) => session.Changed -= RefreshStorage;
+    }
+
+    private void RefreshStorage()
+    {
+        refreshingStorage = true;
+        PortableModeSwitch.IsChecked = settings?.PortableRequested == true;
+        var profile = settings?.Pending ?? settings?.Current;
+        DefaultWorkspaceRow.Description = profile?.DataRoot ?? "-";
+        DefaultLibraryRow.Description = profile?.LibraryRoot ?? "-";
+        StorageRestartNote.IsVisible = settings?.Pending is not null;
+        refreshingStorage = false;
+    }
+
+    private async void OpenDefaultWorkspace(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is MainWindow window && settings is { } session)
+            try { await new LocalDirectoryOpener().OpenAsync((session.Pending ?? session.Current).DataRoot); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { window.ShowInstanceNotification("无法打开目录", error.Message); }
+    }
+
+    private void PortableModeChanged()
+    {
+        if (refreshingStorage || settings is not { } session) return;
+        var targetMode = PortableModeSwitch.IsChecked == true ? UserSettingsMode.Portable : UserSettingsMode.Standard;
+        if ((targetMode == UserSettingsMode.Portable) == session.PortableRequested) return;
+        if (Model is { } model && (!model.SteamCmd.Connected || !model.SteamCmd.CanEdit || model.Servers.Busy || model.Servers.Server.Active ||
+            !model.Servers.Server.Connected || model.Servers.Server.State == HCSL.Core.ServerState.RecoveryRequired || model.Servers.DownloadsInProgress))
+        {
+            RefreshStorage();
+            (TopLevel.GetTopLevel(this) as MainWindow)?.ShowInstanceNotification("暂时不能切换存储模式", "请先停止服务器、完成下载并确认宿主已连接。", ToastKind.Warning);
+            return;
+        }
+        try
+        {
+            session.RequestMode(targetMode);
+            if (TopLevel.GetTopLevel(this) is MainWindow window)
+                window.ShowInstanceNotification("存储模式已保存", "重启应用后生效，原目录中的数据保留。", ToastKind.Success);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            RefreshStorage();
+            if (TopLevel.GetTopLevel(this) is MainWindow window) window.ShowInstanceNotification("无法切换存储模式", error.Message);
+        }
+    }
+
+    private async void OpenDefaultLibrary(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is MainWindow window && settings is { } session)
+            try { await new LocalDirectoryOpener().OpenAsync((session.Pending ?? session.Current).LibraryRoot); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { window.ShowInstanceNotification("无法打开目录", error.Message); }
+    }
+
     private void ResetSetting(object? sender, RoutedEventArgs e)
     {
         if (Model is not { } model || (sender as TKCode.Arc.Button)?.Tag is not string key) return;
@@ -119,7 +188,7 @@ public partial class SettingsPage : UserControl
             case "opacity": model.BackgroundOpacityPercent = 100; break;
             case "tint": model.SidebarTintPercent = 72; break;
             case "blur": model.SidebarBlurRadius = 18; break;
-            case "library": model.SteamCmd.ResetLibraryRoot(); break;
+            case "library": model.ContentLibraryRoot = model.DefaultContentLibraryRoot; break;
             case "executable": model.SteamCmd.ExecutablePath = ""; break;
             case "login-timeout": model.SteamCmd.TimeoutSeconds = "600"; break;
             case "install-timeout": model.SteamCmd.InstallTimeoutSeconds = "21600"; break;
@@ -134,7 +203,7 @@ public partial class SettingsPage : UserControl
             var folders = await window.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
                 { Title = "选择内容库文件夹", AllowMultiple = false });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path && model.SteamCmd.CanEdit)
-                model.SteamCmd.LibraryRoot = path;
+                model.ContentLibraryRoot = path;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
         { window.ShowInstanceNotification("无法选择文件夹", error.Message); }

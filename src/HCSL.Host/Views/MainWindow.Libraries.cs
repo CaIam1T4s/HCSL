@@ -14,7 +14,47 @@ public partial class MainWindow
     private string? selectedLibrary;
     private bool libraryButtonsReady;
     private int libraryScan;
+    internal HCSL.Infrastructure.Storage.UserSettingsSession? UserSettings { get; private set; }
     internal HCSL.Frontend.InstanceLibraryDaemonClient? InstanceLibraryConnection { get; init; }
+
+    internal void AttachUserSettings(HCSL.Infrastructure.Storage.UserSettingsSession session)
+    {
+        UserSettings = session;
+        SettingsPageView.AttachSettings(session);
+        if (session.Current.BackgroundAsset.Length > 0)
+        {
+            try
+            {
+                using var stream = File.OpenRead(session.Current.BackgroundAsset);
+                ApplyBackground(new Avalonia.Media.Imaging.Bitmap(stream));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+            { ShowInstanceNotification("无法恢复背景图片", error.Message); }
+        }
+        selectedLibrary = session.Current.SelectedExternalLibrary;
+        foreach (var item in session.Current.ExternalLibraries)
+        {
+            inspectedLibraries.Add(item.Path);
+            libraryNames[item.Path] = item.Name;
+        }
+    }
+
+    internal async Task RestoreInstanceLibraryAsync()
+    {
+        if (UserSettings is not { } settings || InstanceLibraryConnection is not { } connection) return;
+        if (settings.Current.SelectedExternalLibrary is not { } selected || !inspectedLibraries.Contains(selected)) return;
+        try
+        {
+            if (!Directory.Exists(selected)) throw new DirectoryNotFoundException("实例库目录不存在：" + selected);
+            await Task.Run(() => LocalInstanceStore.InspectLibrary(selected));
+            connection.Workspace = LibraryWorkspace(selected);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or HCSL.Core.InstanceException)
+        {
+            selectedLibrary = null;
+            ShowInstanceNotification("无法恢复实例库", error.Message);
+        }
+    }
 
     private void UpdateLibraryScope(bool visible, bool instanceScope)
     {
@@ -33,7 +73,7 @@ public partial class MainWindow
         if (items.Count == 0)
         {
             string? defaultPath = null;
-            try { defaultPath = Path.Combine(LocalPaths.Defaults().DataRoot, "instances"); }
+            try { defaultPath = Path.Combine(UserSettings?.Current.DataRoot ?? LocalPaths.Defaults().DataRoot, "instances"); }
             catch (HCSL.Application.Abstractions.WorkspaceException) { }
             items.Add(new SidebarItem { Key = "default", Label = Format("默认实例库", defaultPath), Icon = ArcIcons.Folder });
             items.Add(new SidebarItem { Key = "add", Label = "添加实例库", Icon = TKCode.Arc.Icons.Lucide.Lucide.Geometry(TKCode.Arc.Icons.Lucide.LucideIconKind.CirclePlus), IsAction = true });
@@ -44,7 +84,7 @@ public partial class MainWindow
             var name = Path.GetFileName(library);
             items.Insert(items.Count - 1, new SidebarItem { Key = library, Label = Format(libraryNames.GetValueOrDefault(library, name.Length == 0 ? library : name), library), Icon = ArcIcons.Folder });
         }
-        var selection = items.Single(item => item.Key == (selectedLibrary ?? "default"));
+        var selection = items.FirstOrDefault(item => item.Key == (selectedLibrary ?? "default")) ?? items.Single(item => item.Key == "default");
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (selection.Key == (selectedLibrary ?? "default") && items.Contains(selection))
@@ -108,7 +148,7 @@ public partial class MainWindow
             }
             if (servers.Server.LiveInstanceId is not null && connection.RunWorkspace is null)
             {
-                var defaults = LocalPaths.Defaults();
+                var defaults = UserSettings?.Current.Workspace ?? LocalPaths.Defaults();
                 connection.RunWorkspace = connection.Workspace ?? new(defaults.SettingsRoot, defaults.DataRoot, defaults.LibraryRoot);
             }
             else if (servers.Server.LiveInstanceId is null) connection.RunWorkspace = null;
@@ -131,14 +171,24 @@ public partial class MainWindow
             inspectedLibraries.Add(path);
             if (name is not null) libraryNames[path] = name;
         }
+        try
+        {
+            UserSettings?.Update(current => current with
+            {
+                ExternalLibraries = inspectedLibraries.Select(path => new ExternalLibrarySetting(libraryNames.GetValueOrDefault(path, Path.GetFileName(path)), path)).ToArray(),
+                SelectedExternalLibrary = selectedLibrary
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { ShowInstanceNotification("实例库选择未保存", error.Message); }
         DefaultInstancesPage.SetLibraryEntries(InstanceLibraryConnection is null ? snapshot?.Instances : null);
         RebuildLibraryButtons();
         UpdateShellStatus();
     }
 
-    private static HCSL.Contracts.WorkspacePaths LibraryWorkspace(string path)
+    private HCSL.Contracts.WorkspacePaths LibraryWorkspace(string path)
     {
-        var defaults = LocalPaths.Defaults();
+        var defaults = UserSettings?.Current.Workspace ?? LocalPaths.Defaults();
         var identity = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
         var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(identity)));
         return new(defaults.SettingsRoot + "-instance-libraries" + Path.DirectorySeparatorChar + key,

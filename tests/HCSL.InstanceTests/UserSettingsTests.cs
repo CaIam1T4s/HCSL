@@ -97,6 +97,29 @@ internal static class UserSettingsTests
                 "legacy config must migrate without losing custom roots");
             Console.WriteLine("PASS settings.migration.legacy-identities-and-custom-roots");
 
+            var contentProfile = UserSettingsProfile.Defaults(UserSettingsMode.Portable, Path.Combine(root, "content", "settings.json"));
+            contentProfile.Save();
+            WorkspaceIdentity initialContentIdentity;
+            using (var lease = new LocalWorkspaceManager().Acquire(contentProfile.Workspace)) initialContentIdentity = lease.Identity;
+            File.WriteAllText(Path.Combine(contentProfile.LibraryRoot, "server", "keep.txt"), "old content");
+            var contentSession = new UserSettingsSession(contentProfile);
+            var newContent = Path.Combine(root, "other-content");
+            contentSession.RequestLibraryRoot(newContent);
+            Check(contentSession.Current.LibraryRoot == contentProfile.LibraryRoot && UserSettingsProfile.Load(contentProfile.SettingsFilePath).LibraryRoot == newContent,
+                "content path must be staged for restart without redirecting active requests");
+            var contentReloaded = UserSettingsProfile.Load(contentProfile.SettingsFilePath);
+            using (new LocalWorkspaceManager().Acquire(contentProfile.Workspace))
+            {
+                try { contentReloaded.PrepareWorkspace(); throw new Exception("busy content library was rebound"); }
+                catch (WorkspaceException error) when (error.Code == "HCSL-LOCK") { }
+            }
+            contentReloaded.PrepareWorkspace();
+            using (var lease = new LocalWorkspaceManager().Acquire(contentReloaded.Workspace))
+                Check(lease.Identity.DataId == initialContentIdentity.DataId && lease.Identity.LibraryId != initialContentIdentity.LibraryId,
+                    "library rebinding must retain instance data identity and use the target library's identity");
+            Check(File.ReadAllText(Path.Combine(contentProfile.LibraryRoot, "server", "keep.txt")) == "old content", "library rebinding deleted old content");
+            Console.WriteLine("PASS settings.content-library.staged-rebind-preserves-data-and-refuses-busy-workspaces");
+
             var badTarget = Path.Combine(root, "blocked");
             Directory.CreateDirectory(badTarget);
             Directory.CreateDirectory(Path.Combine(badTarget, "settings.json"));

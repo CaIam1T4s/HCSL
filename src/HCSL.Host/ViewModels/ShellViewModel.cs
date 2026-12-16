@@ -24,6 +24,20 @@ public sealed class InstanceSection(string id, string label) : ObservableObject
 
 public sealed class ShellViewModel : ObservableObject
 {
+    public string DefaultContentLibraryRoot { get; init; } = "";
+    private string contentLibraryRoot = "";
+    public string ContentLibraryRoot
+    {
+        get => contentLibraryRoot;
+        set
+        {
+            if (contentLibraryRoot == value) return;
+            contentLibraryRoot = value;
+            Notify(); Notify(nameof(IsContentLibraryRootDefault));
+        }
+    }
+    public bool IsContentLibraryRootDefault => ContentLibraryRoot == DefaultContentLibraryRoot;
+
     public SteamCmdController SteamCmd { get; }
     public HostServerController Servers { get; }
     public BaselineController Baseline { get; }
@@ -206,7 +220,16 @@ public sealed class ShellViewModel : ObservableObject
     private Guid? startupInstanceId;
     public Guid? StartupInstanceId => startupInstanceId is { } id && Servers.Instances.Any(i => i.Entry.Id == id)
         ? id : Servers.Selected?.Entry.Id;
-    public void RememberStartupInstance() => startupInstanceId = StartupInstanceId;
+    public void RememberStartupInstance()
+    {
+        startupInstanceId = StartupInstanceId;
+        Notify(nameof(StartupInstanceId));
+    }
+    public void RestoreStartupInstance(Guid instanceId)
+    {
+        if (Servers.Instances.FirstOrDefault(item => item.Entry.Id == instanceId) is { } item)
+            SelectStartupInstance(item);
+    }
     public bool SelectStartupInstance(HostInstanceItem item)
     {
         if (item.Entry.Definition is null) return false;
