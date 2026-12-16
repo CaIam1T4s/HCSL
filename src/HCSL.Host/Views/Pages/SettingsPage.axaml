@@ -105,22 +105,36 @@
       </StackPanel>
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
-        <TextBlock x:Name="StorageRestartNote" IsVisible="False" Text="重启应用后生效。原目录的数据保留，外部实例库书签继续可用。"
-                   TextWrapping="Wrap" Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
         <TextBlock x:Name="StorageHeading" Classes="settings-section-heading" Text="存储位置"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
           <arc:SettingsRow Header="便携模式">
             <arc:Switch x:Name="PortableModeSwitch" IsChecked="False" AutomationProperties.Name="便携模式"/>
           </arc:SettingsRow>
-          <arc:SettingsRow x:Name="DefaultWorkspaceRow" Header="默认工作区" Description="-">
-            <arc:Button Classes="setting-browse-inline" x:Name="OpenWorkspaceButton" Click="OpenDefaultWorkspace" AutomationProperties.Name="打开默认工作区">
-              <lucide:LucideIcon Kind="FolderOpen"/>
-            </arc:Button>
+          <arc:SettingsRow x:Name="DefaultWorkspaceRow" ContentAlignment="Stretch">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+              <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
+                <TextBlock Text="默认工作区"/>
+                <TextBlock x:Name="DefaultWorkspacePath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <arc:Button Grid.Column="1" Classes="setting-browse-inline" x:Name="OpenWorkspaceButton" Click="OpenDefaultWorkspace" VerticalAlignment="Center" AutomationProperties.Name="打开默认工作区">
+                <lucide:LucideIcon Kind="FolderOpen"/>
+              </arc:Button>
+            </Grid>
           </arc:SettingsRow>
-          <arc:SettingsRow x:Name="DefaultLibraryRow" Header="内容库" Description="-">
-            <arc:Button Classes="setting-browse-inline" x:Name="OpenLibraryButton" Click="OpenDefaultLibrary" AutomationProperties.Name="打开内容库">
-              <lucide:LucideIcon Kind="FolderOpen"/>
-            </arc:Button>
+          <arc:SettingsRow x:Name="DefaultLibraryRow" ContentAlignment="Stretch">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+              <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
+                <TextBlock Text="内容库"/>
+                <TextBlock x:Name="DefaultLibraryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <arc:Button Grid.Column="1" Classes="setting-browse-inline" x:Name="OpenLibraryButton" Click="OpenDefaultLibrary" VerticalAlignment="Center" AutomationProperties.Name="打开内容库">
+                <lucide:LucideIcon Kind="FolderOpen"/>
+              </arc:Button>
+            </Grid>
           </arc:SettingsRow>
         </arc:SettingsGroup>
       </StackPanel>

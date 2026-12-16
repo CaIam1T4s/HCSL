@@ -133,9 +133,8 @@ public partial class SettingsPage : UserControl
         refreshingStorage = true;
         PortableModeSwitch.IsChecked = settings?.PortableRequested == true;
         var profile = settings?.Pending ?? settings?.Current;
-        DefaultWorkspaceRow.Description = profile?.DataRoot ?? "-";
-        DefaultLibraryRow.Description = profile?.LibraryRoot ?? "-";
-        StorageRestartNote.IsVisible = settings?.Pending is not null;
+        DefaultWorkspacePath.Text = profile?.DataRoot ?? "-";
+        DefaultLibraryPath.Text = profile?.LibraryRoot ?? "-";
         refreshingStorage = false;
     }
 

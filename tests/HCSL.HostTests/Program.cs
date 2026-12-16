@@ -84,6 +84,11 @@ if (only == "settings-persistence")
         var session = new HCSL.Infrastructure.Storage.UserSettingsSession(profile, Path.Combine(root, "app"), Path.Combine(root, "user"));
         profile.Save();
         owner.AttachUserSettings(session);
+        var storagePage = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.SettingsPage>().Single();
+        Check(storagePage.FindControl<TextBlock>("DefaultWorkspacePath")!.Text == profile.DataRoot &&
+              storagePage.FindControl<TextBlock>("DefaultLibraryPath")!.Text == profile.LibraryRoot,
+            "Storage paths must stay on one line and show the active profile roots.");
+        Layout();
         var shell = (ShellViewModel)owner.DataContext!;
         using var binding = new UserPreferencesBinding(session, shell);
         shell.SelectedTheme = "浅色";
@@ -173,11 +178,16 @@ if (only is null or "settings")
         "Settings must share the scope title and title-bar back arrow, without a second sidebar back button.");
     Check(page.FindControl<TextBlock>("BackgroundStatus") is null,
         "Settings must omit the current-background description.");
+    var workspacePath = page.FindControl<TextBlock>("DefaultWorkspacePath");
+    var libraryPath = page.FindControl<TextBlock>("DefaultLibraryPath");
     Check(page.FindControl<TKCode.Arc.Switch>("PortableModeSwitch") is not null &&
           page.FindControl<TKCode.Arc.Button>("OpenWorkspaceButton") is { } workspaceButton &&
           page.FindControl<TKCode.Arc.Button>("OpenLibraryButton") is { } libraryButton &&
-          workspaceButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon && libraryButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon,
-        "Storage settings must use one switch and icon-only directory actions.");
+          workspaceButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon && libraryButton.Content is TKCode.Arc.Icons.Lucide.LucideIcon &&
+          page.FindControl<TextBlock>("StorageRestartNote") is null &&
+          workspacePath?.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && workspacePath.TextTrimming.Equals(Avalonia.Media.TextTrimming.CharacterEllipsis) &&
+          libraryPath?.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && libraryPath.TextTrimming.Equals(Avalonia.Media.TextTrimming.CharacterEllipsis),
+        "Storage settings must use icon-only actions, single-line ellipsized paths and no extra description above the section heading.");
     Check(page.GetVisualDescendants().OfType<SettingsRow>().All(row => row.Bounds.Height <= 61),
         "Settings must use compact native row insets instead of the spacious default.");
     Check(page.FindControl<TextBlock>("AppearanceHeading") is { FontSize: > 14 and <= 20, FontWeight: var headingWeight } &&
@@ -235,6 +245,14 @@ if (only is null or "settings")
     {
         owner.Width = size.Width; owner.Height = size.Height; Layout();
         var pageOrigin = page.TranslatePoint(default, scroll)!.Value;
+        foreach (var name in new[] { "DefaultWorkspacePath", "DefaultLibraryPath" })
+        {
+            var path = page.FindControl<TextBlock>(name)!;
+            var origin = path.TranslatePoint(default, scroll)!.Value;
+            Check(path.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && path.TextTrimming.Equals(Avalonia.Media.TextTrimming.CharacterEllipsis) &&
+                  path.Bounds.Height <= 24 && origin.X + path.Bounds.Width <= pageOrigin.X + scroll.Viewport.Width,
+                $"Storage path {name} must stay on one clipped line at {size}: y={origin.Y}, height={path.Bounds.Height}, right={origin.X + path.Bounds.Width}.");
+        }
         var libraryInput = page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!;
         var executableInput = page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")!;
         var loginInput = page.FindControl<TKCode.Arc.Input>("LoginTimeoutInput")!;
