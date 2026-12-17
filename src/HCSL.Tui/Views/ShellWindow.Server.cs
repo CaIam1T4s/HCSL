@@ -56,26 +56,6 @@ public sealed partial class ShellWindow
         FocusContent();
     }
 
-    /// <summary>Shared by F5 and the manage page; never optimistically claims a running server.</summary>
-    private (bool Confirmed, bool AllowLowMemory) ConfirmServerStart(string body)
-    {
-        var dialog = new Dialog(T("启动服务器", "Start server"), 80, 23);
-        dialog.Add(new Label(body) { X = 1, Y = 0, Width = Dim.Fill(2), Height = Dim.Fill(6) });
-        var consent = new CheckBox(T("本次调试跳过低内存确认（3–4 GiB）", "Skip low-memory confirmation for this start (3–4 GiB)"), false)
-            { X = 1, Y = Pos.AnchorEnd(5) };
-        dialog.Add(consent);
-        dialog.Add(new Label(T("低于 3 GiB 仍拒绝；控制组限额与 OOM 风险不变。", "Below 3 GiB remains blocked; cgroup limits and OOM risks are unchanged."))
-            { X = 1, Y = Pos.AnchorEnd(4), Width = Dim.Fill(2) });
-        var confirmed = false;
-        var cancel = new Button(T("取消", "Cancel")); cancel.Clicked += () => Application.RequestStop();
-        var start = new Button(T("启动", "Start")); start.Clicked += () => { confirmed = true; Application.RequestStop(); };
-        dialog.AddButton(cancel); dialog.AddButton(start);
-        Application.Run(dialog);
-        var result = (confirmed, confirmed && consent.Checked);
-        dialog.Dispose();
-        return result;
-    }
-
     private async Task StartSelectedAsync()
     {
         if (!_server.Connected)
@@ -109,30 +89,6 @@ public sealed partial class ShellWindow
                 _server.DetailText.Length != 0 ? _server.DetailText : T("宿主仍在处理上一个操作。", "The daemon is still finishing a previous operation."), T("返回", "Back"));
             return;
         }
-        var preset = entry.Presets.FirstOrDefault(p => p.Id == definition.SelectedPresetId);
-        var presetName = preset?.Name ?? T("无", "none");
-        var presetMap = preset is null ? T("无", "none") : ServerMapRules.Label(new(preset.MapKind, preset.Map));
-        var zh = new List<string>
-        {
-            $"实例：{definition.Name}",
-            ServerStatusText.ConnectionAddressesLine(false, _connectionAddresses, definition.GamePort),
-            "地址仅供连接参考；访问范围由防火墙控制。",
-        };
-        var en = new List<string>
-        {
-            $"Instance: {definition.Name}",
-            ServerStatusText.ConnectionAddressesLine(true, _connectionAddresses, definition.GamePort),
-            "Addresses are connection hints, not firewall isolation.",
-        };
-        zh.AddRange([$"预设：{presetName}   地图：{presetMap}", "VAC：关 · sv_lan 1 · 接入：Direct", "启动超时：120 秒", "",
-            "部署缺失或已过期时，宿主会先用 reflink 重新部署再启动（旧部署改名保留，不改基础安装）。",
-            "内存与进程数由宿主按 systemd 控制组限制；失败原因原样显示宿主代码。"]);
-        en.AddRange([$"Preset: {presetName}   Map: {presetMap}", "VAC: off · sv_lan 1 · access: Direct", "Start timeout: 120 s", "",
-            "A missing or stale deployment is reflinked and redeployed by the daemon before the start (the old deployment is kept as .previous-<time>; the base install is untouched).",
-            "Memory and process limits come from the daemon's systemd control group; failures keep the daemon's own code."]);
-        var body = T(string.Join("\n", zh), string.Join("\n", en));
-        var confirmation = ConfirmServerStart(body);
-        if (!confirmation.Confirmed) return;
         _server.Attach(definition.Id);
         _startInFlight = true;
         _reportedFailure = "";
@@ -145,7 +101,7 @@ public sealed partial class ShellWindow
         _status.Text = T("已提交启动请求，等待地图就绪…", "Start requested; waiting for map readiness…");
         // One press is enough: the daemon deploys first when the deployment is missing or stale, so the
         // operator never has to discover a refusal and press again to accept the same fix.
-        if (!await _server.StartAsync(autoDeploy: true, allowLowMemory: confirmation.AllowLowMemory))
+        if (!await _server.StartAsync(autoDeploy: true, allowLowMemory: false))
         {
             _startInFlight = false;
             ShowServerFailure();
@@ -170,20 +126,6 @@ public sealed partial class ShellWindow
         if (_reportedFailure == signature) return;
         _reportedFailure = signature;
         _startInFlight = false;
-        if (_server.Code == "HCSL-SERVER-MEMORY-WARNING")
-        {
-            var instance = _server.Snapshot?.InstanceId;
-            if (MessageBox.Query(84, 16, T("低内存启动确认", "Confirm low-memory start"),
-                _server.DetailText + "\n\n" + T("可用内存不足 4 GiB，继续可能导致卡顿或 OOM。低于 3 GiB 仍禁止启动。服务器硬上限 2560 MiB，禁止 swap。仅本次有效。", "Less than 4 GiB is available. Proceeding may cause stalls or OOM. Below 3 GiB remains blocked. Service limit: 2560 MiB; no swap. This start only."),
-                T("取消", "Cancel"), T("仍然启动", "Start anyway")) != 1) return;
-            if (instance is not { } id) return;
-            _server.Attach(id);
-            _baselineRun = _server.RunId; _baselineState = _server.State; _baselineCode = _server.Code;
-            _startInFlight = true;
-            if (!await _server.StartAsync(autoDeploy: true, allowLowMemory: true))
-            { _startInFlight = false; ShowServerFailure(); }
-            return;
-        }
         ShowServerFailure();
     }
 

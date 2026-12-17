@@ -133,6 +133,30 @@
       </StackPanel>
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
+        <TextBlock x:Name="ServerHeading" Classes="settings-section-heading" Text="服务器"/>
+        <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
+          <arc:SettingsRow Header="内存分配">
+            <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
+              <arc:UsageMeter Label="当前系统内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9">
+                <arc:UsageMeter.Segments>
+                  <arc:UsageSegment Id="used" Label="系统已用" Value="{Binding SystemMemoryUsedGiB}"/>
+                </arc:UsageMeter.Segments>
+              </arc:UsageMeter>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+                <arc:Slider IsValueVisible="False" Minimum="0.5" Maximum="{Binding MemoryAllocationMaximumGiB}"
+                            SmallChange="0.25" Value="{Binding MemoryAllocationGiB, Mode=TwoWay}"
+                            AutomationProperties.Name="服务器内存配额"/>
+                <TextBlock Grid.Column="1" Text="{Binding MemoryAllocationLabel}" MinWidth="72" TextAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+              <arc:NumberField Label="内存分配" IsLabelVisible="False" Size="Small" Width="164"
+                               Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"
+                               Value="{Binding MemoryAllocationMiB, Mode=TwoWay}" AutomationProperties.Name="全局服务器内存分配 MiB"/>
+            </StackPanel>
+          </arc:SettingsRow>
+        </arc:SettingsGroup>
+      </StackPanel>
+
+      <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
         <TextBlock x:Name="StorageHeading" Classes="settings-section-heading" Text="存储位置"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
           <arc:SettingsRow Header="便携模式">

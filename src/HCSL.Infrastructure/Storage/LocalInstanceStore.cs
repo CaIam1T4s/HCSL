@@ -543,6 +543,7 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Create)
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!); Port(root, c.GamePort); InstanceRules.Network(c.Network);
+            if (c.MemoryAllocationMiB is { } createMemory) InstanceRules.MemoryAllocation(createMemory);
             var clientExecutable = ValidateClientSource(c.ClientExecutable);
             var destination = NamedPath(root, c.Name!);
             if (Path.Exists(destination)) throw new InstanceException("HCSL-INSTANCE-NAME-TAKEN", "同名目录已存在。");
@@ -552,7 +553,7 @@ public sealed class LocalInstanceStore : IInstanceStore
             CreatePreset(Path.Combine(stage, "presets", "Default"), new(1, pid, 1, "Default"));
             if (clientExecutable is not null)
                 WindowsClientCfg.Seed(clientExecutable, Path.Combine(stage, "presets", "Default", "cfg"));
-            Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable));
+            Write(Path.Combine(stage, "instance.json"), new InstanceDefinition(1, id, 1, c.Name!.Trim(), c.GamePort, pid, c.Network, InstanceRules.CurrentLayoutVersion, clientExecutable, c.MemoryAllocationMiB is { } allocation ? ServerMemoryPolicy.NormalizeAllocation(allocation) == ServerMemoryPolicy.DefaultAllocationMiB ? 0 : ServerMemoryPolicy.NormalizeAllocation(allocation) : 0));
             Directory.Move(stage, destination); return;
         }
         var path = ResolveInstanceDirectory(root, c.InstanceId);
@@ -598,7 +599,8 @@ public sealed class LocalInstanceStore : IInstanceStore
         if (c.Action == InstanceAction.Update)
         {
             InstanceRules.Name(c.Name); UniqueName(root, c.Name!, d.Id); Port(root, c.GamePort, d.Id); InstanceRules.Network(c.Network);
-            var updated = d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, Revision = d.Revision + 1 };
+            if (c.MemoryAllocationMiB is { } updateMemory) InstanceRules.MemoryAllocation(updateMemory);
+            var updated = d with { Name = c.Name!.Trim(), GamePort = c.GamePort, Network = c.Network ?? d.Network, MemoryAllocationMiB = c.MemoryAllocationMiB ?? d.MemoryAllocationMiB, Revision = d.Revision + 1 };
             if (Guid.TryParseExact(Path.GetFileName(path), "D", out _) || updated.Name == d.Name)
             {
                 Write(file, updated);

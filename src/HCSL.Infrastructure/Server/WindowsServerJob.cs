@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
+using HCSL.Core;
 
 namespace HCSL.Infrastructure.Server;
 
@@ -9,9 +10,10 @@ namespace HCSL.Infrastructure.Server;
 internal static class WindowsServerJob
 {
     private const uint KillOnClose = 0x2000;
+    private const uint JobMemoryLimit = 0x200;
     private const int ExtendedLimitInformation = 9;
 
-    internal static SafeFileHandle Create()
+    internal static SafeFileHandle Create(int memoryAllocationMiB = 0)
     {
         var job = CreateJobObjectW(IntPtr.Zero, IntPtr.Zero);
         if (job.IsInvalid)
@@ -20,7 +22,14 @@ internal static class WindowsServerJob
             job.Dispose();
             throw error;
         }
-        var limits = new ExtendedLimits { Basic = new BasicLimits { Flags = KillOnClose } };
+        var flags = KillOnClose;
+        nuint jobMemory = 0;
+        if (memoryAllocationMiB > 0)
+        {
+            flags |= JobMemoryLimit;
+            jobMemory = (nuint)(ServerMemoryPolicy.NormalizeAllocation(memoryAllocationMiB) * ServerMemoryPolicy.MiB);
+        }
+        var limits = new ExtendedLimits { Basic = new BasicLimits { Flags = flags }, JobMemory = jobMemory };
         if (!SetInformationJobObject(job, ExtendedLimitInformation, in limits, (uint)Marshal.SizeOf<ExtendedLimits>()))
         {
             var error = new Win32Exception();

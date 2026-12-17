@@ -31,6 +31,7 @@
                          Label="设置导航" SelectedKey="appearance" ItemInvoked="SettingsSidebarItemInvoked">
               <arc:SidebarSection Header="设置">
                 <arc:SidebarItem Key="appearance" Label="外观"/>
+                <arc:SidebarItem Key="server" Label="服务器"/>
                 <arc:SidebarItem Key="storage" Label="存储" Icon="{x:Static arc:ArcIcons.Folder}"/>
                 <arc:SidebarItem Key="downloads" Label="下载" Icon="{x:Static arc:ArcIcons.Download}"/>
                 <arc:SidebarItem Key="about" Label="关于"/>

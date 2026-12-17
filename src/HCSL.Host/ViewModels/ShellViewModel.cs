@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using HCSL.Core;
 using HCSL.Frontend;
 using HCSL.Host.Services;
 using HCSL.UI.Shared.Services;
@@ -44,7 +45,6 @@ public sealed class ShellViewModel : ObservableObject
     public SteamCmdController SteamCmd { get; }
     public HostServerController Servers { get; }
     public BaselineController Baseline { get; }
-    public IReadOnlyList<SelectOption> LogFontOptions { get; }
     private string logFontFamily = "";
     public string LogFontFamily
     {
@@ -56,7 +56,40 @@ public sealed class ShellViewModel : ObservableObject
             Notify(); Notify(nameof(LogFontPreviewFontFamily));
         }
     }
+    private int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB;
+    public int MemoryAllocationMiB
+    {
+        get => memoryAllocationMiB;
+        set
+        {
+            var normalized = ServerMemoryPolicy.NormalizeAllocation(value);
+            if (memoryAllocationMiB == normalized) return;
+            memoryAllocationMiB = normalized;
+            Servers.GlobalMemoryAllocationMiB = normalized;
+            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationLabel)); Notify(nameof(MemoryAllocationMaximumGiB));
+        }
+    }
+    public double MemoryAllocationGiB
+    {
+        get => MemoryAllocationMiB / 1024d;
+        set => MemoryAllocationMiB = (int)Math.Round(value * 1024 / 256, MidpointRounding.AwayFromZero) * 256;
+    }
+    private long systemMemoryTotalBytes = 8L * 1024 * 1024 * 1024;
+    private long systemMemoryUsedBytes = 4L * 1024 * 1024 * 1024;
+    public double SystemMemoryTotalGiB => Math.Max(1, systemMemoryTotalBytes / (double)(1024L * 1024 * 1024));
+    public double SystemMemoryUsedGiB => Math.Clamp(systemMemoryUsedBytes / (double)(1024L * 1024 * 1024), 0, SystemMemoryTotalGiB);
+    public double MemoryAllocationMaximumGiB => Math.Max(MemoryAllocationGiB, Math.Clamp(SystemMemoryTotalGiB * 0.75, 0.5, 128));
+    public string MemoryAllocationLabel => $"{MemoryAllocationGiB:0.##} GiB";
+    public void RefreshSystemMemoryUsage()
+    {
+        var info = GC.GetGCMemoryInfo();
+        if (info.TotalAvailableMemoryBytes <= 0) return;
+        systemMemoryTotalBytes = info.TotalAvailableMemoryBytes;
+        systemMemoryUsedBytes = Math.Clamp(info.MemoryLoadBytes, 0, systemMemoryTotalBytes);
+        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(MemoryAllocationMaximumGiB));
+    }
     public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
+    public IReadOnlyList<SelectOption> LogFontOptions { get; }
     public void RestoreDefaultLogFontFamily()
     {
         if (string.IsNullOrWhiteSpace(LogFontFamily)) LogFontFamily = MonospaceFont.PreferredFamilyName;
@@ -344,6 +377,7 @@ public sealed class ShellViewModel : ObservableObject
         Baseline = baseline;
         LogFontOptions = MonospaceFont.AvailableFamilies
             .Select(name => new SelectOption(name, name)).ToArray();
+        Servers.GlobalMemoryAllocationMiB = MemoryAllocationMiB;
         _selectedPage = Pages[0];
         _selectedPage.IsSelected = true;
         NavigateCommand = new RelayCommand(value =>

@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HCSL.Host.ViewModels;
 using HCSL.Infrastructure.Storage;
@@ -22,6 +23,7 @@ public partial class SettingsPage : UserControl
     public event Action<string>? ActiveSectionChanged;
 
     private bool syncingPreviewScroll;
+    private DispatcherTimer? memoryUsageTimer;
     public SettingsPage()
     {
         InitializeComponent();
@@ -61,7 +63,7 @@ public partial class SettingsPage : UserControl
                 0, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
             SettingsScrollViewer.Offset = new Vector(0, animatedScrollOffset.Value);
         };
-        sections = [("appearance", AppearanceHeading), ("storage", StorageHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
+        sections = [("appearance", AppearanceHeading), ("server", ServerHeading), ("storage", StorageHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
         PortableModeSwitch.PropertyChanged += (_, e) =>
         {
             if (e.Property == TKCode.Arc.Switch.IsCheckedProperty)
@@ -80,7 +82,17 @@ public partial class SettingsPage : UserControl
             }
             RefreshNavigation();
         };
-        Loaded += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+        Loaded += (_, _) =>
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
+            if (IsVisible) StartMemoryUsageTimer();
+        };
+        Unloaded += (_, _) => memoryUsageTimer?.Stop();
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != IsVisibleProperty) return;
+            if (IsVisible) StartMemoryUsageTimer(); else memoryUsageTimer?.Stop();
+        };
         foreach (var slider in new[] { BackgroundOpacitySlider, SidebarTintSlider, SidebarBlurSlider })
         {
             slider.TemplateApplied += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
@@ -88,6 +100,17 @@ public partial class SettingsPage : UserControl
             slider.AddHandler(InputElement.PointerPressedEvent, (_, _) => HideSliderBubbles(), RoutingStrategies.Bubble, handledEventsToo: true);
             slider.GotFocus += (_, _) => HideSliderBubbles();
         }
+    }
+
+    private void StartMemoryUsageTimer()
+    {
+        if (memoryUsageTimer is null)
+        {
+            memoryUsageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            memoryUsageTimer.Tick += (_, _) => (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+        }
+        (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+        if (!memoryUsageTimer.IsEnabled) memoryUsageTimer.Start();
     }
 
     private void HideSliderBubbles()

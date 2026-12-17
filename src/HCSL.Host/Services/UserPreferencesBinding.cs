@@ -39,7 +39,7 @@ internal sealed class UserPreferencesBinding : IDisposable
             return;
         }
         if (e.PropertyName is not (nameof(ShellViewModel.SelectedTheme) or nameof(ShellViewModel.BackgroundOpacityPercent) or
-            nameof(ShellViewModel.SidebarTintPercent) or nameof(ShellViewModel.SidebarBlurRadius) or nameof(ShellViewModel.StartupInstanceId) or
+            nameof(ShellViewModel.SidebarTintPercent) or nameof(ShellViewModel.SidebarBlurRadius) or nameof(ShellViewModel.MemoryAllocationMiB) or nameof(ShellViewModel.StartupInstanceId) or
             nameof(ShellViewModel.LogFontFamily) or nameof(ShellViewModel.LogFontSize))) return;
         Save(current => current with
         {
@@ -49,6 +49,7 @@ internal sealed class UserPreferencesBinding : IDisposable
             SidebarBlurRadius = shell.SidebarBlurRadius,
             LogFontFamily = shell.LogFontFamily,
             LogFontSize = shell.LogFontSize,
+            MemoryAllocationMiB = shell.MemoryAllocationMiB,
             StartupInstanceId = e.PropertyName == nameof(ShellViewModel.StartupInstanceId) ? shell.StartupInstanceId?.ToString("D") ?? "" : current.StartupInstanceId
         });
     }

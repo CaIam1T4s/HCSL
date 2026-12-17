@@ -411,9 +411,11 @@ public sealed class ServerController : INotifyPropertyChanged, IDisposable
         finally { Interlocked.Exchange(ref backfillBusy, 0); }
     }
 
-    public Task<bool> StartAsync(int timeoutSeconds = 120, bool autoDeploy = false, bool allowLowMemory = false) =>
+    public Task<bool> StartAsync(int timeoutSeconds = 120, bool autoDeploy = false, bool allowLowMemory = false,
+        int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB) =>
         CanStart
-            ? SendAsync(new(ServerAction.Start, attached, null, 0, timeoutSeconds, autoDeploy, allowLowMemory), true, "start", 4000)
+            ? SendAsync(new(ServerAction.Start, attached, null, 0, timeoutSeconds, autoDeploy, allowLowMemory,
+                ServerMemoryPolicy.NormalizeAllocation(memoryAllocationMiB)), true, "start", 4000)
             : Task.FromResult(false);
 
     /// <summary>Deploy the selected preset without starting CS2; same admission as Start.</summary>

@@ -8,33 +8,22 @@ public static class ServerMemoryTests
 {
     public static void Run()
     {
-        foreach (var consent in new[] { false, true })
-        {
-            Expect(0, consent, "HCSL-SERVER-MEMORY");
-            Expect(ServerMemoryPolicy.MinimumBytes - 1, consent, "HCSL-SERVER-MEMORY");
-            Expect(ServerMemoryPolicy.MinimumBytes, consent, consent ? null : "HCSL-SERVER-MEMORY-WARNING");
-            Expect(ServerMemoryPolicy.RecommendedBytes - 1, consent, consent ? null : "HCSL-SERVER-MEMORY-WARNING");
-            Expect(ServerMemoryPolicy.RecommendedBytes, consent, null);
-        }
-        // Consent must not persist into the next ordinary request.
-        Expect(3500 * ServerMemoryPolicy.MiB, true, null);
-        Expect(3500 * ServerMemoryPolicy.MiB, false, "HCSL-SERVER-MEMORY-WARNING");
-        Expect(3598 * ServerMemoryPolicy.MiB, false, "HCSL-SERVER-MEMORY-WARNING");
-        Expect(3598 * ServerMemoryPolicy.MiB, true, null);
-        if (HCSL.Frontend.ServerStatusText.CodeHint("HCSL-SERVER-MEMORY-WARNING", false)?.Contains("GUI/TUI") != true)
-            throw new Exception("Shared memory hint must not direct GUI users only to TUI.");
-        // Revalidation can still reject a confirmed request after memory falls below the floor.
-        Expect(3000 * ServerMemoryPolicy.MiB, true, "HCSL-SERVER-MEMORY");
+        Expect(512 * ServerMemoryPolicy.MiB, 512, null);
+        Expect(4096 * ServerMemoryPolicy.MiB, 4096, null);
+        Expect(4095 * ServerMemoryPolicy.MiB, 4096, "HCSL-SERVER-MEMORY");
+        Expect(3072 * ServerMemoryPolicy.MiB, 4096, "HCSL-SERVER-MEMORY");
+        Expect(8192 * ServerMemoryPolicy.MiB, 8192, null);
         var command = JsonSerializer.Deserialize<ServerCommand>("{\"Action\":0}")!;
-        if (command.AllowLowMemory) throw new Exception("Old clients must not implicitly consent.");
-        var explicitConsent = new ServerCommand(ServerAction.Start, AllowLowMemory: true);
-        if (!JsonSerializer.Deserialize<ServerCommand>(JsonSerializer.Serialize(explicitConsent))!.AllowLowMemory)
-            throw new Exception("Consent lost across JSON.");
-        Console.WriteLine("PASS memory.policy-boundaries-consent-floor-recheck-and-json-defaults");
+        if (command.MemoryAllocationMiB != ServerMemoryPolicy.DefaultAllocationMiB)
+            throw new Exception("New server commands must use the default allocation.");
+        var explicitAllocation = new ServerCommand(ServerAction.Start, MemoryAllocationMiB: 8192);
+        if (JsonSerializer.Deserialize<ServerCommand>(JsonSerializer.Serialize(explicitAllocation))!.MemoryAllocationMiB != 8192)
+            throw new Exception("Memory allocation was lost across JSON.");
+        Console.WriteLine("PASS memory.policy-allocation-floor-and-json-roundtrip");
     }
-    private static void Expect(long available, bool consent, string? code)
+    private static void Expect(long available, int allocation, string? code)
     {
-        try { ServerPreparation.EnforceMemory(available, consent); }
+        try { ServerPreparation.EnforceMemory(available, allocation); }
         catch (ServerException error)
         {
             if (error.Code == code) return;

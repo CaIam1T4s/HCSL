@@ -19,7 +19,8 @@ namespace HCSL.Host.Views.Pages;
 public partial class InstanceOverviewPage : UserControl
 {
     private HostServerController? subscribed;
-    private bool operating;
+    private bool operating, projectingMemory;
+    private DispatcherTimer? memoryUsageTimer, memorySaveTimer;
     // Last password loaded from the daemon for the selected instance; Escape restores it and the poll never rewrites it.
     private Guid? passwordInstance;
     private string storedPassword = "";
@@ -29,7 +30,25 @@ public partial class InstanceOverviewPage : UserControl
     public InstanceOverviewPage()
     {
         InitializeComponent();
-        DeleteConfirm.Icon = Lucide.Geometry(LucideIconKind.Trash);
+        UseGlobalMemoryCheckbox.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TKCode.Arc.Checkbox.IsCheckedProperty && !projectingMemory) _ = SaveMemoryAsync();
+        };
+        MemoryAllocationInput.ValueChanged += (_, e) =>
+        {
+            if (projectingMemory) return;
+            projectingMemory = true; MemoryAllocationSlider.Value = (double)e.NewValue / 1024d; projectingMemory = false;
+            ScheduleMemorySave();
+        };
+        MemoryAllocationInput.LostFocus += (_, _) => ScheduleMemorySave();
+        memorySaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        memorySaveTimer.Tick += (_, _) => { memorySaveTimer.Stop(); _ = SaveMemoryAsync(); };
+        MemoryAllocationSlider.ValueCommitted += (_, _) => _ = SaveMemoryAsync();
+        MemoryAllocationSlider.ValueChanged += (_, e) =>
+        {
+            if (projectingMemory) return;
+            projectingMemory = true; MemoryAllocationInput.Value = (decimal)(e.NewValue * 1024d); projectingMemory = false;
+        };
         // Settings save in place: Enter commits, Escape restores the stored value, leaving the field commits the edit.
         PortInput.KeyDown += (_, e) => FieldKey(e, ResetPort, () => _ = SavePortAsync());
         PortInput.LostFocus += (_, _) => _ = SavePortAsync();
@@ -39,9 +58,20 @@ public partial class InstanceOverviewPage : UserControl
         DeployHelpButton.GotFocus += async (_, _) => await RefreshDeployHelpAsync();
         Tooltip.SetTip(RecoverHelpButton, "清理先前部署留下的无用文件，运行目录不受影响");
         DataContextChanged += (_, _) => Subscribe();
-        AttachedToVisualTree += (_, _) => Subscribe();
-        DetachedFromVisualTree += (_, _) => Unsubscribe();
-        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible) Update(); };
+        AttachedToVisualTree += (_, _) => { Subscribe(); if (IsVisible) StartMemoryUsageTimer(); };
+        DetachedFromVisualTree += (_, _) => { Unsubscribe(); memoryUsageTimer?.Stop(); };
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible) { Update(); StartMemoryUsageTimer(); } else if (e.Property == IsVisibleProperty) memoryUsageTimer?.Stop(); };
+    }
+
+    private void StartMemoryUsageTimer()
+    {
+        if (memoryUsageTimer is null)
+        {
+            memoryUsageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            memoryUsageTimer.Tick += (_, _) => (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+        }
+        (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+        if (!memoryUsageTimer.IsEnabled) memoryUsageTimer.Start();
     }
 
     private int deployHelpRequest;
@@ -135,8 +165,17 @@ public partial class InstanceOverviewPage : UserControl
         }
         CopyIdButton.Value = entry?.Id.ToString("D") ?? "";
         CopyIdButton.IsVisible = entry is not null;
-        LayoutText.Text = definition is null ? "—" : $"v{definition.LayoutVersion}";
         var idle = !operating;
+        projectingMemory = true;
+        var useGlobalMemory = definition?.MemoryAllocationMiB is null or 0;
+        UseGlobalMemoryCheckbox.IsChecked = useGlobalMemory;
+        UseGlobalMemoryCheckbox.IsEnabled = idle && definition is not null && m.CanMutate;
+        MemoryValueControls.IsEnabled = idle && definition is not null && m.CanMutate && !useGlobalMemory;
+        var allocation = useGlobalMemory ? m.GlobalMemoryAllocationMiB : definition!.MemoryAllocationMiB;
+        if (!MemoryAllocationInput.IsFocused) MemoryAllocationInput.Value = allocation;
+        MemoryAllocationSlider.Value = allocation / 1024d;
+        projectingMemory = false;
+        LayoutText.Text = definition is null ? "—" : $"v{definition.LayoutVersion}";
         PortInput.IsEnabled = PasswordInput.IsEnabled = idle && m.CanMutate && definition is not null;
         var clientBacked = definition?.ClientExecutable is not null;
         ClientPreflightRow.IsVisible = clientBacked;
@@ -275,6 +314,27 @@ public partial class InstanceOverviewPage : UserControl
     });
 
     /// <summary>The port saves in place; a validation failure lands on the field instead of a dialog.</summary>
+    private void ScheduleMemorySave()
+    {
+        if (memorySaveTimer is null) return;
+        memorySaveTimer.Stop(); memorySaveTimer.Start();
+    }
+
+    private async Task SaveMemoryAsync()
+    {
+        if (projectingMemory || operating || Model is not { } m || m.Selected?.Entry.Definition is not { } original) return;
+        var desired = UseGlobalMemoryCheckbox.IsChecked == true ? 0 : ServerMemoryPolicy.NormalizeAllocation((int)MemoryAllocationInput.Value);
+        if (desired == original.MemoryAllocationMiB) { Update(); return; }
+        operating = true; Update();
+        try
+        {
+            var draft = new HostInstanceDraft(original.Name, original.GamePort, original.Network, original.ClientExecutable, desired);
+            if (!await m.UpdateInstanceAsync(original.Id, original.Revision, draft)) Error("内存设置未保存", m.Error);
+        }
+        catch (Exception error) { Error("内存设置未保存", error.Message); }
+        finally { operating = false; Update(); }
+    }
+
     private async Task SavePortAsync()
     {
         if (operating || Model is not { } m || m.Selected?.Entry.Definition is not { } original) return;

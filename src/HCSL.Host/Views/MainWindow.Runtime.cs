@@ -163,16 +163,13 @@ public partial class MainWindow
                     }
                 }
             }
-            var text = m.SelectionText + "\n\n" + m.ConnectionEndpoints(d.GamePort);
-            var confirmation = await ConfirmStartAsync(text);
-            if (!confirmation.Confirmed || m.Selected?.Entry.Id != d.Id) return;
             startTarget = d.Id;
             baselineRun = m.Server.RunId;
             baselineApplied = m.Server.Applied;
             watchingStart = true;
             pendingStartFailure = null;
             var presetId = m.Selected?.Entry.Definition?.SelectedPresetId ?? d.SelectedPresetId;
-            if (await m.StartAsync(allowLowMemory: confirmation.AllowLowMemory))
+            if (await m.StartAsync(allowLowMemory: false))
             {
                 ShowLogs();
                 _ = WarnManualPoolAsync(m, d.Id, presetId);
@@ -216,19 +213,7 @@ public partial class MainWindow
         watchingStart = false;
         try
         {
-            if (s.Code == "HCSL-SERVER-MEMORY-WARNING")
-            {
-                var failedRun = s.RunId;
-                if (await ChooseAsync("低内存启动确认", s.DetailText, "取消", "仍然启动") == 1 &&
-                    s.RunId == failedRun && m.Selected?.Entry.Id == startTarget && s.CanStart)
-                {
-                    baselineRun = s.RunId;
-                    baselineApplied = s.Applied;
-                    watchingStart = true;
-                    if (!await m.StartAsync(allowLowMemory: true)) watchingStart = false;
-                }
-            }
-            else ShowStartFailure(failure.Value.Code, failure.Value.Detail);
+            ShowStartFailure(failure.Value.Code, failure.Value.Detail);
         }
         finally { handlingOutcome = false; }
     }

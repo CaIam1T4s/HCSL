@@ -12,10 +12,11 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
 {
     private readonly string assembly;
     private readonly Func<WorkspaceRequest, ServerStartOptions, CancellationToken, Task<ServerLaunch>> prepare;
-    private readonly int memoryMiB;
-    public SystemdServerRuntime(string gateAssembly) : this(gateAssembly, ServerPreparation.PrepareAsync, 2560) { }
-    internal SystemdServerRuntime(string gateAssembly, Func<WorkspaceRequest, ServerStartOptions, CancellationToken, Task<ServerLaunch>> prepare, int memoryMiB = 64)
-    { assembly = Path.GetFullPath(gateAssembly); this.prepare = prepare; this.memoryMiB = memoryMiB; }
+    public SystemdServerRuntime(string gateAssembly) : this(gateAssembly, ServerPreparation.PrepareAsync) { }
+    internal SystemdServerRuntime(string gateAssembly, Func<WorkspaceRequest, ServerStartOptions, CancellationToken, Task<ServerLaunch>> prepare)
+    { assembly = Path.GetFullPath(gateAssembly); this.prepare = prepare; }
+    internal SystemdServerRuntime(string gateAssembly, Func<WorkspaceRequest, ServerStartOptions, CancellationToken, Task<ServerLaunch>> prepare, int _)
+        : this(gateAssembly, prepare) { }
     internal sealed record Session(int FormatVersion, Guid RunId, Guid InstanceId, Guid DataId, Guid LibraryId, int OwnerPid, long OwnerStartTicks, string PidNamespace);
     private static string Unit(Guid id) => "hcsl-server-" + id.ToString("N") + ".service";
     internal static bool IsWorkshopMap(string? map) =>
@@ -99,6 +100,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
     public async Task<ServerOutcome> RunAsync(WorkspaceRequest workspace, Guid runId, ServerStartOptions options, IProgress<ServerRuntimeEvent> events, CancellationToken stop)
     {
         if (!OperatingSystem.IsLinux()) throw new ServerException("HCSL-SERVER-PLATFORM", "Only Linux x64 is implemented.");
+        options = options with { MemoryAllocationMiB = ServerMemoryPolicy.NormalizeAllocation(options.MemoryAllocationMiB) };
         if (!File.Exists("/sys/fs/cgroup/cgroup.controllers")) throw new ServerException("HCSL-SERVER-CGROUP", "cgroup v2 is required; no unsupervised fallback is available.");
         stop.ThrowIfCancellationRequested();
         ServerLaunch prepared;
@@ -223,7 +225,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                 ? ["/usr/bin/dotnet", assembly, "--server-gate"] : [assembly, "--server-gate"];
             var start = Command("/usr/bin/systemd-run", ["--user", "--wait", "--pipe", "--collect", "--unit=" + unit, "--service-type=exec", "--working-directory=" + Path.Combine(launch.Runtime, "game"),
                 "-p", "KillMode=control-group", "-p", "KillSignal=SIGINT", "-p", "TimeoutStopSec=5", "-p", "SendSIGKILL=yes", "-p", "MemoryAccounting=yes",
-                "-p", "MemoryHigh=" + Math.Max(32, memoryMiB * 4 / 5) + "M", "-p", "MemoryMax=" + memoryMiB + "M", "-p", "MemorySwapMax=0", "-p", "TasksMax=128", "-p", "CPUQuota=100%", "-p", "LimitCORE=0", "-p", "OOMPolicy=stop",
+                "-p", "MemoryHigh=" + Math.Max(32, options.MemoryAllocationMiB * 4 / 5) + "M", "-p", "MemoryMax=" + options.MemoryAllocationMiB + "M", "-p", "MemorySwapMax=0", "-p", "TasksMax=128", "-p", "CPUQuota=100%", "-p", "LimitCORE=0", "-p", "OOMPolicy=stop",
                 "/usr/bin/env", "-i", "HOME=" + Path.Combine(launch.Runtime, "home"), "USRLOCALcsgo=" + Path.Combine(launch.Runtime, "userdata"), "PATH=/usr/bin:/bin", "LANG=C.UTF-8", .. gate]);
             events.Report(new(ServerState.Starting, "HCSL-SERVER-STARTING", Preset: launch.Preset));
             process = Process.Start(start)!;
@@ -243,7 +245,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                 if (ready.Task.IsCompleted && !released)
                 {
                     launch.ReleasePorts();
-                    var command = new ServerGateCommand(session.OwnerPid, session.OwnerStartTicks, session.PidNamespace, launch.Executable, launch.Arguments, Path.Combine(launch.Runtime, "game"), memoryMiB * 1024L * 1024, runId);
+                    var command = new ServerGateCommand(session.OwnerPid, session.OwnerStartTicks, session.PidNamespace, launch.Executable, launch.Arguments, Path.Combine(launch.Runtime, "game"), options.MemoryAllocationMiB * 1024L * 1024, runId);
                     await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(command, ServerGateJsonContext.Default.ServerGateCommand)); await process.StandardInput.FlushAsync(); released = true;
                     // The RCON password is applied lazily on the first roster query, so startup never consumes
                     // the console rate-limit window that an operator command may need right after map load.

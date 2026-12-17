@@ -34,7 +34,7 @@ internal static class ServerPreparation
     internal static async Task<ServerLaunch> PrepareAsync(WorkspaceRequest request, ServerStartOptions options, CancellationToken ct)
     {
         if (!OperatingSystem.IsLinux() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64) throw new ServerException("HCSL-SERVER-PLATFORM", "Linux x64 server baseline is required.");
-        CheckMemory(options.AllowLowMemory); var lease = new LocalWorkspaceManager().Acquire(request);
+        CheckMemory(options.MemoryAllocationMiB); var lease = new LocalWorkspaceManager().Acquire(request);
         var ports = new List<Socket>();
         IServerAccessProvider? access = null;
         InstancePasswordConfig.Binding? password = null;
@@ -79,7 +79,7 @@ internal static class ServerPreparation
                 : ServerMapRules.StartupArguments(new(preset.MapKind, preset.Map), plan.RotationGroup);
             var startupMap = plan.RotationCollection ?? preset.Map;
             var startupKind = plan.RotationCollection is null ? preset.MapKind : ServerMapKind.WorkshopCollection;
-            CheckMemory(options.AllowLowMemory);
+            CheckMemory(options.MemoryAllocationMiB);
             password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot, options.InstanceId), plan.PresetId);
             var launch = new ServerLaunch(lease, plan.RuntimePath, startupMap, "/bin/bash",
                 [Path.Combine(plan.RuntimePath, "game/cs2.sh"), "-dedicated", "-console", "-insecure", "-port", entry.Definition.GamePort.ToString(),
@@ -106,34 +106,29 @@ internal static class ServerPreparation
         || !string.Equals(receipt.RotationHash, plan.RotationHash, StringComparison.Ordinal)
         || !string.Equals(receipt.RotationCollection, plan.RotationCollection, StringComparison.Ordinal)
         || !string.Equals(receipt.PluginSetHash, plan.PluginSetHash, StringComparison.Ordinal);
-    internal static void CheckMemory(bool allowLowMemory = false)
+    internal static void CheckMemory(int allocationMiB) => EnforceMemory(AvailableMemoryBytes(), allocationMiB);
+    internal static long AvailableMemoryBytes()
     {
         long available = long.Parse(File.ReadLines("/proc/meminfo").First(l => l.StartsWith("MemAvailable:", StringComparison.Ordinal)).Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]) * 1024;
         var group = File.ReadLines("/proc/self/cgroup").FirstOrDefault(l => l.StartsWith("0::", StringComparison.Ordinal));
-        if (group != null)
+        if (group is null) return available;
+        var relative = group[3..].TrimStart('/');
+        if (relative.Split('/').Any(p => p == "..")) throw new ServerException("HCSL-SERVER-MEMORY", "无法检查内存控制组。");
+        var current = Path.Combine("/sys/fs/cgroup", relative);
+        while (current.StartsWith("/sys/fs/cgroup", StringComparison.Ordinal))
         {
-            var relative = group[3..].TrimStart('/');
-            if (relative.Split('/').Any(p => p == "..")) throw new ServerException("HCSL-SERVER-MEMORY", "Cannot inspect memory control group.");
-            var current = Path.Combine("/sys/fs/cgroup", relative);
-            while (current.StartsWith("/sys/fs/cgroup", StringComparison.Ordinal))
-            {
-                var max = Path.Combine(current, "memory.max"); var used = Path.Combine(current, "memory.current");
-                if (File.Exists(max) && File.Exists(used) && long.TryParse(File.ReadAllText(max).Trim(), out var limit))
-                    available = Math.Min(available, Math.Max(0, limit - long.Parse(File.ReadAllText(used).Trim())));
-                if (current == "/sys/fs/cgroup") break; current = Path.GetDirectoryName(current)!;
-            }
+            var max = Path.Combine(current, "memory.max"); var used = Path.Combine(current, "memory.current");
+            if (File.Exists(max) && File.Exists(used) && long.TryParse(File.ReadAllText(max).Trim(), out var limit))
+                available = Math.Min(available, Math.Max(0, limit - long.Parse(File.ReadAllText(used).Trim())));
+            if (current == "/sys/fs/cgroup") break;
+            current = Path.GetDirectoryName(current)!;
         }
-        EnforceMemory(available, allowLowMemory);
+        return available;
     }
-    internal static void EnforceMemory(long available, bool allowLowMemory = false)
+    internal static void EnforceMemory(long available, int allocationMiB)
     {
-        var mib = Math.Max(0, available / ServerMemoryPolicy.MiB);
-        switch (ServerMemoryPolicy.Evaluate(available, allowLowMemory))
-        {
-            case ServerMemoryDecision.Insufficient:
-                throw new ServerException("HCSL-SERVER-MEMORY", $"Available host/cgroup memory is {mib} MiB; at least 3072 MiB is required even with confirmation. No server was launched.");
-            case ServerMemoryDecision.ConfirmationRequired:
-                throw new ServerException("HCSL-SERVER-MEMORY-WARNING", $"Available host/cgroup memory is {mib} MiB (recommended: 4096 MiB). Explicit low-memory confirmation is required for this start. The 2560 MiB service limit and swap prohibition remain unchanged. No server was launched.");
-        }
+        var requested = ServerMemoryPolicy.NormalizeAllocation(allocationMiB) * ServerMemoryPolicy.MiB;
+        if (available < requested)
+            throw new ServerException("HCSL-SERVER-MEMORY", $"当前可用内存 {Math.Max(0, available / ServerMemoryPolicy.MiB)} MiB，不足以满足已分配的 {requested / ServerMemoryPolicy.MiB} MiB。请降低分配或释放系统内存。");
     }
 }

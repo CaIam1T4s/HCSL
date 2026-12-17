@@ -1,9 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
-             xmlns:lucide="using:TKCode.Arc.Icons.Lucide"
+             xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:tokens="using:TKCode.Arc.DesignTokens"
              x:Class="HCSL.Host.Views.Pages.InstanceOverviewPage"
              x:CompileBindings="False" Classes="instance-overview-page">
+  <UserControl.Resources>
+    <Thickness x:Key="{x:Static tokens:SettingsRowTokenKind.RowInset}">0,8</Thickness>
+  </UserControl.Resources>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <!-- No cards: the settings sit directly on the page and keep their outer spacing. Runtime actions (start, stop, map
          change, logs) live in the console window, on the home page and in the sidebar's 运行 rows. -->
@@ -20,6 +23,25 @@
 
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space4}">
         <TextBlock Text="高级" FontSize="{arc:ArcDesignTokenResource TypeXL}" FontWeight="Medium"/>
+        <arc:SettingsGroup Appearance="Plain">
+          <arc:SettingsRow Header="内存分配">
+            <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
+              <arc:Checkbox x:Name="UseGlobalMemoryCheckbox" Content="使用全局设置"/>
+              <arc:UsageMeter x:Name="MemoryUsageMeter" Label="当前系统内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9" Width="360">
+                <arc:UsageMeter.Segments>
+                  <arc:UsageSegment Id="used" Label="系统已用" Value="{Binding SystemMemoryUsedGiB}"/>
+                </arc:UsageMeter.Segments>
+              </arc:UsageMeter>
+              <StackPanel x:Name="MemoryValueControls" Spacing="{arc:ArcDesignTokenResource Space2}">
+                <arc:Slider x:Name="MemoryAllocationSlider" Minimum="0.5" Maximum="{Binding MemoryAllocationMaximumGiB}"
+                            SmallChange="0.25" IsValueVisible="False"
+                            AutomationProperties.Name="实例服务器内存分配"/>
+                <arc:NumberField x:Name="MemoryAllocationInput" Label="实例内存分配" IsLabelVisible="False" Size="Small" Width="180"
+                                 Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"/>
+              </StackPanel>
+            </StackPanel>
+          </arc:SettingsRow>
+        </arc:SettingsGroup>
         <arc:SettingsGroup Appearance="Plain">
           <arc:SettingsRow Header="复制实例ID">
             <arc:CopyButton x:Name="CopyIdButton" Label="点击复制" Height="{arc:ArcDesignTokenResource Space8}"

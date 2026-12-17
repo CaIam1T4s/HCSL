@@ -75,7 +75,8 @@ public partial class App : Avalonia.Application
                 LogFontFamily = HCSL.UI.Shared.Services.MonospaceFont.AvailableFamilies.FirstOrDefault(name =>
                     string.Equals(name, userSettings.LogFontFamily, StringComparison.OrdinalIgnoreCase)) ??
                     HCSL.UI.Shared.Services.MonospaceFont.PreferredFamilyName,
-                LogFontSize = userSettings.LogFontSize
+                LogFontSize = userSettings.LogFontSize,
+                MemoryAllocationMiB = userSettings.MemoryAllocationMiB
             };
             var preferences = new UserPreferencesBinding(settingsSession, shell);
             desktop.Exit += (_, _) => preferences.Dispose();

@@ -8,7 +8,7 @@ public enum NetworkAccessMode { Loopback, Lan }
 /// deployment (like the port), not of the game rules held by a preset.</summary>
 public sealed record ServerNetwork(NetworkAccessMode Mode = NetworkAccessMode.Loopback, string BindAddress = "127.0.0.1");
 
-public sealed record InstanceDefinition(int FormatVersion, Guid Id, long Revision, string Name, int GamePort, Guid SelectedPresetId, ServerNetwork? Network = null, int LayoutVersion = 1, string? ClientExecutable = null);
+public sealed record InstanceDefinition(int FormatVersion, Guid Id, long Revision, string Name, int GamePort, Guid SelectedPresetId, ServerNetwork? Network = null, int LayoutVersion = 1, string? ClientExecutable = null, int MemoryAllocationMiB = 0);
 public sealed record PresetDefinition(int FormatVersion, Guid Id, long Revision, string Name, string Map = "de_dust2", int GameType = 0, int GameMode = 1, bool VacPreferred = true, ServerMapKind MapKind = ServerMapKind.Standard);
 public sealed record InstanceEntry(Guid Id, InstanceDefinition? Definition, PresetDefinition[] Presets, string? Error = null, bool HasPassword = false, string? DirectoryName = null,
     Dictionary<Guid, string>? PresetDirectoryNames = null);
@@ -17,7 +17,7 @@ public sealed record InstanceEntry(Guid Id, InstanceDefinition? Definition, Pres
 public sealed record InstanceCatalog(InstanceEntry[] Instances, string[]? ConnectionAddresses = null, string? RevealedPassword = null, bool MigrationRedeployed = false);
 public enum InstanceAction { List, Create, Update, Delete, CreatePreset, UpdatePreset, CopyPreset, DeletePreset, SelectPreset, SetPassword, RevealPassword, MigrateLayout, MigrateDirectoryNames }
 public sealed record InstanceCommand(InstanceAction Action, Guid InstanceId = default, Guid PresetId = default, long Revision = 0,
-    string? Name = null, int GamePort = 27015, PresetDefinition? Preset = null, ServerNetwork? Network = null, string? Password = null, string? ClientExecutable = null)
+    string? Name = null, int GamePort = 27015, PresetDefinition? Preset = null, ServerNetwork? Network = null, string? Password = null, string? ClientExecutable = null, int? MemoryAllocationMiB = null)
 {
     public override string ToString() => $"InstanceCommand {Action} {InstanceId}";
 }
@@ -31,6 +31,12 @@ public static class InstanceRules
         if (password is null) throw new InstanceException("HCSL-INSTANCE-PASSWORD", "A password value is required; empty clears it.");
         try { PlayerServerRules.Password(password); }
         catch (ArgumentException) { throw new InstanceException("HCSL-INSTANCE-PASSWORD", "Password must be at most 128 characters, without control characters, quotes, backslashes, semicolons or plus signs."); }
+    }
+
+    public static void MemoryAllocation(int value)
+    {
+        if (value != 0 && value is < ServerMemoryPolicy.MinimumAllocationMiB or > ServerMemoryPolicy.MaximumAllocationMiB)
+            throw new InstanceException("HCSL-INSTANCE-MEMORY", $"内存分配必须为 0（使用全局设置）或 {ServerMemoryPolicy.MinimumAllocationMiB}–{ServerMemoryPolicy.MaximumAllocationMiB} MiB。");
     }
 
     public static void Name(string? name)

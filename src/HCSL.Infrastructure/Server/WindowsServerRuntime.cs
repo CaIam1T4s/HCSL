@@ -169,6 +169,8 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         if (definition.Revision != plan.InstanceRevision ||
             entry.Presets.FirstOrDefault(p => p.Id == plan.PresetId && p.Revision == plan.PresetRevision) is not { } preset)
             throw new ServerException("HCSL-SERVER-PRESET", "The preset changed before startup.");
+        var memory = GC.GetGCMemoryInfo();
+        ServerPreparation.EnforceMemory(Math.Max(0, memory.TotalAvailableMemoryBytes - memory.MemoryLoadBytes), options.MemoryAllocationMiB);
         using var password = InstancePasswordConfig.Bind(LocalInstanceStore.ResolveInstanceDirectory(lease.Layout.InstancesRoot,
             options.InstanceId), plan.PresetId);
         var game = Path.Combine(plan.RuntimePath, "game");
@@ -183,7 +185,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         var identity = new ServerPresetIdentity(preset.Id, preset.Revision, preset.Name, preset.Map);
         stop.ThrowIfCancellationRequested();
         events.Report(new(ServerState.Starting, "HCSL-SERVER-STARTING", Preset: identity));
-        using var job = WindowsServerJob.Create();
+        using var job = WindowsServerJob.Create(options.MemoryAllocationMiB);
         using var process = Process.Start(start) ?? throw new ServerException("HCSL-SERVER-START", "Could not start cs2.exe.");
         try { WindowsServerJob.Attach(job, process); }
         catch (System.ComponentModel.Win32Exception ex)

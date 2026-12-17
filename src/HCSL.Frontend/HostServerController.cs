@@ -3,7 +3,7 @@ using HCSL.Core;
 
 namespace HCSL.Frontend;
 
-public sealed record HostInstanceDraft(string Name, int GamePort, ServerNetwork? Network = null, string? ClientExecutable = null);
+public sealed record HostInstanceDraft(string Name, int GamePort, ServerNetwork? Network = null, string? ClientExecutable = null, int? MemoryAllocationMiB = null);
 
 public sealed record HostInstanceItem(InstanceEntry Entry)
 {
@@ -16,6 +16,12 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
     private readonly InstanceClient instances;
     private HostInstanceItem? selected;
     private bool disposed, userSelected;
+    private int globalMemoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB;
+    public int GlobalMemoryAllocationMiB
+    {
+        get => globalMemoryAllocationMiB;
+        set { var normalized = ServerMemoryPolicy.NormalizeAllocation(value); if (globalMemoryAllocationMiB == normalized) return; globalMemoryAllocationMiB = normalized; Notify(); }
+    }
     private int logConsumers;
     private readonly FrameworkClient? frameworks;
     /// <summary>Kept for the online-roster/admin clients; null when the host runs without a daemon (tests).</summary>
@@ -32,6 +38,8 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
     /// <summary>Preset the UI is looking at: the instance's selected preset.</summary>
     private PresetDefinition? SelectedPreset => Selected?.Entry.Presets.FirstOrDefault(p => p.Id == Selected.Entry.Definition?.SelectedPresetId);
     public ServerController Server { get; }
+    public int EffectiveMemoryAllocationMiB => Selected?.Entry.Definition is { MemoryAllocationMiB: > 0 } definition
+        ? ServerMemoryPolicy.NormalizeAllocation(definition.MemoryAllocationMiB) : GlobalMemoryAllocationMiB;
     public IReadOnlyList<HostInstanceItem> Instances { get; private set; } = [];
     private string[] catalogAddresses = [];
     public IReadOnlyList<string> ConnectionAddresses => Server.Connected ? Server.Snapshot?.ConnectionAddresses ?? catalogAddresses : [];
@@ -124,9 +132,9 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
         InstanceRules.Network(draft.Network);
     }
     public Task<bool> CreateInstanceAsync(HostInstanceDraft draft) => WriteInstanceAsync(
-        new(InstanceAction.Create, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network, ClientExecutable: draft.ClientExecutable), draft);
+        new(InstanceAction.Create, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network, ClientExecutable: draft.ClientExecutable, MemoryAllocationMiB: draft.MemoryAllocationMiB), draft);
     public Task<bool> UpdateInstanceAsync(Guid id, long revision, HostInstanceDraft draft) => WriteInstanceAsync(
-        new(InstanceAction.Update, id, Revision: revision, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network), draft);
+        new(InstanceAction.Update, id, Revision: revision, Name: draft.Name, GamePort: draft.GamePort, Network: draft.Network, MemoryAllocationMiB: draft.MemoryAllocationMiB), draft);
     public Task<bool> DeleteInstanceAsync(Guid id, long revision) => WriteInstanceAsync(new(InstanceAction.Delete, id, Revision: revision));
     public bool CanMigrateLayout => CanMutate && Selected?.Entry.Definition is { } d
         && d.LayoutVersion < InstanceRules.CurrentLayoutVersion;
@@ -198,13 +206,14 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
 
     public Task<bool>? PendingPluginSelectionSave { get; set; }
 
-    public async Task<bool> StartAsync(bool allowLowMemory = false)
+    public async Task<bool> StartAsync(bool allowLowMemory = false, int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB)
     {
         var target = Selected;
         if (PendingPluginSelectionSave is { } pending && !await pending) return false;
         if (DownloadsInProgress || Busy || !ReferenceEquals(target, Selected) || Selected?.Entry.Definition is null || !Server.CanStart) return false;
         Server.Attach(Selected.Entry.Id);
-        return await Server.StartAsync(autoDeploy: true, allowLowMemory: allowLowMemory);
+        return await Server.StartAsync(autoDeploy: true, allowLowMemory: allowLowMemory,
+            memoryAllocationMiB: EffectiveMemoryAllocationMiB);
     }
     /// <summary>Read-only deployment preview for the confirmation dialog (never writes).</summary>
     public async Task<DeploymentPlan?> DeployPreviewAsync(Guid instanceId, Guid presetId)

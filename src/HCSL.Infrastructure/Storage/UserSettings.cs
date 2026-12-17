@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using HCSL.Application.Abstractions;
+using HCSL.Core;
 
 namespace HCSL.Infrastructure.Storage;
 
@@ -29,6 +30,7 @@ public sealed record UserSettingsProfile
     public int SteamCmdInstallTimeoutSeconds { get; init; } = 21600;
     public string LogFontFamily { get; init; } = "Cascadia Mono";
     public int LogFontSize { get; init; } = 14;
+    public int MemoryAllocationMiB { get; init; } = ServerMemoryPolicy.DefaultAllocationMiB;
     public string StartupInstanceId { get; init; } = "";
     public IReadOnlyList<ExternalLibrarySetting> ExternalLibraries { get; init; } = [];
     public string? SelectedExternalLibrary { get; init; }
@@ -115,6 +117,7 @@ public sealed record UserSettingsProfile
             SteamCmdInstallTimeoutSeconds = Math.Clamp(Value(node, "steamcmd.installTimeoutSeconds", 21600), 1, 86400),
             LogFontFamily = Text(node, "logs.fontFamily", "Cascadia Mono"),
             LogFontSize = Math.Clamp(Value(node, "logs.fontSize", 14), 8, 32),
+            MemoryAllocationMiB = ServerMemoryPolicy.NormalizeAllocation(Value(node, "server.memoryAllocationMiB", ServerMemoryPolicy.DefaultAllocationMiB)),
             StartupInstanceId = Guid.TryParse(Text(node, "startup.instanceId", ""), out var id) && id != Guid.Empty ? id.ToString("D") : "",
             ExternalLibraries = node["storage.externalLibraries"] is JsonArray libraries
                 ? libraries.OfType<JsonObject>().Where(item => Text(item, "path", "").Length > 0)
@@ -205,6 +208,7 @@ public sealed record UserSettingsProfile
         node["steamcmd.installTimeoutSeconds"] = SteamCmdInstallTimeoutSeconds;
         node["logs.fontFamily"] = LogFontFamily;
         node["logs.fontSize"] = LogFontSize;
+        node["server.memoryAllocationMiB"] = MemoryAllocationMiB;
         node["startup.instanceId"] = StartupInstanceId;
         var libraries = new JsonArray();
         foreach (var item in ExternalLibraries) libraries.Add(new JsonObject { ["name"] = item.Name, ["path"] = StorePath(item.Path) });

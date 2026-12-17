@@ -1587,23 +1587,6 @@ WaitUntil(() => server.Active && presetPage.IsVisible && !presetPage.FindControl
 Check(!presetPage.FindControl<TKCode.Arc.Button>("CreateButton")!.IsEnabled, "Active run must disable preset creation.");
 ((ShellViewModel)owner.DataContext!).NavigateCommand.Execute("home"); Layout();
 Console.WriteLine("PASS gui.presets.catalog-browse-without-switch-cancel-selection-and-active-write-guards");
-var normalStart = owner.ConfirmStartAsync("测试启动确认");
-Layout();
-Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Checkbox>().Single(c => c.IsEffectivelyVisible).IsChecked != true, "Low-memory consent must default off.");
-Click(owner, "启动"); PumpUntil(normalStart);
-Check(normalStart.Result is { Confirmed: true, AllowLowMemory: false }, "Ordinary start implicitly consented.");
-var debugStart = owner.ConfirmStartAsync("测试调试启动");
-Layout();
-owner.GetVisualDescendants().OfType<TKCode.Arc.Checkbox>().Single(c => c.IsEffectivelyVisible).IsChecked = true;
-Click(owner, "启动"); PumpUntil(debugStart);
-Check(debugStart.Result is { Confirmed: true, AllowLowMemory: true }, "Explicit debug consent missing.");
-var nextStart = owner.ConfirmStartAsync("测试不保存同意");
-Layout();
-Check(owner.GetVisualDescendants().OfType<TKCode.Arc.Checkbox>().Single(c => c.IsEffectivelyVisible).IsChecked != true, "Consent leaked into the next start.");
-owner.GetVisualDescendants().OfType<TKCode.Arc.Checkbox>().Single(c => c.IsEffectivelyVisible).IsChecked = true;
-Click(owner, "取消"); PumpUntil(nextStart);
-Check(nextStart.Result is { Confirmed: false, AllowLowMemory: false }, "Cancel must not return consent.");
-Console.WriteLine("PASS gui.start.low-memory-default-explicit-one-shot-and-cancel");
 var finalLog = new ServerLogWindow(model, owner);
 finalLog.Show(owner);
 owner.Close();
@@ -1688,6 +1671,7 @@ sealed class FakeDaemon : IDaemonClient
     public int Stops { get; private set; }
     public int Queries { get; private set; }
     public ServerConsoleCommand? LastConsole { get; private set; }
+    public ServerCommand? LastStartCommand { get; private set; }
     public int LastLogSequence { get; set; } = 150;
     public bool RepeatLogText { get; set; }
     public bool IdleForPresetTests;
@@ -1890,6 +1874,7 @@ sealed class FakeDaemon : IDaemonClient
                 [], ["Offline deployment only; no server is launched."], null, null, null, null);
             return Task.FromResult(new LocalResponse(LocalProtocol.Version, request.Id, true, DeploymentPlanJson: JsonSerializer.Serialize(plan)));
         }
+        if (serverCommand is { Action: ServerAction.Start } startCommand) LastStartCommand = startCommand;
         var failing = serverCommand is { Action: ServerAction.Start } && StartFailureCode is not null;
         if (failing) FailedRun = Guid.NewGuid();
         var lines = Enumerable.Range(LastLogSequence - 149, 150).Select(i => new ServerLogLine(i, (RepeatLogText ? "repeat " : $"{i} ") + new string('x', 300))).ToArray();

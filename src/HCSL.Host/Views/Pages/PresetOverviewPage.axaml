@@ -1,6 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" xmlns:vm="using:HCSL.Host.ViewModels"
+             xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:tokens="using:TKCode.Arc.DesignTokens"
              x:Class="HCSL.Host.Views.Pages.PresetOverviewPage" x:DataType="vm:ShellViewModel">
+  <UserControl.Resources>
+    <Thickness x:Key="{x:Static tokens:SettingsRowTokenKind.RowInset}">0,8</Thickness>
+  </UserControl.Resources>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="{DynamicResource InstancePageInset}" Spacing="{arc:ArcDesignTokenResource Space4}">
       <arc:SettingsGroup Appearance="Plain">
