@@ -118,21 +118,22 @@ public partial class SettingsPage : UserControl
     private readonly HashSet<Control> observedUsageMeterParts = [];
     private void HideSliderBubbles()
     {
-        foreach (var slider in this.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
-            foreach (var bubble in slider.GetVisualDescendants().OfType<Control>()
-                         .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
-            {
-                if (observedSliderBubbles.Add(bubble))
-                    bubble.PropertyChanged += (_, e) =>
-                    {
-                        if (e.Property == Visual.IsVisibleProperty && bubble.IsVisible) bubble.IsVisible = false;
-                    };
-                if (bubble.IsVisible) bubble.IsVisible = false;
-                bubble.Clip = new Avalonia.Media.RectangleGeometry(default(Rect));
-            }
+        foreach (var bubble in this.GetVisualDescendants().OfType<Control>()
+                     .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
+        {
+            if (observedSliderBubbles.Add(bubble))
+                bubble.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == Visual.IsVisibleProperty && bubble.IsVisible) bubble.IsVisible = false;
+                };
+            if (bubble.IsVisible) bubble.IsVisible = false;
+        }
         foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
-            foreach (var part in meter.GetVisualDescendants().OfType<Control>().Where(control => control.Name is "PART_Pill" or "PART_Status"))
+            foreach (var part in meter.GetVisualDescendants().OfType<Control>())
             {
+                var isChrome = part.Name is "PART_Pill" or "PART_Status" || part is TKCode.Arc.Badge ||
+                    part is TextBlock text && text.Text?.Contains("of plan", StringComparison.OrdinalIgnoreCase) == true;
+                if (!isChrome) continue;
                 if (observedUsageMeterParts.Add(part))
                     part.PropertyChanged += (_, e) =>
                     {
