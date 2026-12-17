@@ -32,6 +32,26 @@ public partial class SettingsPage : UserControl
             if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || syncingPreviewScroll) return;
             LogFontPreviewScroll.Offset = new Vector(LogFontPreviewScrollBar.Value, LogFontPreviewScroll.Offset.Y);
         };
+        LogFontSelector.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetPosition(LogFontSelector).X >= LogFontSelector.Bounds.Width - 36)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => LogFontSelector.IsOpen = true);
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        LogFontSelector.TemplateApplied += (_, _) =>
+        {
+            var chevron = LogFontSelector.GetVisualDescendants().OfType<Control>().FirstOrDefault(control =>
+                string.Equals(control.Name, "PART_Chevron", StringComparison.Ordinal));
+            chevron?.AddHandler(InputElement.PointerPressedEvent, (_, _) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => LogFontSelector.IsOpen = true),
+                RoutingStrategies.Tunnel, handledEventsToo: true);
+        };
+        LogFontSelector.LostFocus += (_, _) =>
+        {
+            if (Model is { } model)
+            {
+                model.RestoreDefaultLogFontFamily();
+            }
+        };
         // The destination is measured after layout and a new click must retarget the running spring.
         // Arc owns scheduling and Reduced/Off behavior; a theme transition cannot coordinate scroll cancellation.
         sectionScrollMotion = new MotionValue<double>(this, SettingsScrollViewer.Offset.Y, MotionVectors.Double);

@@ -57,6 +57,10 @@ public sealed class ShellViewModel : ObservableObject
         }
     }
     public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
+    public void RestoreDefaultLogFontFamily()
+    {
+        if (string.IsNullOrWhiteSpace(LogFontFamily)) LogFontFamily = MonospaceFont.PreferredFamilyName;
+    }
     private int logFontSize = 14;
     public int LogFontSize
     {
