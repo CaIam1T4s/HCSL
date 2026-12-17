@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using HCSL.Frontend;
+using HCSL.Host.ViewModels;
 using ArcWindow = TKCode.Arc.ArcWindow;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
@@ -16,6 +17,7 @@ public sealed partial class ServerLogWindow : ArcWindow
 {
     private readonly HostServerController model;
     private readonly MainWindow owner;
+    private ShellViewModel? preferences;
     private bool hiddenForPrompt;
     private bool positionLostNotified;
     // Arc Textarea keeps a real, virtualized text view: a plain TextBlock reformatted the whole
@@ -96,6 +98,8 @@ public sealed partial class ServerLogWindow : ArcWindow
         Opened += (_, _) => ScalingChanged += (_, _) => UpdateTitleBarHeight();
         owner.PromptVisibilityChanged += PromptChanged;
         owner.Closed += OwnerClosed;
+        preferences = owner.DataContext as ShellViewModel;
+        if (preferences is not null) preferences.PropertyChanged += PreferencesChanged;
         var grid = new Grid { Margin = new Thickness(16), RowDefinitions = RowDefinitions.Parse("Auto,*,Auto") };
         // Tight rhythm: the toolbar, the log and the command input read as one surface.
         TKCode.Arc.ArcTokens.Bind(grid, Grid.RowSpacingProperty, TKCode.Arc.DesignTokens.ArcDesignTokenKind.Space1);
@@ -207,6 +211,7 @@ public sealed partial class ServerLogWindow : ArcWindow
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Grid.SetRow(query, 2); grid.Children.Add(query);
         InitializeShell(grid);
+        ApplyLogFont(preferences?.LogFontFamily, preferences?.LogFontSize ?? 14);
         model.PropertyChanged += Changed;
         model.OpenLogs();
         Closed += (_, _) =>
@@ -216,10 +221,27 @@ public sealed partial class ServerLogWindow : ArcWindow
             owner.Closed -= OwnerClosed;
             model.PropertyChanged -= Changed;
             if (!hiddenForPrompt) model.CloseLogs();
+            if (preferences is not null) preferences.PropertyChanged -= PreferencesChanged;
+            preferences = null;
             text.Text = "";
         };
         Update();
     }
+    private void PreferencesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ShellViewModel.LogFontFamily) or nameof(ShellViewModel.LogFontSize))
+            ApplyLogFont(preferences?.LogFontFamily, preferences?.LogFontSize ?? 14);
+    }
+
+    private void ApplyLogFont(string? family, double size)
+    {
+        var selected = HCSL.UI.Shared.Services.MonospaceFont.Resolve(family);
+        text.FontFamily = selected; text.FontSize = size;
+        query.FontFamily = selected; query.FontSize = size;
+        findInput.FontFamily = selected; findInput.FontSize = size;
+        sharePreview.FontFamily = selected; sharePreview.FontSize = size;
+    }
+
     private void JumpLatest()
     {
         following = true; reading.Reset();

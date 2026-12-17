@@ -101,6 +101,34 @@
                        VerticalAlignment="Center" HorizontalAlignment="Right"/>
           </StackPanel>
         </arc:SettingsRow>
+        <arc:SettingsRow>
+          <arc:SettingsRow.Leading>
+            <TextBlock Text="日志字体" VerticalAlignment="Center"/>
+          </arc:SettingsRow.Leading>
+          <arc:Combobox x:Name="LogFontSelector" Label="" Size="Small" MaxDropDownHeight="160"
+                        ItemsSource="{Binding LogFontOptions}" SelectedValue="{Binding LogFontFamily, Mode=TwoWay}"
+                        AutomationProperties.Name="日志字体"/>
+        </arc:SettingsRow>
+        <arc:SettingsRow>
+          <arc:SettingsRow.Leading>
+            <TextBlock Text="日志字号" VerticalAlignment="Center"/>
+          </arc:SettingsRow.Leading>
+          <arc:NumberField x:Name="LogFontSizeInput" Label="字号" IsLabelVisible="False" Size="Small" Width="164"
+                           Minimum="8" Maximum="32" Step="1" LargeStep="4" Suffix="px"
+                           Value="{Binding LogFontSize, Mode=TwoWay}" AutomationProperties.Name="日志字体字号"/>
+        </arc:SettingsRow>
+        <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
+          <StackPanel Margin="-16,0,-16,0" Spacing="{arc:ArcDesignTokenResource Space2}">
+            <TextBlock Text="字体预览" VerticalAlignment="Center"/>
+            <arc:Textarea x:Name="LogFontPreviewInput" Label="字体预览" IsLabelVisible="False" Size="Small"
+                           IsReadOnly="True" IsResizable="False" TextWrapping="NoWrap"
+                           LineHeight="{Binding LogFontPreviewLineHeight}"
+                           FrameMinHeight="{Binding LogFontPreviewHeight}" FrameHeight="{Binding LogFontPreviewHeight}"
+                           Text="&lt;INFO&gt;[1970.1.1-00:00:00] The quick brown fox jumps over the lazy dog"
+                           FontFamily="{Binding LogFontPreviewFontFamily}" FontSize="{Binding LogFontSize}"
+                           AutomationProperties.Name="所选日志字体预览"/>
+          </StackPanel>
+        </arc:SettingsRow>
       </arc:SettingsGroup>
       </StackPanel>
 

@@ -24,6 +24,8 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
+        LogFontPreviewInput.TemplateApplied += (_, _) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(ConfigureLogFontPreviewScroll);
         // The destination is measured after layout and a new click must retarget the running spring.
         // Arc owns scheduling and Reduced/Off behavior; a theme transition cannot coordinate scroll cancellation.
         sectionScrollMotion = new MotionValue<double>(this, SettingsScrollViewer.Offset.Y, MotionVectors.Double);
@@ -70,6 +72,15 @@ public partial class SettingsPage : UserControl
             foreach (var bubble in slider.GetVisualDescendants().OfType<Control>()
                          .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
                 bubble.Clip = new Avalonia.Media.RectangleGeometry(default(Rect));
+    }
+
+    private void ConfigureLogFontPreviewScroll()
+    {
+        var scroll = LogFontPreviewInput.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        if (scroll is null) return;
+        scroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        if (scroll.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault() is { } presenter)
+            presenter.Margin = new Thickness(0, 0, 0, 14);
     }
 
     public void RefreshNavigation()

@@ -1,6 +1,9 @@
 using System.Windows.Input;
 using HCSL.Frontend;
 using HCSL.Host.Services;
+using HCSL.UI.Shared.Services;
+using Avalonia.Media;
+using TKCode.Arc;
 
 namespace HCSL.Host.ViewModels;
 
@@ -41,6 +44,33 @@ public sealed class ShellViewModel : ObservableObject
     public SteamCmdController SteamCmd { get; }
     public HostServerController Servers { get; }
     public BaselineController Baseline { get; }
+    public IReadOnlyList<SelectOption> LogFontOptions { get; }
+    private string logFontFamily = "";
+    public string LogFontFamily
+    {
+        get => logFontFamily;
+        set
+        {
+            if (logFontFamily == value) return;
+            logFontFamily = value;
+            Notify(); Notify(nameof(LogFontPreviewFontFamily));
+        }
+    }
+    public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
+    private int logFontSize = 14;
+    public int LogFontSize
+    {
+        get => logFontSize;
+        set
+        {
+            var normalized = Math.Clamp(value, 8, 32);
+            if (logFontSize == normalized) return;
+            logFontSize = normalized;
+            Notify(); Notify(nameof(LogFontPreviewHeight)); Notify(nameof(LogFontPreviewLineHeight));
+        }
+    }
+    public double LogFontPreviewHeight => LogFontSize * 2 + 12;
+    public double LogFontPreviewLineHeight => LogFontSize * 1.5;
     public IReadOnlyList<NavigationItem> Pages { get; } =
     [
         new("home", "首页", "选择实例，准备启动服务器。"),
@@ -308,6 +338,8 @@ public sealed class ShellViewModel : ObservableObject
         SteamCmd = steamCmd;
         Servers = servers;
         Baseline = baseline;
+        LogFontOptions = MonospaceFont.AvailableFamilies
+            .Select(name => new SelectOption(name, name)).ToArray();
         _selectedPage = Pages[0];
         _selectedPage.IsSelected = true;
         NavigateCommand = new RelayCommand(value =>

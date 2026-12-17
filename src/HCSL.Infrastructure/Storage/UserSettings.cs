@@ -27,6 +27,8 @@ public sealed record UserSettingsProfile
     public bool SteamCmdInstallIfMissing { get; init; } = true;
     public int SteamCmdLoginTimeoutSeconds { get; init; } = 600;
     public int SteamCmdInstallTimeoutSeconds { get; init; } = 21600;
+    public string LogFontFamily { get; init; } = "Cascadia Mono";
+    public int LogFontSize { get; init; } = 14;
     public string StartupInstanceId { get; init; } = "";
     public IReadOnlyList<ExternalLibrarySetting> ExternalLibraries { get; init; } = [];
     public string? SelectedExternalLibrary { get; init; }
@@ -111,6 +113,8 @@ public sealed record UserSettingsProfile
             SteamCmdInstallIfMissing = Value(node, "steamcmd.installIfMissing", true),
             SteamCmdLoginTimeoutSeconds = Math.Clamp(Value(node, "steamcmd.loginTimeoutSeconds", 600), 1, 3600),
             SteamCmdInstallTimeoutSeconds = Math.Clamp(Value(node, "steamcmd.installTimeoutSeconds", 21600), 1, 86400),
+            LogFontFamily = Text(node, "logs.fontFamily", "Cascadia Mono"),
+            LogFontSize = Math.Clamp(Value(node, "logs.fontSize", 14), 8, 32),
             StartupInstanceId = Guid.TryParse(Text(node, "startup.instanceId", ""), out var id) && id != Guid.Empty ? id.ToString("D") : "",
             ExternalLibraries = node["storage.externalLibraries"] is JsonArray libraries
                 ? libraries.OfType<JsonObject>().Where(item => Text(item, "path", "").Length > 0)
@@ -199,6 +203,8 @@ public sealed record UserSettingsProfile
         node["steamcmd.installIfMissing"] = SteamCmdInstallIfMissing;
         node["steamcmd.loginTimeoutSeconds"] = SteamCmdLoginTimeoutSeconds;
         node["steamcmd.installTimeoutSeconds"] = SteamCmdInstallTimeoutSeconds;
+        node["logs.fontFamily"] = LogFontFamily;
+        node["logs.fontSize"] = LogFontSize;
         node["startup.instanceId"] = StartupInstanceId;
         var libraries = new JsonArray();
         foreach (var item in ExternalLibraries) libraries.Add(new JsonObject { ["name"] = item.Name, ["path"] = StorePath(item.Path) });

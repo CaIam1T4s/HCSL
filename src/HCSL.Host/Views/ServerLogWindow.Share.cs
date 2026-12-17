@@ -44,7 +44,8 @@ public sealed partial class ServerLogWindow
     {
         shareAddress.SelectionChanged += (_, _) => UpdateShareCommand();
         shareAddress.VerticalAlignment = VerticalAlignment.Center;
-        sharePreview.FontFamily = MonospaceFont.Resolve();
+        sharePreview.FontFamily = MonospaceFont.Resolve(preferences?.LogFontFamily);
+        sharePreview.FontSize = preferences?.LogFontSize ?? 14;
         sharePreview.VerticalAlignment = VerticalAlignment.Center;
         ArcTokens.Bind(sharePreview, TextBlock.FontSizeProperty, ArcDesignTokenKind.TypeXS);
         ArcTokens.Bind(sharePreview, TextBlock.ForegroundProperty, ArcDesignTokenKind.TextSecondary);

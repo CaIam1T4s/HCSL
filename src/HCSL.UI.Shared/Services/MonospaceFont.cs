@@ -6,6 +6,23 @@ namespace HCSL.UI.Shared.Services;
 public static class MonospaceFont
 {
     private static FontFamily? cached;
+    private static IReadOnlyList<string>? available;
+
+    public static IReadOnlyList<string> AvailableFamilies => available ??= FontManager.Current.SystemFonts
+        .Select(font => font.Name)
+        .Where(name => !string.IsNullOrWhiteSpace(name))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+        .ToArray();
+    public static string PreferredFamilyName => AvailableFamilies.FirstOrDefault(name =>
+        string.Equals(name, "Cascadia Mono", StringComparison.OrdinalIgnoreCase)) ?? Resolve().Name;
+
+    public static FontFamily Resolve(string? preferredFamily)
+    {
+        if (string.IsNullOrWhiteSpace(preferredFamily)) return Resolve();
+        var installed = AvailableFamilies.FirstOrDefault(name => string.Equals(name, preferredFamily, StringComparison.OrdinalIgnoreCase));
+        return installed is null ? Resolve() : new FontFamily(installed);
+    }
 
     public static FontFamily Resolve()
     {
