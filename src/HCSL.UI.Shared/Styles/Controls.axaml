@@ -6,6 +6,9 @@
   <Style Selector="arc|ArcWindow.wallpaper-shell.workspace-mode /template/ controls|LShapedFrostedChrome#PART_ShellChrome">
     <Setter Property="CoversWorkspace" Value="True"/>
   </Style>
+    <Style Selector="arc|Slider /template/ arc|SliderBubble">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
   <Style Selector="Border.workspace-panel">
     <Setter Property="ui:CenteredShadow.Source" Value="{arc:ArcDesignTokenResource ShadowResting}"/>
     <Setter Property="Background">

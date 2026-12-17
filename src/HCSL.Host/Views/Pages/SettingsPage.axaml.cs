@@ -34,6 +34,7 @@ public partial class SettingsPage : UserControl
             if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || syncingPreviewScroll) return;
             LogFontPreviewScroll.Offset = new Vector(LogFontPreviewScrollBar.Value, LogFontPreviewScroll.Offset.Y);
         };
+        SettingsContent.LayoutUpdated += (_, _) => HideSliderBubbles();
         LogFontSelector.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
             if (e.GetPosition(LogFontSelector).X >= LogFontSelector.Bounds.Width - 36)
@@ -113,14 +114,32 @@ public partial class SettingsPage : UserControl
         if (!memoryUsageTimer.IsEnabled) memoryUsageTimer.Start();
     }
 
+    private readonly HashSet<Control> observedSliderBubbles = [];
+    private readonly HashSet<Control> observedUsageMeterParts = [];
     private void HideSliderBubbles()
     {
-        // Arc 1.1.0 exposes no bubble switch. Its internal rail children are visual-only, so styles do not reach them.
-        // Keep the native input/automation behavior and hide only the painted bubble, not the unit-bearing readout.
         foreach (var slider in this.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
             foreach (var bubble in slider.GetVisualDescendants().OfType<Control>()
                          .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble"))
+            {
+                if (observedSliderBubbles.Add(bubble))
+                    bubble.PropertyChanged += (_, e) =>
+                    {
+                        if (e.Property == Visual.IsVisibleProperty && bubble.IsVisible) bubble.IsVisible = false;
+                    };
+                if (bubble.IsVisible) bubble.IsVisible = false;
                 bubble.Clip = new Avalonia.Media.RectangleGeometry(default(Rect));
+            }
+        foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
+            foreach (var part in meter.GetVisualDescendants().OfType<Control>().Where(control => control.Name is "PART_Pill" or "PART_Status"))
+            {
+                if (observedUsageMeterParts.Add(part))
+                    part.PropertyChanged += (_, e) =>
+                    {
+                        if (e.Property == Visual.IsVisibleProperty && part.IsVisible) part.IsVisible = false;
+                    };
+                if (part.IsVisible) part.IsVisible = false;
+            }
     }
 
     private void SyncPreviewScrollBar()

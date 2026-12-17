@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows.Input;
 using HCSL.Core;
 using HCSL.Frontend;
@@ -66,7 +67,7 @@ public sealed class ShellViewModel : ObservableObject
             if (memoryAllocationMiB == normalized) return;
             memoryAllocationMiB = normalized;
             Servers.GlobalMemoryAllocationMiB = normalized;
-            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB));
+            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
         }
     }
     public double MemoryAllocationGiB
@@ -78,16 +79,56 @@ public sealed class ShellViewModel : ObservableObject
     private long systemMemoryUsedBytes = 4L * 1024 * 1024 * 1024;
     public double SystemMemoryTotalGiB => Math.Max(1, systemMemoryTotalBytes / (double)(1024L * 1024 * 1024));
     public double SystemMemoryUsedGiB => Math.Clamp(systemMemoryUsedBytes / (double)(1024L * 1024 * 1024), 0, SystemMemoryTotalGiB);
+    public double SystemMemoryAvailableGiB => Math.Max(0, SystemMemoryTotalGiB - SystemMemoryUsedGiB);
     public double MemoryAllocationMaximumGiB => Math.Max(MemoryAllocationGiB, SystemMemoryTotalGiB);
-    public string MemoryAvailableLabel => $"当前可用内存 {Math.Max(0, SystemMemoryTotalGiB - SystemMemoryUsedGiB):0.##} GiB；建议分配不超过当前可用内存";
+    public bool IsMemoryAllocationOverAvailable => MemoryAllocationGiB > SystemMemoryAvailableGiB;
+    public string MemoryAllocationBadgeLabel => IsMemoryAllocationOverAvailable ? $"本机仅 {SystemMemoryAvailableGiB:0.##} GiB 可用" : "";
     public void RefreshSystemMemoryUsage()
     {
-        var info = GC.GetGCMemoryInfo();
-        if (info.TotalAvailableMemoryBytes <= 0) return;
-        systemMemoryTotalBytes = info.TotalAvailableMemoryBytes;
-        systemMemoryUsedBytes = Math.Clamp(info.MemoryLoadBytes, 0, systemMemoryTotalBytes);
-        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryAvailableLabel));
+        if (TryReadSystemMemory(out var total, out var available))
+        {
+            systemMemoryTotalBytes = total;
+            systemMemoryUsedBytes = Math.Max(0, total - available);
+        }
+        else
+        {
+            var info = GC.GetGCMemoryInfo();
+            if (info.TotalAvailableMemoryBytes <= 0) return;
+            systemMemoryTotalBytes = info.TotalAvailableMemoryBytes;
+            systemMemoryUsedBytes = Math.Clamp(info.MemoryLoadBytes, 0, systemMemoryTotalBytes);
+        }
+        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(SystemMemoryAvailableGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
     }
+    private static bool TryReadSystemMemory(out long total, out long available)
+    {
+        total = available = 0;
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
+                if (!GlobalMemoryStatusEx(ref status)) return false;
+                total = (long)status.TotalPhys; available = (long)status.AvailPhys;
+                return total > 0;
+            }
+            if (!OperatingSystem.IsLinux()) return false;
+            var values = File.ReadLines("/proc/meminfo").Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Where(parts => parts.Length > 1 && parts[0] is "MemTotal:" or "MemAvailable:")
+                .ToDictionary(parts => parts[0], parts => long.Parse(parts[1]) * 1024);
+            if (!values.TryGetValue("MemTotal:", out total) || !values.TryGetValue("MemAvailable:", out available)) return false;
+            return total > 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException or OverflowException) { return false; }
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatusEx
+    {
+        public uint Length, MemoryLoad;
+        public ulong TotalPhys, AvailPhys, TotalPageFile, AvailPageFile, TotalVirtual, AvailVirtual, AvailExtendedVirtual;
+    }
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
     public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
     public IReadOnlyList<SelectOption> LogFontOptions { get; }
     public void RestoreDefaultLogFontFamily()

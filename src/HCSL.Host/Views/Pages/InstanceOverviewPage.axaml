@@ -27,11 +27,15 @@
           <arc:SettingsRow Header="内存分配">
             <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Checkbox x:Name="UseGlobalMemoryCheckbox" Content="使用全局设置"/>
-              <arc:UsageMeter x:Name="MemoryUsageMeter" Label="" FreeLabel="可用内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9" Width="360"/>
+              <Grid>
+                <arc:UsageMeter x:Name="MemoryUsageMeter" Label="" FreeLabel="可用内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9" Width="360"/>
+                <arc:Badge x:Name="MemoryAllocationWarningBadge" Tone="Warning" Size="Small"
+                           HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False"/>
+              </Grid>
               <StackPanel x:Name="MemoryValueControls" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
-                <arc:Slider x:Name="MemoryAllocationSlider" Width="320" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
+                <arc:Slider x:Name="MemoryAllocationSlider" Width="280" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
                             SmallChange="0.25" IsValueVisible="False" AutomationProperties.Name="实例服务器内存分配"/>
-                <arc:NumberField x:Name="MemoryAllocationInput" Label="实例内存分配" IsLabelVisible="False" Size="Small" Width="120"
+                <arc:NumberField x:Name="MemoryAllocationInput" Label="实例内存分配" IsLabelVisible="False" Size="Small" Width="150"
                                  Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"/>
               </StackPanel>
             </StackPanel>

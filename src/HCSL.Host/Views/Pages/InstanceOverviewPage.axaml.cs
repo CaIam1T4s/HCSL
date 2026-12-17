@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Avalonia.Threading;
 using HCSL.Core;
 using HCSL.Frontend.Dev;
@@ -175,6 +177,11 @@ public partial class InstanceOverviewPage : UserControl
         if (!MemoryAllocationInput.IsFocused) MemoryAllocationInput.Value = allocation;
         MemoryAllocationSlider.Value = allocation / 1024d;
         projectingMemory = false;
+        var availableMemoryGiB = (DataContext as ShellViewModel)?.SystemMemoryAvailableGiB ?? 0;
+        var overAllocation = allocation / 1024d > availableMemoryGiB;
+        MemoryAllocationWarningBadge.Content = overAllocation ? $"本机仅 {availableMemoryGiB:0.##} GiB 可用" : "";
+        MemoryAllocationWarningBadge.IsVisible = overAllocation;
+        HideMemoryMeterChrome();
         LayoutText.Text = definition is null ? "—" : $"v{definition.LayoutVersion}";
         PortInput.IsEnabled = PasswordInput.IsEnabled = idle && m.CanMutate && definition is not null;
         var clientBacked = definition?.ClientExecutable is not null;
@@ -187,6 +194,17 @@ public partial class InstanceOverviewPage : UserControl
         MigrateButton.IsVisible = definition is { LayoutVersion: var version } && version < InstanceRules.CurrentLayoutVersion;
         MigrateButton.IsEnabled = idle && m.CanMutate && m.Selected is not null;
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
+    }
+
+    private readonly HashSet<Control> hiddenMemoryMeterParts = [];
+    private void HideMemoryMeterChrome()
+    {
+        foreach (var part in MemoryUsageMeter.GetVisualDescendants().OfType<Control>().Where(control => control.Name is "PART_Pill" or "PART_Status"))
+        {
+            if (hiddenMemoryMeterParts.Add(part))
+                part.PropertyChanged += (_, e) => { if (e.Property == Visual.IsVisibleProperty && part.IsVisible) part.IsVisible = false; };
+            if (part.IsVisible) part.IsVisible = false;
+        }
     }
 
     private async void ClientPreflight(object? sender, RoutedEventArgs e)
