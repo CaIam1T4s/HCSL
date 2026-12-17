@@ -21,11 +21,17 @@ public partial class SettingsPage : UserControl
     public string ActiveSection { get; private set; } = "appearance";
     public event Action<string>? ActiveSectionChanged;
 
+    private bool syncingPreviewScroll;
     public SettingsPage()
     {
         InitializeComponent();
-        LogFontPreviewInput.TemplateApplied += (_, _) =>
-            Avalonia.Threading.Dispatcher.UIThread.Post(ConfigureLogFontPreviewScroll);
+        LogFontPreviewScroll.ScrollChanged += (_, _) => SyncPreviewScrollBar();
+        LogFontPreviewScroll.LayoutUpdated += (_, _) => SyncPreviewScrollBar();
+        LogFontPreviewScrollBar.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || syncingPreviewScroll) return;
+            LogFontPreviewScroll.Offset = new Vector(LogFontPreviewScrollBar.Value, LogFontPreviewScroll.Offset.Y);
+        };
         // The destination is measured after layout and a new click must retarget the running spring.
         // Arc owns scheduling and Reduced/Off behavior; a theme transition cannot coordinate scroll cancellation.
         sectionScrollMotion = new MotionValue<double>(this, SettingsScrollViewer.Offset.Y, MotionVectors.Double);
@@ -74,13 +80,15 @@ public partial class SettingsPage : UserControl
                 bubble.Clip = new Avalonia.Media.RectangleGeometry(default(Rect));
     }
 
-    private void ConfigureLogFontPreviewScroll()
+    private void SyncPreviewScrollBar()
     {
-        var scroll = LogFontPreviewInput.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
-        if (scroll is null) return;
-        scroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
-        if (scroll.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().FirstOrDefault() is { } presenter)
-            presenter.Margin = new Thickness(0, 0, 0, 14);
+        syncingPreviewScroll = true;
+        var maximum = Math.Max(0, LogFontPreviewScroll.Extent.Width - LogFontPreviewScroll.Viewport.Width);
+        LogFontPreviewScrollBar.Maximum = maximum;
+        LogFontPreviewScrollBar.ViewportSize = LogFontPreviewScroll.Viewport.Width;
+        LogFontPreviewScrollBar.Value = Math.Clamp(LogFontPreviewScroll.Offset.X, 0, maximum);
+        LogFontPreviewScrollBar.IsVisible = maximum > 0.5;
+        syncingPreviewScroll = false;
     }
 
     public void RefreshNavigation()
