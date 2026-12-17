@@ -66,7 +66,7 @@ public sealed class ShellViewModel : ObservableObject
             if (memoryAllocationMiB == normalized) return;
             memoryAllocationMiB = normalized;
             Servers.GlobalMemoryAllocationMiB = normalized;
-            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationLabel)); Notify(nameof(MemoryAllocationMaximumGiB));
+            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB));
         }
     }
     public double MemoryAllocationGiB
@@ -78,15 +78,15 @@ public sealed class ShellViewModel : ObservableObject
     private long systemMemoryUsedBytes = 4L * 1024 * 1024 * 1024;
     public double SystemMemoryTotalGiB => Math.Max(1, systemMemoryTotalBytes / (double)(1024L * 1024 * 1024));
     public double SystemMemoryUsedGiB => Math.Clamp(systemMemoryUsedBytes / (double)(1024L * 1024 * 1024), 0, SystemMemoryTotalGiB);
-    public double MemoryAllocationMaximumGiB => Math.Max(MemoryAllocationGiB, Math.Clamp(SystemMemoryTotalGiB * 0.75, 0.5, 128));
-    public string MemoryAllocationLabel => $"{MemoryAllocationGiB:0.##} GiB";
+    public double MemoryAllocationMaximumGiB => Math.Max(MemoryAllocationGiB, SystemMemoryTotalGiB);
+    public string MemoryAvailableLabel => $"当前可用内存 {Math.Max(0, SystemMemoryTotalGiB - SystemMemoryUsedGiB):0.##} GiB；建议分配不超过当前可用内存";
     public void RefreshSystemMemoryUsage()
     {
         var info = GC.GetGCMemoryInfo();
         if (info.TotalAvailableMemoryBytes <= 0) return;
         systemMemoryTotalBytes = info.TotalAvailableMemoryBytes;
         systemMemoryUsedBytes = Math.Clamp(info.MemoryLoadBytes, 0, systemMemoryTotalBytes);
-        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(MemoryAllocationMaximumGiB));
+        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryAvailableLabel));
     }
     public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
     public IReadOnlyList<SelectOption> LogFontOptions { get; }

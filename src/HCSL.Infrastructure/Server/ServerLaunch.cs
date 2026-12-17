@@ -127,8 +127,7 @@ internal static class ServerPreparation
     }
     internal static void EnforceMemory(long available, int allocationMiB)
     {
-        var requested = ServerMemoryPolicy.NormalizeAllocation(allocationMiB) * ServerMemoryPolicy.MiB;
-        if (available < requested)
-            throw new ServerException("HCSL-SERVER-MEMORY", $"当前可用内存 {Math.Max(0, available / ServerMemoryPolicy.MiB)} MiB，不足以满足已分配的 {requested / ServerMemoryPolicy.MiB} MiB。请降低分配或释放系统内存。");
+        // MemoryAllocationMiB is a process-tree limit, not a preflight admission gate. The server may start
+        // and be reclaimed by the OS if it reaches the configured cap; the UI warns about available memory.
     }
 }

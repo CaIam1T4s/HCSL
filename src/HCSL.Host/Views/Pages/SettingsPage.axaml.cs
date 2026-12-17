@@ -93,7 +93,7 @@ public partial class SettingsPage : UserControl
             if (e.Property != IsVisibleProperty) return;
             if (IsVisible) StartMemoryUsageTimer(); else memoryUsageTimer?.Stop();
         };
-        foreach (var slider in new[] { BackgroundOpacitySlider, SidebarTintSlider, SidebarBlurSlider })
+        foreach (var slider in this.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
         {
             slider.TemplateApplied += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(HideSliderBubbles);
             slider.AddHandler(InputElement.PointerPressedEvent, (_, _) => HideSliderBubbles(), RoutingStrategies.Tunnel);
