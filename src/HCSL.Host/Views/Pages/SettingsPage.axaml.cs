@@ -135,19 +135,52 @@ public partial class SettingsPage : UserControl
         UpdateMemoryMeterText();
     }
 
+    private readonly HashSet<Control> overriddenMemoryBadges = [];
     private void UpdateMemoryMeterText()
     {
         if (Model is not { } model) return;
-        var caption = $"GiB 系统已用 · 占总内存 {model.SystemMemoryUsedGiB / model.SystemMemoryTotalGiB * 100:0}%";
+        var caption = $"GiB / {model.SystemMemoryTotalGiB:0.#} GiB 已用";
         foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
         {
             var badgeText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_BadgeText");
-            SetUsageMeterText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
+            SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
             var captionText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_Caption");
-            SetUsageMeterText(captionText, caption);
+            var currentCaption = GetUsageMeterText(captionText);
+            if (currentCaption is null || !currentCaption.Contains(" in ", StringComparison.Ordinal))
+                SetUsageMeterText(captionText, caption);
         }
+    }
+
+    private void SetUsageMeterBadgeText(Control? control, string? text)
+    {
+        if (control is null) return;
+        var type = control.GetType();
+        var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        var current = property?.GetValue(control) as string;
+        if (!string.IsNullOrEmpty(text))
+        {
+            if (string.Equals(current, text, StringComparison.Ordinal)) return;
+            overriddenMemoryBadges.Add(control);
+            SetUsageMeterText(control, text);
+            return;
+        }
+        if (overriddenMemoryBadges.Remove(control))
+            ClearUsageMeterText(control);
+    }
+
+    private static string? GetUsageMeterText(Control? control)
+    {
+        if (control is null) return null;
+        var property = control.GetType().GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        return property?.GetValue(control) as string;
+    }
+
+    private static void ClearUsageMeterText(Control control)
+    {
+        var avaloniaProperty = control.GetType().GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
+        if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }
 
     private static void SetUsageMeterText(Control? control, string? text)

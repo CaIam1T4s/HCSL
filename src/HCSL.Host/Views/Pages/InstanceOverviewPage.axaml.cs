@@ -212,6 +212,7 @@ public partial class InstanceOverviewPage : UserControl
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
     }
 
+    private readonly HashSet<Control> overriddenMemoryBadges = [];
     private void UpdateMemoryAllocationWarning(int? allocationMiB = null)
     {
         if (DataContext is not ShellViewModel shell) return;
@@ -223,10 +224,40 @@ public partial class InstanceOverviewPage : UserControl
         var over = allocationGiB > available;
         var badgeText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_BadgeText");
-        SetUsageMeterText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+        SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
         var captionText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_Caption");
-        SetUsageMeterText(captionText, $"GiB 系统已用 · 占总内存 {shell.SystemMemoryUsedGiB / shell.SystemMemoryTotalGiB * 100:0}%");
+        var currentCaption = GetUsageMeterText(captionText);
+        if (currentCaption is null || !currentCaption.Contains(" in ", StringComparison.Ordinal))
+            SetUsageMeterText(captionText, $"GiB / {shell.SystemMemoryTotalGiB:0.#} GiB 已用");
+    }
+
+    private void SetUsageMeterBadgeText(Control? control, string? text)
+    {
+        if (control is null) return;
+        var current = GetUsageMeterText(control);
+        if (!string.IsNullOrEmpty(text))
+        {
+            if (string.Equals(current, text, StringComparison.Ordinal)) return;
+            overriddenMemoryBadges.Add(control);
+            SetUsageMeterText(control, text);
+            return;
+        }
+        if (overriddenMemoryBadges.Remove(control))
+            ClearUsageMeterText(control);
+    }
+
+    private static string? GetUsageMeterText(Control? control)
+    {
+        if (control is null) return null;
+        var property = control.GetType().GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        return property?.GetValue(control) as string;
+    }
+
+    private static void ClearUsageMeterText(Control control)
+    {
+        var avaloniaProperty = control.GetType().GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
+        if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }
 
     private static void SetUsageMeterText(Control? control, string? text)
