@@ -31,7 +31,11 @@
                               Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" Width="360"/>
               <Grid x:Name="MemoryValueControls" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
                 <arc:Slider x:Name="MemoryAllocationSlider" IsValueVisible="False" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
-                            SmallChange="0.25" AutomationProperties.Name="实例服务器内存分配"/>
+                            SmallChange="0.25" AutomationProperties.Name="实例服务器内存分配">
+                  <arc:Slider.StartContent>
+                    <TextBlock Text="分配内存" VerticalAlignment="Center"/>
+                  </arc:Slider.StartContent>
+                </arc:Slider>
                 <arc:NumberField Grid.Column="1" x:Name="MemoryAllocationInput" Label="实例内存分配" IsLabelVisible="False" Size="Small"
                                  Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"/>
               </Grid>
