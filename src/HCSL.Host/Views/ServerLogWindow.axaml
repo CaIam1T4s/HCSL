@@ -15,6 +15,10 @@
           <arc:Badge x:Name="certificateBadge" Size="Medium" IsVisible="False"/>
           <arc:Badge x:Name="mapBadge" Size="Medium" Tone="Neutral"/>
           <arc:Badge x:Name="playersBadge" Size="Medium" Tone="Neutral"/>
+          <arc:Button x:Name="memoryBadgeButton" Variant="Ghost" Size="Small" Padding="0" IsVisible="False"
+                      Click="OpenMemoryUsage" AutomationProperties.Name="查看服务器内存">
+            <arc:Badge x:Name="memoryBadge" Size="Medium" Tone="Neutral"/>
+          </arc:Button>
         </StackPanel>
       </arc:TitleBar.LeftContent>
       <arc:TitleBar.Icon>
@@ -82,5 +86,17 @@
 
     <!-- Above the content: toasts must not be hidden under the log viewport or the command input. -->
     <arc:ToastStack x:Name="notifications" Grid.ColumnSpan="2" ZIndex="10" Duration="0:0:3"/>
+    <arc:Popover x:Name="memoryPopover" Placement="Bottom" Alignment="End" Offset="8" TriggerMode="Manual">
+      <Border Padding="{arc:ArcDesignTokenResource Space4}">
+        <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}" Width="320">
+          <arc:UsageMeter x:Name="memoryUsageMeter" Label="服务器内存" FreeLabel="剩余分配" OverLabel="超出分配"
+                          Unit="GiB" Decimals="1" IsVisible="False">
+            <arc:UsageSegment Id="server-used" Label="服务器已用" Value="0"/>
+          </arc:UsageMeter>
+          <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据暂不可用" IsVisible="False"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
+        </StackPanel>
+      </Border>
+    </arc:Popover>
   </Grid>
 </arc:ArcWindow>

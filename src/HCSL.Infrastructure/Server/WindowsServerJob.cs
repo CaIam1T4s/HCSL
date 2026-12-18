@@ -44,6 +44,22 @@ internal static class WindowsServerJob
         if (!AssignProcessToJobObject(job, process.SafeHandle)) throw new Win32Exception();
     }
 
+    internal static long? MemoryUsageBytes(SafeFileHandle job)
+    {
+        var size = (uint)Marshal.SizeOf<MemoryUsageInformation>();
+        if (!QueryInformationJobObject(job, MemoryUsageInformationClass, out var usage, size, out _)) return null;
+        return usage.JobMemoryUsage <= long.MaxValue ? (long)usage.JobMemoryUsage : null;
+    }
+
+    private const int MemoryUsageInformationClass = 28;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryUsageInformation
+    {
+        public ulong JobMemoryUsage;
+        public ulong PeakJobMemoryUsed;
+    }
+
     [StructLayout(LayoutKind.Sequential)]
     private struct BasicLimits
     {
@@ -69,6 +85,10 @@ internal static class WindowsServerJob
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetInformationJobObject(SafeFileHandle job, int informationClass, in ExtendedLimits limits, uint size);
+
+    [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(SafeFileHandle job, int informationClass, out MemoryUsageInformation information, uint length, out uint returnLength);
 
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

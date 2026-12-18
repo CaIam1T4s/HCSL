@@ -208,7 +208,13 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         {
             sessions.TryAdd(runId, session);
             events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity));
-            await Task.WhenAny(exited, Task.Delay(Timeout.InfiniteTimeSpan, stop));
+            while (!exited.IsCompleted && !stop.IsCancellationRequested)
+            {
+                var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
+                if (await Task.WhenAny(exited, sampleDelay) == exited) break;
+                if (WindowsServerJob.MemoryUsageBytes(job) is { } memoryBytes)
+                    events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY", MemoryUsedMiB: (long)Math.Ceiling(memoryBytes / (double)ServerMemoryPolicy.MiB)));
+            }
         }
         sessions.TryRemove(runId, out _);
         var timedOut = winner == deadline && !stop.IsCancellationRequested;

@@ -297,9 +297,41 @@ public sealed partial class ServerLogWindow
         }
         mapBadge.Content = server.Active && server.State == ServerState.LoadingMap ? "加载地图…"
             : server.Active && server.Snapshot is { MapLoaded: true, MapHistorical: false, Map: { } map } ? map : "地图 -";
+        UpdateMemoryBadge();
         mapBadge.Tone = server.Active && server.State == ServerState.LoadingMap ? BadgeTone.Info : BadgeTone.Neutral;
         // Frontend refreshes the actual run's roster while the log window is open; stale/failing queries stay unknown.
         var roster = server.LivePlayerRoster;
         playersBadge.Content = roster is not null ? roster.Humans + " 人在线" : "人数 -";
+    }
+
+    private void UpdateMemoryBadge()
+    {
+        var snapshot = model.Server.Snapshot;
+        if (!model.Server.Active || snapshot?.MemoryAllocationMiB is not { } allocation)
+        {
+            memoryBadgeButton.IsVisible = false;
+            memoryPopover.Close();
+            return;
+        }
+        memoryBadgeButton.IsVisible = true;
+        var allocationGiB = allocation / 1024d;
+        if (snapshot.MemoryUsedMiB is not { } used)
+        {
+            var unknownLabel = $"内存 — / {allocationGiB:0.#} GiB";
+            if (!Equals(memoryBadge.Content, unknownLabel)) memoryBadge.Content = unknownLabel;
+            if (memoryBadge.Tone != BadgeTone.Neutral) memoryBadge.Tone = BadgeTone.Neutral;
+            if (memoryUsageMeter.IsVisible) memoryUsageMeter.IsVisible = false;
+            if (!memoryUnavailableText.IsVisible) memoryUnavailableText.IsVisible = true;
+            return;
+        }
+        var usedGiB = used / 1024d;
+        var label = $"内存 {usedGiB:0.#} / {allocationGiB:0.#} GiB";
+        var tone = usedGiB >= allocationGiB ? BadgeTone.Danger : usedGiB >= allocationGiB * 0.8 ? BadgeTone.Warning : BadgeTone.Neutral;
+        if (!Equals(memoryBadge.Content, label)) memoryBadge.Content = label;
+        if (memoryBadge.Tone != tone) memoryBadge.Tone = tone;
+        if (Math.Abs(memoryUsedSegment.Value - usedGiB) >= 0.05) memoryUsedSegment.Value = usedGiB;
+        if (Math.Abs(memoryUsageMeter.Limit - allocationGiB) >= 0.05) memoryUsageMeter.Limit = allocationGiB;
+        if (!memoryUsageMeter.IsVisible) memoryUsageMeter.IsVisible = true;
+        if (memoryUnavailableText.IsVisible) memoryUnavailableText.IsVisible = false;
     }
 }

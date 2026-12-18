@@ -97,6 +97,28 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
         return Task.Run(() => new RuntimeDeploymentService().Recover(workspace, instanceId), ct);
     }
 
+    private static async Task<string?> MemoryCurrentPathAsync(string unit)
+    {
+        try
+        {
+            var (exit, text) = await Control("show", unit, "--property=ControlGroup", "--value");
+            if (exit != 0) return null;
+            var group = text.Trim();
+            if (!group.StartsWith('/') || group.Split('/').Any(part => part is ".." or ".")) return null;
+            var root = Path.GetFullPath("/sys/fs/cgroup");
+            var path = Path.GetFullPath(Path.Combine(root, group.TrimStart('/'), "memory.current"));
+            return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? path : null;
+        }
+        catch (Exception error) when (error is IOException or InvalidOperationException or TimeoutException) { return null; }
+    }
+
+    private static long? ReadMemoryCurrent(string? path)
+    {
+        if (path is null) return null;
+        try { return long.TryParse(File.ReadAllText(path).Trim(), out var bytes) && bytes >= 0 ? bytes : null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or FormatException) { return null; }
+    }
+
     public async Task<ServerOutcome> RunAsync(WorkspaceRequest workspace, Guid runId, ServerStartOptions options, IProgress<ServerRuntimeEvent> events, CancellationToken stop)
     {
         if (!OperatingSystem.IsLinux()) throw new ServerException("HCSL-SERVER-PLATFORM", "Only Linux x64 is implemented.");
@@ -229,6 +251,9 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                 "/usr/bin/env", "-i", "HOME=" + Path.Combine(launch.Runtime, "home"), "USRLOCALcsgo=" + Path.Combine(launch.Runtime, "userdata"), "PATH=/usr/bin:/bin", "LANG=C.UTF-8", .. gate]);
             events.Report(new(ServerState.Starting, "HCSL-SERVER-STARTING", Preset: launch.Preset));
             process = Process.Start(start)!;
+            string? memoryCurrentPath = null;
+            Task<string?>? memoryPathTask = null;
+            var nextMemorySample = Stopwatch.GetTimestamp();
             console = new ConsoleSession(process, stop, launch.Redact)
             {
                 GamePort = launch.GamePort,
@@ -297,6 +322,19 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                     // Recording must never disturb a run that already reached readiness.
                     try { ServerLastRunStore.Write(l.InstancesRoot, options.InstanceId, runId, readyMap); }
                     catch (Exception) { }
+                }
+                if (publishedReady && memoryPathTask is { IsCompleted: true })
+                {
+                    memoryCurrentPath = memoryPathTask.Status == TaskStatus.RanToCompletion ? memoryPathTask.Result : null;
+                    memoryPathTask = null;
+                }
+                if (publishedReady && memoryCurrentPath is null && memoryPathTask is null)
+                    memoryPathTask = MemoryCurrentPathAsync(unit);
+                if (Stopwatch.GetElapsedTime(nextMemorySample) >= TimeSpan.FromSeconds(1))
+                {
+                    nextMemorySample = Stopwatch.GetTimestamp();
+                    if (ReadMemoryCurrent(memoryCurrentPath) is { } memoryBytes)
+                        events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY", MemoryUsedMiB: (long)Math.Ceiling(memoryBytes / (double)ServerMemoryPolicy.MiB)));
                 }
                 if (!everReady && clock.Elapsed.TotalSeconds >= startupLimit) { code = "HCSL-SERVER-START-TIMEOUT"; break; }
                 await Task.Delay(100);

@@ -35,6 +35,8 @@ public sealed class ServerOperations : IAsyncDisposable
     }
  private bool closing, active; private Guid? runId, instanceId;
     private ServerState state; private string code = "HCSL-SERVER-IDLE"; private bool loaded, clean = true; private int? exit; private string? detail, map;
+    private int? memoryAllocationMiB;
+    private long? memoryUsedMiB;
     private ServerNetworkReadiness networkReadiness = new();
     private ServerPresetIdentity? preset;
     private ServerMapProgress mapProgress = new(ServerMapPhase.None);
@@ -68,7 +70,8 @@ public sealed class ServerOperations : IAsyncDisposable
                 BindAddress: addresses[0], Access: addresses[0] == "127.0.0.1" ? NetworkAccessMode.Loopback : NetworkAccessMode.Lan,
                 ConnectionAddresses: addresses, Preset: preset, MapProgress: active ? mapProgress : new(ServerMapPhase.None),
                 NetworkReadiness: active && state is ServerState.Preparing or ServerState.Starting or ServerState.LoadingMap or ServerState.Running
-                    ? networkReadiness.WithElapsed(networkWaitSince is { } since ? Stopwatch.GetElapsedTime(since) : TimeSpan.Zero) : new());
+                    ? networkReadiness.WithElapsed(networkWaitSince is { } since ? Stopwatch.GetElapsedTime(since) : TimeSpan.Zero) : new(),
+                MemoryAllocationMiB: memoryAllocationMiB, MemoryUsedMiB: memoryUsedMiB);
         }
     }
     /// <summary>Map of the last run that reached readiness, read from the instance directory on demand.
@@ -84,11 +87,12 @@ public sealed class ServerOperations : IAsyncDisposable
         }
         return lastRunMap;
     }
-    private void Admit(Guid id)
+    private void Admit(Guid id, int? allocationMiB = null)
     {
         if (closing || active || pending is { IsCompleted: false }) throw new ServerException("HCSL-SERVER-BUSY", "A server is active, cleaning up, or the daemon is stopping.");
         if (id == Guid.Empty) throw new ServerException("HCSL-SERVER-ID", "Instance ID is required.");
         networkReadiness = new(); networkWaitSince = null; preset = null; mapProgress = new(ServerMapPhase.None);
+        memoryAllocationMiB = allocationMiB; memoryUsedMiB = null;
         cancellation?.Dispose(); cancellation = new(); runId = Guid.NewGuid(); instanceId = id;
         loaded = false; clean = false; exit = null; map = null; active = true; state = ServerState.Preparing; code = "HCSL-SERVER-PREPARING"; logs.Clear(); sequence = 0; detail = null;
     }
@@ -97,7 +101,7 @@ public sealed class ServerOperations : IAsyncDisposable
         if (options.StartTimeoutSeconds is < 1 or > 300) throw new ServerException("HCSL-SERVER-OPTIONS", "Startup timeout must be 1..300 seconds.");
         lock (sync)
         {
-            Admit(options.InstanceId); runWorkspace = workspace; var current = runId!.Value; var token = cancellation!.Token;
+            Admit(options.InstanceId, ServerMemoryPolicy.NormalizeAllocation(options.MemoryAllocationMiB)); runWorkspace = workspace; var current = runId!.Value; var token = cancellation!.Token;
             pending = Task.Run(async () =>
             {
                 try
@@ -122,7 +126,7 @@ public sealed class ServerOperations : IAsyncDisposable
                         state = clean ? code == "HCSL-SERVER-STOPPED" ? ServerState.Stopped : ServerState.Failed : ServerState.RecoveryRequired;
                     }
                 }
-                finally { lock (sync) { active = !clean; lastBusy = Stopwatch.GetTimestamp(); } }
+                finally { lock (sync) { active = !clean; memoryUsedMiB = null; lastBusy = Stopwatch.GetTimestamp(); } }
             });
             return Snapshot();
         }
@@ -345,6 +349,9 @@ public sealed class ServerOperations : IAsyncDisposable
             lock (owner.sync)
             {
                 if (owner.runId != run) return;
+                if (owner.cancellation?.IsCancellationRequested != true && e.MemoryUsedMiB is { } usedMiB)
+                    owner.memoryUsedMiB = usedMiB;
+                if (e.Code == "HCSL-SERVER-MEMORY") return;
                 if (owner.cancellation?.IsCancellationRequested != true && e.NetworkReadiness is { } readiness)
                     owner.networkReadiness = readiness;
                 if (owner.cancellation?.IsCancellationRequested != true && e.MapProgress is { } progress) owner.mapProgress = progress;
