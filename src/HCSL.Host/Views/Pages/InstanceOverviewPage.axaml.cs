@@ -214,6 +214,7 @@ public partial class InstanceOverviewPage : UserControl
 
     private readonly HashSet<Control> overriddenMemoryBadges = [];
     private readonly HashSet<Control> observedMemoryMeterBars = [];
+    private readonly HashSet<Control> observedMemoryLegendItems = [];
     private readonly Dictionary<Control, string> memoryBarHoverKeys = [];
     private void UpdateMemoryAllocationWarning(int? allocationMiB = null)
     {
@@ -227,6 +228,8 @@ public partial class InstanceOverviewPage : UserControl
         var badgeText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_BadgeText");
         SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+        WireMemoryMeterBar(MemoryUsageMeter, shell);
+        WireMemoryLegendItems(MemoryUsageMeter);
         WireMemoryMeterBar(MemoryUsageMeter, shell);
         var captionText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_Caption");
@@ -263,6 +266,20 @@ public partial class InstanceOverviewPage : UserControl
             memoryBarHoverKeys.Remove(meter);
             UpdateMemoryAllocationWarning();
         };
+    }
+
+    private void WireMemoryLegendItems(Control meter)
+    {
+        foreach (var item in meter.GetVisualDescendants().OfType<Control>()
+                     .Where(control => control.GetType().Name == "UsageMeterLegendItem"))
+        {
+            if (!observedMemoryLegendItems.Add(item)) continue;
+            item.PointerEntered += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+            item.PointerExited += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+            item.GotFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+            item.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+            item.PointerPressed += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+        }
     }
 
     private static int? GetActiveUsageLegendIndex(Control meter)

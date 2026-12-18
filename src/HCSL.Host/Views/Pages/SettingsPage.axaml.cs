@@ -137,6 +137,7 @@ public partial class SettingsPage : UserControl
 
     private readonly HashSet<Control> overriddenMemoryBadges = [];
     private readonly HashSet<Control> observedMemoryMeterBars = [];
+    private readonly HashSet<Control> observedMemoryLegendItems = [];
     private readonly Dictionary<Control, string> memoryBarHoverKeys = [];
     private void UpdateMemoryMeterText()
     {
@@ -147,6 +148,7 @@ public partial class SettingsPage : UserControl
                 .FirstOrDefault(control => control.Name == "PART_BadgeText");
             SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
             WireMemoryMeterBar(meter, model);
+            WireMemoryLegendItems(meter);
             var captionText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_Caption");
             var activeLegend = GetActiveUsageLegendIndex(meter);
@@ -185,6 +187,20 @@ public partial class SettingsPage : UserControl
             memoryBarHoverKeys.Remove(bar);
             UpdateMemoryMeterText();
         };
+    }
+
+    private void WireMemoryLegendItems(Control meter)
+    {
+        foreach (var item in meter.GetVisualDescendants().OfType<Control>()
+                     .Where(control => control.GetType().Name == "UsageMeterLegendItem"))
+        {
+            if (!observedMemoryLegendItems.Add(item)) continue;
+            item.PointerEntered += (_, _) => Dispatcher.UIThread.Post(UpdateMemoryMeterText);
+            item.PointerExited += (_, _) => Dispatcher.UIThread.Post(UpdateMemoryMeterText);
+            item.GotFocus += (_, _) => Dispatcher.UIThread.Post(UpdateMemoryMeterText);
+            item.LostFocus += (_, _) => Dispatcher.UIThread.Post(UpdateMemoryMeterText);
+            item.PointerPressed += (_, _) => Dispatcher.UIThread.Post(UpdateMemoryMeterText);
+        }
     }
 
     private static int? GetActiveUsageLegendIndex(Control meter)
