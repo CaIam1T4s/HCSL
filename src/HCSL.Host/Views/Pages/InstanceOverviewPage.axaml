@@ -24,7 +24,7 @@
       <StackPanel Spacing="{arc:ArcDesignTokenResource Space4}">
         <TextBlock Text="高级" FontSize="{arc:ArcDesignTokenResource TypeXL}" FontWeight="Medium"/>
         <arc:SettingsGroup Appearance="Plain">
-          <arc:SettingsRow Header="内存分配">
+          <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
             <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Checkbox x:Name="UseGlobalMemoryCheckbox" Content="使用全局设置"/>
               <arc:UsageMeter x:Name="MemoryUsageMeter" Label="" ItemsSource="{Binding SystemMemorySegments}" FreeLabel="可用内存"
