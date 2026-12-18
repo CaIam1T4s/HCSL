@@ -223,14 +223,19 @@ public partial class InstanceOverviewPage : UserControl
         var over = allocationGiB > available;
         var badgeText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_BadgeText");
-        SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+        SetUsageMeterText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+        var captionText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.Name == "PART_Caption");
+        SetUsageMeterText(captionText, $"GiB 系统已用 · 占总内存 {shell.SystemMemoryUsedGiB / shell.SystemMemoryTotalGiB * 100:0}%");
     }
 
-    private static void SetUsageMeterBadgeText(Control? control, string? text)
+    private static void SetUsageMeterText(Control? control, string? text)
     {
         if (control is null) return;
         var type = control.GetType();
         var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        var current = property?.GetValue(control) as string;
+        if (string.Equals(current, text, StringComparison.Ordinal)) return;
         var avaloniaProperty = type.GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
         if (string.IsNullOrEmpty(text) && avaloniaProperty is not null)
             control.ClearValue(avaloniaProperty);

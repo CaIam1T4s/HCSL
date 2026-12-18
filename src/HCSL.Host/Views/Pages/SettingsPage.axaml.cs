@@ -111,11 +111,11 @@ public partial class SettingsPage : UserControl
             memoryUsageTimer.Tick += (_, _) =>
             {
                 Model?.RefreshSystemMemoryUsage();
-                UpdateMemoryMeterBadge();
+                UpdateMemoryMeterText();
             };
         }
         Model?.RefreshSystemMemoryUsage();
-        UpdateMemoryMeterBadge();
+        UpdateMemoryMeterText();
         if (!memoryUsageTimer.IsEnabled) memoryUsageTimer.Start();
     }
 
@@ -132,25 +132,31 @@ public partial class SettingsPage : UserControl
                 };
             if (bubble.IsVisible) bubble.IsVisible = false;
         }
-        UpdateMemoryMeterBadge();
+        UpdateMemoryMeterText();
     }
 
-    private void UpdateMemoryMeterBadge()
+    private void UpdateMemoryMeterText()
     {
         if (Model is not { } model) return;
+        var caption = $"GiB 系统已用 · 占总内存 {model.SystemMemoryUsedGiB / model.SystemMemoryTotalGiB * 100:0}%";
         foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
         {
             var badgeText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_BadgeText");
-            SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
+            SetUsageMeterText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
+            var captionText = meter.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.Name == "PART_Caption");
+            SetUsageMeterText(captionText, caption);
         }
     }
 
-    private static void SetUsageMeterBadgeText(Control? control, string? text)
+    private static void SetUsageMeterText(Control? control, string? text)
     {
         if (control is null) return;
         var type = control.GetType();
         var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        var current = property?.GetValue(control) as string;
+        if (string.Equals(current, text, StringComparison.Ordinal)) return;
         var avaloniaProperty = type.GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
         if (string.IsNullOrEmpty(text) && avaloniaProperty is not null)
             control.ClearValue(avaloniaProperty);

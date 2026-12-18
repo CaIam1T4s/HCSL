@@ -7,7 +7,7 @@
     <Setter Property="CoversWorkspace" Value="True"/>
   </Style>
   <Style Selector="arc|UsageMeter /template/ arc|ProgressSwapText#PART_Caption">
-    <Setter Property="IsVisible" Value="False"/>
+    <Setter Property="IsVisible" Value="True"/>
   </Style>
   <Style Selector="arc|Slider /template/ arc|SliderBubble">
     <Setter Property="IsVisible" Value="False"/>
