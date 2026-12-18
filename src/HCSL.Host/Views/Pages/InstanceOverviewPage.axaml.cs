@@ -227,9 +227,17 @@ public partial class InstanceOverviewPage : UserControl
         SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
         var captionText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_Caption");
-        var currentCaption = GetUsageMeterText(captionText);
-        if (currentCaption is null || !currentCaption.Contains(" in ", StringComparison.Ordinal))
+        if (HasActiveUsageLegend(MemoryUsageMeter))
+            ClearUsageMeterText(captionText);
+        else
             SetUsageMeterText(captionText, $"GiB / {shell.SystemMemoryTotalGiB:0.#} GiB 已用");
+    }
+
+    private static bool HasActiveUsageLegend(Control meter)
+    {
+        return meter.GetVisualDescendants().OfType<Control>().Any(control =>
+            control.GetType().Name == "UsageMeterLegendItem" &&
+            (control.IsFocused || control.Classes.Contains(":pointerover") || control.Classes.Contains(":checked")));
     }
 
     private void SetUsageMeterBadgeText(Control? control, string? text)
@@ -254,8 +262,9 @@ public partial class InstanceOverviewPage : UserControl
         return property?.GetValue(control) as string;
     }
 
-    private static void ClearUsageMeterText(Control control)
+    private static void ClearUsageMeterText(Control? control)
     {
+        if (control is null) return;
         var avaloniaProperty = control.GetType().GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
         if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }

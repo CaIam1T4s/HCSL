@@ -147,6 +147,11 @@ public partial class SettingsPage : UserControl
             SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
             var captionText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_Caption");
+            if (HasActiveUsageLegend(meter))
+            {
+                ClearUsageMeterText(captionText);
+                continue;
+            }
             var currentCaption = GetUsageMeterText(captionText);
             if (currentCaption is null || !currentCaption.Contains(" in ", StringComparison.Ordinal))
                 SetUsageMeterText(captionText, caption);
@@ -170,6 +175,13 @@ public partial class SettingsPage : UserControl
             ClearUsageMeterText(control);
     }
 
+    private static bool HasActiveUsageLegend(Control meter)
+    {
+        return meter.GetVisualDescendants().OfType<Control>().Any(control =>
+            control.GetType().Name == "UsageMeterLegendItem" &&
+            (control.IsFocused || control.Classes.Contains(":pointerover") || control.Classes.Contains(":checked")));
+    }
+
     private static string? GetUsageMeterText(Control? control)
     {
         if (control is null) return null;
@@ -177,8 +189,9 @@ public partial class SettingsPage : UserControl
         return property?.GetValue(control) as string;
     }
 
-    private static void ClearUsageMeterText(Control control)
+    private static void ClearUsageMeterText(Control? control)
     {
+        if (control is null) return;
         var avaloniaProperty = control.GetType().GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
         if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }
