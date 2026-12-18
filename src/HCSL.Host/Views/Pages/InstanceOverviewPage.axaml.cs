@@ -221,10 +221,21 @@ public partial class InstanceOverviewPage : UserControl
             (shell.SystemMemoryTotalGiB - allocationGiB) / shell.SystemMemoryTotalGiB, 0.01, 0.99);
         var available = shell.SystemMemoryAvailableGiB;
         var over = allocationGiB > available;
-        var label = over ? $"本机仅 {available:0.##} GiB 可用" : "";
-        var badge = MemoryUsageMeter.GetVisualDescendants().OfType<TKCode.Arc.Badge>()
-            .FirstOrDefault(control => control.Name == "PART_Pill");
-        if (badge is not null) badge.Content = label;
+        var badgeText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.Name == "PART_BadgeText");
+        SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+    }
+
+    private static void SetUsageMeterBadgeText(Control? control, string? text)
+    {
+        if (control is null) return;
+        var type = control.GetType();
+        var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        var avaloniaProperty = type.GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
+        if (string.IsNullOrEmpty(text) && avaloniaProperty is not null)
+            control.ClearValue(avaloniaProperty);
+        else
+            property?.SetValue(control, text);
     }
 
     private async void ClientPreflight(object? sender, RoutedEventArgs e)

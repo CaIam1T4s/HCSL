@@ -6,7 +6,7 @@
   <Style Selector="arc|ArcWindow.wallpaper-shell.workspace-mode /template/ controls|LShapedFrostedChrome#PART_ShellChrome">
     <Setter Property="CoversWorkspace" Value="True"/>
   </Style>
-  <Style Selector="arc|UsageMeter /template/ TextBlock#PART_Status">
+  <Style Selector="arc|UsageMeter /template/ arc|ProgressSwapText#PART_Caption">
     <Setter Property="IsVisible" Value="False"/>
   </Style>
   <Style Selector="arc|Slider /template/ arc|SliderBubble">

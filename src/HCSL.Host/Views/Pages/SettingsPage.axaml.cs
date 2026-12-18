@@ -140,10 +140,22 @@ public partial class SettingsPage : UserControl
         if (Model is not { } model) return;
         foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
         {
-            var badge = meter.GetVisualDescendants().OfType<TKCode.Arc.Badge>()
-                .FirstOrDefault(control => control.Name == "PART_Pill");
-            if (badge is not null) badge.Content = model.MemoryAllocationBadgeLabel;
+            var badgeText = meter.GetVisualDescendants().OfType<Control>()
+                .FirstOrDefault(control => control.Name == "PART_BadgeText");
+            SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
         }
+    }
+
+    private static void SetUsageMeterBadgeText(Control? control, string? text)
+    {
+        if (control is null) return;
+        var type = control.GetType();
+        var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        var avaloniaProperty = type.GetField("TextProperty", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(null) as AvaloniaProperty;
+        if (string.IsNullOrEmpty(text) && avaloniaProperty is not null)
+            control.ClearValue(avaloniaProperty);
+        else
+            property?.SetValue(control, text);
     }
 
     private void SyncPreviewScrollBar()
