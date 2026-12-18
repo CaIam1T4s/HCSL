@@ -213,6 +213,8 @@ public partial class InstanceOverviewPage : UserControl
     }
 
     private readonly HashSet<Control> overriddenMemoryBadges = [];
+    private readonly HashSet<Control> observedMemoryMeterBars = [];
+    private readonly Dictionary<Control, string> memoryBarHoverKeys = [];
     private void UpdateMemoryAllocationWarning(int? allocationMiB = null)
     {
         if (DataContext is not ShellViewModel shell) return;
@@ -225,19 +227,55 @@ public partial class InstanceOverviewPage : UserControl
         var badgeText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_BadgeText");
         SetUsageMeterBadgeText(badgeText, over ? $"本机仅 {available:0.##} GiB 可用" : null);
+        WireMemoryMeterBar(MemoryUsageMeter, shell);
         var captionText = MemoryUsageMeter.GetVisualDescendants().OfType<Control>()
             .FirstOrDefault(control => control.Name == "PART_Caption");
-        if (HasActiveUsageLegend(MemoryUsageMeter))
-            ClearUsageMeterText(captionText);
-        else
-            SetUsageMeterText(captionText, $"GiB / {shell.SystemMemoryTotalGiB:0.#} GiB 已用");
+        var activeLegend = GetActiveUsageLegendIndex(MemoryUsageMeter);
+        var activeKey = activeLegend switch
+        {
+            0 => "used",
+            1 => "free",
+            _ => memoryBarHoverKeys.TryGetValue(MemoryUsageMeter, out var key) ? key : null
+        };
+        var caption = activeKey switch
+        {
+            "used" => $"GiB 系统已用 · 占总内存 {shell.SystemMemoryUsedGiB / shell.SystemMemoryTotalGiB * 100:0}%",
+            "free" => $"GiB 可用内存 · 占总内存 {shell.SystemMemoryAvailableGiB / shell.SystemMemoryTotalGiB * 100:0}%",
+            _ => $"GiB / {shell.SystemMemoryTotalGiB:0.#} GiB 已用"
+        };
+        SetUsageMeterText(captionText, caption);
     }
 
-    private static bool HasActiveUsageLegend(Control meter)
+    private void WireMemoryMeterBar(Control meter, ShellViewModel shell)
     {
-        return meter.GetVisualDescendants().OfType<Control>().Any(control =>
-            control.GetType().Name == "UsageMeterLegendItem" &&
-            (control.IsFocused || control.Classes.Contains(":pointerover") || control.Classes.Contains(":checked")));
+        var bar = meter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.GetType().Name == "UsageMeterBar");
+        if (bar is null || !observedMemoryMeterBars.Add(bar)) return;
+        bar.PointerMoved += (_, e) =>
+        {
+            var total = shell.SystemMemoryTotalGiB;
+            var usedShare = total <= 0 ? 0 : shell.SystemMemoryUsedGiB / total;
+            memoryBarHoverKeys[meter] = e.GetPosition(bar).X <= bar.Bounds.Width * usedShare ? "used" : "free";
+            UpdateMemoryAllocationWarning();
+        };
+        bar.PointerExited += (_, _) =>
+        {
+            memoryBarHoverKeys.Remove(meter);
+            UpdateMemoryAllocationWarning();
+        };
+    }
+
+    private static int? GetActiveUsageLegendIndex(Control meter)
+    {
+        var items = meter.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().Name == "UsageMeterLegendItem")
+            .ToArray();
+        for (var index = 0; index < items.Length; index++)
+        {
+            var item = items[index];
+            if (item.IsFocused || item.Classes.Contains(":pointerover") || item.Classes.Contains(":checked")) return index;
+        }
+        return null;
     }
 
     private void SetUsageMeterBadgeText(Control? control, string? text)

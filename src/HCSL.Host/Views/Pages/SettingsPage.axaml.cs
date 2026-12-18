@@ -136,26 +136,68 @@ public partial class SettingsPage : UserControl
     }
 
     private readonly HashSet<Control> overriddenMemoryBadges = [];
+    private readonly HashSet<Control> observedMemoryMeterBars = [];
+    private readonly Dictionary<Control, string> memoryBarHoverKeys = [];
     private void UpdateMemoryMeterText()
     {
         if (Model is not { } model) return;
-        var caption = $"GiB / {model.SystemMemoryTotalGiB:0.#} GiB 已用";
         foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
         {
             var badgeText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_BadgeText");
             SetUsageMeterBadgeText(badgeText, model.IsMemoryAllocationOverAvailable ? model.MemoryAllocationBadgeLabel : null);
+            WireMemoryMeterBar(meter, model);
             var captionText = meter.GetVisualDescendants().OfType<Control>()
                 .FirstOrDefault(control => control.Name == "PART_Caption");
-            if (HasActiveUsageLegend(meter))
+            var activeLegend = GetActiveUsageLegendIndex(meter);
+            var activeKey = activeLegend switch
             {
-                ClearUsageMeterText(captionText);
-                continue;
-            }
-            var currentCaption = GetUsageMeterText(captionText);
-            if (currentCaption is null || !currentCaption.Contains(" in ", StringComparison.Ordinal))
-                SetUsageMeterText(captionText, caption);
+                0 => "used",
+                1 => "free",
+                _ => meter.GetVisualDescendants().OfType<Control>()
+                    .Select(bar => memoryBarHoverKeys.TryGetValue(bar, out var key) ? key : null)
+                    .FirstOrDefault(key => key is not null)
+            };
+            var caption = activeKey switch
+            {
+                "used" => $"GiB 系统已用 · 占总内存 {model.SystemMemoryUsedGiB / model.SystemMemoryTotalGiB * 100:0}%",
+                "free" => $"GiB 可用内存 · 占总内存 {model.SystemMemoryAvailableGiB / model.SystemMemoryTotalGiB * 100:0}%",
+                _ => $"GiB / {model.SystemMemoryTotalGiB:0.#} GiB 已用"
+            };
+            SetUsageMeterText(captionText, caption);
         }
+    }
+
+    private void WireMemoryMeterBar(Control meter, ShellViewModel model)
+    {
+        var bar = meter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.GetType().Name == "UsageMeterBar");
+        if (bar is null || !observedMemoryMeterBars.Add(bar)) return;
+        bar.PointerMoved += (_, e) =>
+        {
+            var total = model.SystemMemoryTotalGiB;
+            var usedShare = total <= 0 ? 0 : model.SystemMemoryUsedGiB / total;
+            memoryBarHoverKeys[bar] = e.GetPosition(bar).X <= bar.Bounds.Width * usedShare ? "used" : "free";
+            UpdateMemoryMeterText();
+        };
+        bar.PointerExited += (_, _) =>
+        {
+            memoryBarHoverKeys.Remove(bar);
+            UpdateMemoryMeterText();
+        };
+    }
+
+    private static int? GetActiveUsageLegendIndex(Control meter)
+    {
+        var items = meter.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().Name == "UsageMeterLegendItem")
+            .ToArray();
+        for (var index = 0; index < items.Length; index++)
+        {
+            var item = items[index];
+            if (item.IsFocused || item.Classes.Contains(":pointerover") || item.Classes.Contains(":checked")) return index;
+        }
+        return null;
     }
 
     private void SetUsageMeterBadgeText(Control? control, string? text)
