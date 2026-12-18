@@ -253,6 +253,7 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
             process = Process.Start(start)!;
             string? memoryCurrentPath = null;
             Task<string?>? memoryPathTask = null;
+            var nextMemoryPathLookup = Stopwatch.GetTimestamp();
             var nextMemorySample = Stopwatch.GetTimestamp();
             console = new ConsoleSession(process, stop, launch.Redact)
             {
@@ -328,8 +329,11 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                     memoryCurrentPath = memoryPathTask.Status == TaskStatus.RanToCompletion ? memoryPathTask.Result : null;
                     memoryPathTask = null;
                 }
-                if (publishedReady && memoryCurrentPath is null && memoryPathTask is null)
+                if (publishedReady && memoryCurrentPath is null && memoryPathTask is null && Stopwatch.GetTimestamp() >= nextMemoryPathLookup)
+                {
+                    nextMemoryPathLookup = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 5);
                     memoryPathTask = MemoryCurrentPathAsync(unit);
+                }
                 if (Stopwatch.GetElapsedTime(nextMemorySample) >= TimeSpan.FromSeconds(1))
                 {
                     nextMemorySample = Stopwatch.GetTimestamp();
