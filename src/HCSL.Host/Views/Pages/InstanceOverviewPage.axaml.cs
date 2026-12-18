@@ -32,8 +32,6 @@ public partial class InstanceOverviewPage : UserControl
     public InstanceOverviewPage()
     {
         InitializeComponent();
-        MemoryUsageMeter.TemplateApplied += (_, _) => Dispatcher.UIThread.Post(HideMemoryMeterChrome);
-        MemoryUsageMeter.LayoutUpdated += (_, _) => HideMemoryMeterChrome();
         UseGlobalMemoryCheckbox.PropertyChanged += (_, e) =>
         {
             if (e.Property == TKCode.Arc.Checkbox.IsCheckedProperty && !projectingMemory) _ = SaveMemoryAsync();
@@ -89,7 +87,7 @@ public partial class InstanceOverviewPage : UserControl
             memoryUsageTimer.Tick += (_, _) =>
             {
                 (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
-                UpdateMemoryWarningBadge();
+                UpdateMemoryAllocationWarning();
             };
         }
         (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
@@ -197,8 +195,7 @@ public partial class InstanceOverviewPage : UserControl
         if (!MemoryAllocationInput.IsFocused) MemoryAllocationInput.Value = allocation;
         MemoryAllocationSlider.Value = allocation / 1024d;
         projectingMemory = false;
-        UpdateMemoryWarningBadge();
-        HideMemoryMeterChrome();
+        UpdateMemoryAllocationWarning(allocation);
         LayoutText.Text = definition is null ? "—" : $"v{definition.LayoutVersion}";
         PortInput.IsEnabled = PasswordInput.IsEnabled = idle && m.CanMutate && definition is not null;
         var clientBacked = definition?.ClientExecutable is not null;
@@ -213,30 +210,17 @@ public partial class InstanceOverviewPage : UserControl
         DeleteConfirm.IsEnabled = idle && definition is not null && m.CanCreate;
     }
 
-    private void UpdateMemoryWarningBadge()
+    private void UpdateMemoryAllocationWarning(int? allocationMiB = null)
     {
-        var shell = DataContext as ShellViewModel;
-        var definition = Model?.Selected?.Entry.Definition;
-        var allocationMiB = definition is { MemoryAllocationMiB: > 0 }
-            ? definition.MemoryAllocationMiB : shell?.MemoryAllocationMiB ?? ServerMemoryPolicy.DefaultAllocationMiB;
-        var available = shell?.SystemMemoryAvailableGiB ?? 0;
-        var over = allocationMiB / 1024d > available;
+        if (DataContext is not ShellViewModel shell) return;
+        var effectiveAllocationMiB = allocationMiB ?? Model?.Selected?.Entry.Definition?.MemoryAllocationMiB ?? 0;
+        var allocationGiB = effectiveAllocationMiB == 0 ? shell.MemoryAllocationGiB : effectiveAllocationMiB / 1024d;
+        MemoryUsageMeter.WarnThreshold = Math.Clamp(
+            (shell.SystemMemoryTotalGiB - allocationGiB) / shell.SystemMemoryTotalGiB, 0.01, 0.99);
+        var available = shell.SystemMemoryAvailableGiB;
+        var over = allocationGiB > available;
         MemoryAllocationWarningBadge.Content = over ? $"本机仅 {available:0.##} GiB 可用" : "";
         MemoryAllocationWarningBadge.IsVisible = over;
-    }
-
-    private readonly HashSet<Control> hiddenMemoryMeterParts = [];
-    private void HideMemoryMeterChrome()
-    {
-        foreach (var part in MemoryUsageMeter.GetVisualDescendants().OfType<Control>())
-        {
-            var isChrome = part.Name is "PART_Pill" or "PART_Status" || part is TKCode.Arc.Badge ||
-                part is TextBlock text && text.Text?.Contains("of plan", StringComparison.OrdinalIgnoreCase) == true;
-            if (!isChrome) continue;
-            if (hiddenMemoryMeterParts.Add(part))
-                part.PropertyChanged += (_, e) => { if (e.Property == Visual.IsVisibleProperty && part.IsVisible) part.IsVisible = false; };
-            if (part.IsVisible) part.IsVisible = false;
-        }
     }
 
     private async void ClientPreflight(object? sender, RoutedEventArgs e)

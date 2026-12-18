@@ -136,11 +136,13 @@
         <TextBlock x:Name="ServerHeading" Classes="settings-section-heading" Text="服务器"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
           <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
-            <Grid>
-              <arc:UsageMeter Label="" FreeLabel="可用内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9" HorizontalAlignment="Stretch"/>
+            <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
+              <arc:UsageMeter Label="" ItemsSource="{Binding SystemMemorySegments}" FreeLabel="可用内存"
+                              Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1"
+                              WarnThreshold="{Binding MemoryUsageWarnThreshold}" HorizontalAlignment="Stretch"/>
               <arc:Badge Content="{Binding MemoryAllocationBadgeLabel}" Tone="Warning" Size="Small"
-                         IsVisible="{Binding IsMemoryAllocationOverAvailable}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
-            </Grid>
+                         IsVisible="{Binding IsMemoryAllocationOverAvailable}" HorizontalAlignment="Right"/>
+            </StackPanel>
           </arc:SettingsRow>
           <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">

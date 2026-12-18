@@ -27,11 +27,12 @@
           <arc:SettingsRow Header="内存分配">
             <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Checkbox x:Name="UseGlobalMemoryCheckbox" Content="使用全局设置"/>
-              <Grid>
-                <arc:UsageMeter x:Name="MemoryUsageMeter" Label="" FreeLabel="可用内存" Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" WarnThreshold="0.9" Width="360"/>
+              <StackPanel Spacing="{arc:ArcDesignTokenResource Space2}">
+                <arc:UsageMeter x:Name="MemoryUsageMeter" Label="" ItemsSource="{Binding SystemMemorySegments}" FreeLabel="可用内存"
+                                Limit="{Binding SystemMemoryTotalGiB}" Unit="GiB" Decimals="1" Width="360"/>
                 <arc:Badge x:Name="MemoryAllocationWarningBadge" Tone="Warning" Size="Small"
-                           HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="False"/>
-              </Grid>
+                           HorizontalAlignment="Right" IsVisible="False"/>
+              </StackPanel>
               <StackPanel x:Name="MemoryValueControls" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
                 <arc:Slider x:Name="MemoryAllocationSlider" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
                             SmallChange="0.25" IsValueVisible="False" AutomationProperties.Name="实例服务器内存分配"/>

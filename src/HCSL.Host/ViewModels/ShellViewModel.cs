@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using System.Windows.Input;
 using HCSL.Core;
@@ -67,7 +68,7 @@ public sealed class ShellViewModel : ObservableObject
             if (memoryAllocationMiB == normalized) return;
             memoryAllocationMiB = normalized;
             Servers.GlobalMemoryAllocationMiB = normalized;
-            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
+            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryUsageWarnThreshold)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
         }
     }
     public double MemoryAllocationGiB
@@ -77,10 +78,13 @@ public sealed class ShellViewModel : ObservableObject
     }
     private long systemMemoryTotalBytes = 8L * 1024 * 1024 * 1024;
     private long systemMemoryUsedBytes = 4L * 1024 * 1024 * 1024;
+    public ObservableCollection<UsageSegment> SystemMemorySegments { get; } = [new("system-used", "系统已用", 4)];
     public double SystemMemoryTotalGiB => Math.Max(1, systemMemoryTotalBytes / (double)(1024L * 1024 * 1024));
     public double SystemMemoryUsedGiB => Math.Clamp(systemMemoryUsedBytes / (double)(1024L * 1024 * 1024), 0, SystemMemoryTotalGiB);
     public double SystemMemoryAvailableGiB => Math.Max(0, SystemMemoryTotalGiB - SystemMemoryUsedGiB);
     public double MemoryAllocationMaximumGiB => Math.Max(MemoryAllocationGiB, SystemMemoryTotalGiB);
+    public double MemoryUsageWarnThreshold => SystemMemoryTotalGiB <= 0
+        ? 0.9 : Math.Clamp((SystemMemoryTotalGiB - MemoryAllocationGiB) / SystemMemoryTotalGiB, 0.01, 0.99);
     public bool IsMemoryAllocationOverAvailable => MemoryAllocationGiB > SystemMemoryAvailableGiB;
     public string MemoryAllocationBadgeLabel => IsMemoryAllocationOverAvailable ? $"本机仅 {SystemMemoryAvailableGiB:0.##} GiB 可用" : "";
     public void RefreshSystemMemoryUsage()
@@ -97,7 +101,8 @@ public sealed class ShellViewModel : ObservableObject
             systemMemoryTotalBytes = info.TotalAvailableMemoryBytes;
             systemMemoryUsedBytes = Math.Clamp(info.MemoryLoadBytes, 0, systemMemoryTotalBytes);
         }
-        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(SystemMemoryAvailableGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
+        Notify(nameof(SystemMemoryTotalGiB)); Notify(nameof(SystemMemoryUsedGiB)); Notify(nameof(SystemMemoryAvailableGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryUsageWarnThreshold)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
+        SystemMemorySegments[0].Value = SystemMemoryUsedGiB;
     }
     private static bool TryReadSystemMemory(out long total, out long available)
     {

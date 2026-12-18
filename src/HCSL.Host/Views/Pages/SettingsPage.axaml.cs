@@ -115,7 +115,6 @@ public partial class SettingsPage : UserControl
     }
 
     private readonly HashSet<Control> observedSliderBubbles = [];
-    private readonly HashSet<Control> observedUsageMeterParts = [];
     private void HideSliderBubbles()
     {
         foreach (var bubble in this.GetVisualDescendants().OfType<Control>()
@@ -128,19 +127,6 @@ public partial class SettingsPage : UserControl
                 };
             if (bubble.IsVisible) bubble.IsVisible = false;
         }
-        foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
-            foreach (var part in meter.GetVisualDescendants().OfType<Control>())
-            {
-                var isChrome = part.Name is "PART_Pill" or "PART_Status" || part is TKCode.Arc.Badge ||
-                    part is TextBlock text && text.Text?.Contains("of plan", StringComparison.OrdinalIgnoreCase) == true;
-                if (!isChrome) continue;
-                if (observedUsageMeterParts.Add(part))
-                    part.PropertyChanged += (_, e) =>
-                    {
-                        if (e.Property == Visual.IsVisibleProperty && part.IsVisible) part.IsVisible = false;
-                    };
-                if (part.IsVisible) part.IsVisible = false;
-            }
     }
 
     private void SyncPreviewScrollBar()
