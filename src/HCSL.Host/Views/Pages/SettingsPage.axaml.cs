@@ -108,9 +108,14 @@ public partial class SettingsPage : UserControl
         if (memoryUsageTimer is null)
         {
             memoryUsageTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-            memoryUsageTimer.Tick += (_, _) => (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+            memoryUsageTimer.Tick += (_, _) =>
+            {
+                Model?.RefreshSystemMemoryUsage();
+                UpdateMemoryMeterBadge();
+            };
         }
-        (DataContext as ShellViewModel)?.RefreshSystemMemoryUsage();
+        Model?.RefreshSystemMemoryUsage();
+        UpdateMemoryMeterBadge();
         if (!memoryUsageTimer.IsEnabled) memoryUsageTimer.Start();
     }
 
@@ -126,6 +131,18 @@ public partial class SettingsPage : UserControl
                     if (e.Property == Visual.IsVisibleProperty && bubble.IsVisible) bubble.IsVisible = false;
                 };
             if (bubble.IsVisible) bubble.IsVisible = false;
+        }
+        UpdateMemoryMeterBadge();
+    }
+
+    private void UpdateMemoryMeterBadge()
+    {
+        if (Model is not { } model) return;
+        foreach (var meter in this.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>())
+        {
+            var badge = meter.GetVisualDescendants().OfType<TKCode.Arc.Badge>()
+                .FirstOrDefault(control => control.Name == "PART_Pill");
+            if (badge is not null) badge.Content = model.MemoryAllocationBadgeLabel;
         }
     }
 

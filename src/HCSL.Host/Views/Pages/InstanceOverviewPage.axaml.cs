@@ -32,6 +32,8 @@ public partial class InstanceOverviewPage : UserControl
     public InstanceOverviewPage()
     {
         InitializeComponent();
+        MemoryUsageMeter.TemplateApplied += (_, _) => Dispatcher.UIThread.Post(() => UpdateMemoryAllocationWarning());
+        MemoryUsageMeter.LayoutUpdated += (_, _) => UpdateMemoryAllocationWarning();
         UseGlobalMemoryCheckbox.PropertyChanged += (_, e) =>
         {
             if (e.Property == TKCode.Arc.Checkbox.IsCheckedProperty && !projectingMemory) _ = SaveMemoryAsync();
@@ -219,8 +221,10 @@ public partial class InstanceOverviewPage : UserControl
             (shell.SystemMemoryTotalGiB - allocationGiB) / shell.SystemMemoryTotalGiB, 0.01, 0.99);
         var available = shell.SystemMemoryAvailableGiB;
         var over = allocationGiB > available;
-        MemoryAllocationWarningBadge.Content = over ? $"本机仅 {available:0.##} GiB 可用" : "";
-        MemoryAllocationWarningBadge.IsVisible = over;
+        var label = over ? $"本机仅 {available:0.##} GiB 可用" : "";
+        var badge = MemoryUsageMeter.GetVisualDescendants().OfType<TKCode.Arc.Badge>()
+            .FirstOrDefault(control => control.Name == "PART_Pill");
+        if (badge is not null) badge.Content = label;
     }
 
     private async void ClientPreflight(object? sender, RoutedEventArgs e)
