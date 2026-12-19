@@ -39,6 +39,9 @@ public static class WindowsCs2ClientConsole
         try
         {
             FreeConsole();
+            ResumeThread(child.Thread);
+            CloseHandle(child.Thread);
+            child.Thread = 0;
             var deadline = Stopwatch.StartNew();
             while (!AttachConsole((uint)child.ProcessId))
             {
@@ -53,9 +56,6 @@ public static class WindowsCs2ClientConsole
             }
             input = OpenConsole("CONIN$");
             output = OpenConsole("CONOUT$");
-            ResumeThread(child.Thread);
-            CloseHandle(child.Thread);
-            child.Thread = 0;
             string[] previousRows = [];
             var outputProbe = Stopwatch.StartNew();
             var useScreen = false;
