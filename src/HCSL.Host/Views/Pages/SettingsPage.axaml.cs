@@ -64,7 +64,7 @@ public partial class SettingsPage : UserControl
                 0, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
             SettingsScrollViewer.Offset = new Vector(0, animatedScrollOffset.Value);
         };
-        sections = [("appearance", AppearanceHeading), ("server", ServerHeading), ("storage", StorageHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
+        sections = [("appearance", AppearanceHeading), ("server", ServerHeading), ("storage", StorageHeading), ("logs", LogCacheHeading), ("downloads", DownloadsHeading), ("about", AboutHeading)];
         PortableModeSwitch.PropertyChanged += (_, e) =>
         {
             if (e.Property == TKCode.Arc.Switch.IsCheckedProperty)
@@ -385,6 +385,21 @@ public partial class SettingsPage : UserControl
         if (TopLevel.GetTopLevel(this) is MainWindow window && settings is { } session)
             try { await new LocalDirectoryOpener().OpenAsync((session.Pending ?? session.Current).LibraryRoot); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { window.ShowInstanceNotification("无法打开目录", error.Message); }
+    }
+
+    private async void OpenLogDirectory(object? sender, RoutedEventArgs e) => await OpenManagedDirectoryAsync(profile => profile.DiagnosticsDirectory);
+    private async void OpenCacheDirectory(object? sender, RoutedEventArgs e) => await OpenManagedDirectoryAsync(profile => profile.CacheDirectory);
+    private async Task OpenManagedDirectoryAsync(Func<UserSettingsProfile, string> path)
+    {
+        if (TopLevel.GetTopLevel(this) is not MainWindow window || settings is not { } session) return;
+        try
+        {
+            var directory = path(session.Pending ?? session.Current);
+            Directory.CreateDirectory(directory);
+            await new LocalDirectoryOpener().OpenAsync(directory);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException)
+        { window.ShowInstanceNotification("无法打开目录", error.Message); }
     }
 
     private void ResetSetting(object? sender, RoutedEventArgs e)

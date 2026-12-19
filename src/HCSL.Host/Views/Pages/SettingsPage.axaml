@@ -234,6 +234,36 @@
         </arc:SettingsGroup>
       </StackPanel>
 
+      <StackPanel x:Name="LogCacheSettingsSection" Spacing="{arc:ArcDesignTokenResource Space2}">
+        <TextBlock x:Name="LogCacheHeading" Classes="settings-section-heading" Text="日志与缓存"/>
+        <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
+          <arc:SettingsRow>
+            <arc:SettingsRow.Leading><TextBlock Text="日志目录" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:Button Classes="setting-browse-inline" Click="OpenLogDirectory" AutomationProperties.Name="打开日志目录">
+              <lucide:LucideIcon Kind="FolderOpen"/>
+            </arc:Button>
+          </arc:SettingsRow>
+          <arc:SettingsRow>
+            <arc:SettingsRow.Leading><TextBlock Text="缓存目录" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:Button Classes="setting-browse-inline" Click="OpenCacheDirectory" AutomationProperties.Name="打开缓存目录">
+              <lucide:LucideIcon Kind="FolderOpen"/>
+            </arc:Button>
+          </arc:SettingsRow>
+          <arc:SettingsRow>
+            <arc:SettingsRow.Leading><TextBlock Text="保留天数" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:NumberField Label="日志与缓存保留天数" IsLabelVisible="False" Size="Small" Width="164"
+                             Minimum="1" Maximum="3650" Step="1" LargeStep="30" Suffix="天"
+                             Value="{Binding LogCacheRetentionDays, Mode=TwoWay}" AutomationProperties.Name="日志与缓存保留天数"/>
+          </arc:SettingsRow>
+          <arc:SettingsRow>
+            <arc:SettingsRow.Leading><TextBlock Text="最大总大小" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:NumberField Label="日志与缓存最大总大小" IsLabelVisible="False" Size="Small" Width="164"
+                             Minimum="16" Maximum="102400" Step="16" LargeStep="512" Suffix="MiB"
+                             Value="{Binding LogCacheMaxMiB, Mode=TwoWay}" AutomationProperties.Name="日志与缓存最大总大小 MiB"/>
+          </arc:SettingsRow>
+        </arc:SettingsGroup>
+      </StackPanel>
+
       <StackPanel x:Name="DownloadSettingsSection" Spacing="{arc:ArcDesignTokenResource Space2}">
         <TextBlock x:Name="DownloadsHeading" Classes="settings-section-heading" Text="下载"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
