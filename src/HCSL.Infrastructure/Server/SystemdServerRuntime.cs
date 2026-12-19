@@ -324,12 +324,12 @@ public sealed partial class SystemdServerRuntime : IServerRuntimeService
                     try { ServerLastRunStore.Write(l.InstancesRoot, options.InstanceId, runId, readyMap); }
                     catch (Exception) { }
                 }
-                if (publishedReady && memoryPathTask is { IsCompleted: true })
+                if (memoryPathTask is { IsCompleted: true })
                 {
                     memoryCurrentPath = memoryPathTask.Status == TaskStatus.RanToCompletion ? memoryPathTask.Result : null;
                     memoryPathTask = null;
                 }
-                if (publishedReady && memoryCurrentPath is null && memoryPathTask is null && Stopwatch.GetTimestamp() >= nextMemoryPathLookup)
+                if (memoryCurrentPath is null && memoryPathTask is null && Stopwatch.GetTimestamp() >= nextMemoryPathLookup)
                 {
                     nextMemoryPathLookup = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * 5);
                     memoryPathTask = MemoryCurrentPathAsync(unit);

@@ -213,6 +213,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         var output = PumpAsync(process.StandardOutput);
         var errors = PumpAsync(process.StandardError);
         var exited = process.WaitForExitAsync();
+        _ = SampleDedicatedMemoryAsync();
         var deadline = Task.Delay(TimeSpan.FromSeconds(Math.Clamp(options.StartTimeoutSeconds, 1, 600)), stop);
         var winner = await Task.WhenAny(ready.Task, exited, deadline);
         if (winner == ready.Task && !stop.IsCancellationRequested && IsAlive(process))
@@ -223,10 +224,6 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
             {
                 var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
                 if (await Task.WhenAny(exited, sampleDelay) == exited) break;
-                var memoryBytes = WindowsServerJob.MemoryUsageBytes(job) ?? TryProcessMemoryBytes(process);
-                if (memoryBytes is { } usedBytes)
-                    events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY",
-                        MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
             }
         }
         sessions.TryRemove(runId, out _);
@@ -243,6 +240,19 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         await Task.WhenAny(Task.WhenAll(output, errors), Task.Delay(TimeSpan.FromSeconds(2)));
         return new(timedOut ? "HCSL-SERVER-START-TIMEOUT" : stop.IsCancellationRequested ? "HCSL-SERVER-STOPPED" : "HCSL-SERVER-EXITED",
             process.ExitCode, ready.Task.IsCompleted, true);
+
+        async Task SampleDedicatedMemoryAsync()
+        {
+            while (!exited.IsCompleted && !stop.IsCancellationRequested)
+            {
+                var memoryBytes = WindowsServerJob.MemoryUsageBytes(job) ?? TryProcessMemoryBytes(process);
+                if (memoryBytes is { } usedBytes)
+                    events.Report(new(ServerState.Starting, "HCSL-SERVER-MEMORY",
+                        MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
+                try { await Task.Delay(TimeSpan.FromSeconds(1), stop); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
+            }
+        }
 
         async Task PumpAsync(StreamReader reader)
         {

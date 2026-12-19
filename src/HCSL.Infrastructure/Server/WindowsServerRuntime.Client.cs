@@ -381,6 +381,7 @@ public sealed partial class WindowsServerRuntime
             ClientPort = definition.GamePort
         };
         var runMarkerCreated = false;
+        Task exited = Task.CompletedTask;
         try
         {
             ClearOrphanedClientRunMarker(runMarker, exe);
@@ -391,35 +392,18 @@ public sealed partial class WindowsServerRuntime
             await helper.StandardInput.FlushAsync();
             // Do not let a synchronous Windows pipe read delay the startup/stop deadlines.
             var output = Task.Run(ReadOutputAsync);
-            var exited = helper.WaitForExitAsync();
+            exited = helper.WaitForExitAsync();
             var stopping = Task.Delay(Timeout.Infinite, stop);
+            _ = SampleClientMemoryAsync();
             var startup = await Task.WhenAny(ready.Task, exited, stopping, Task.Delay(TimeSpan.FromSeconds(options.StartTimeoutSeconds)));
             var timedOut = startup != ready.Task && startup != exited && !stop.IsCancellationRequested;
-            var runMemorySampleWarning = false;
             if (startup == ready.Task)
             {
-                HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory", $"client sampling started helper={helper.Id}");
                 clientSessions.TryAdd(runId, session);
                 if (!stop.IsCancellationRequested && !helper.HasExited)
                     events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity,
                         MapProgress: new(ServerMapPhase.Ready)));
-                while (!exited.IsCompleted && !stop.IsCancellationRequested)
-                {
-                    var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
-                    if (await Task.WhenAny(exited, sampleDelay) == exited) break;
-                    var jobMemoryBytes = WindowsServerJob.MemoryUsageBytes(job);
-                    var processMemoryBytes = TryProcessMemoryBytes(helper);
-                    var memoryBytes = jobMemoryBytes ?? processMemoryBytes;
-                    if (memoryBytes is { } usedBytes)
-                        events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY",
-                            MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
-                    else if (!runMemorySampleWarning)
-                    {
-                        runMemorySampleWarning = true;
-                        HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory",
-                            $"client sample unavailable pid={helper.Id} exited={helper.HasExited} job={jobMemoryBytes?.ToString() ?? "null"} process={processMemoryBytes?.ToString() ?? "null"}");
-                    }
-                }
+                await Task.WhenAny(exited, stopping);
             }
             if (!helper.HasExited)
             {
@@ -451,6 +435,29 @@ public sealed partial class WindowsServerRuntime
             if (runMarkerCreated && !IsAlive(helper) && File.Exists(runMarker) &&
                 string.Equals(File.ReadAllText(runMarker), runId.ToString("D"), StringComparison.Ordinal))
                 File.Delete(runMarker);
+        }
+
+        async Task SampleClientMemoryAsync()
+        {
+            var warning = false;
+            HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory", $"client sampling started helper={helper.Id}");
+            while (!exited.IsCompleted && !stop.IsCancellationRequested)
+            {
+                var jobMemoryBytes = WindowsServerJob.MemoryUsageBytes(job);
+                var processMemoryBytes = TryProcessMemoryBytes(helper);
+                var memoryBytes = jobMemoryBytes ?? processMemoryBytes;
+                if (memoryBytes is { } usedBytes)
+                    events.Report(new(ServerState.Starting, "HCSL-SERVER-MEMORY",
+                        MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
+                else if (!warning)
+                {
+                    warning = true;
+                    HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory",
+                        $"client sample unavailable pid={helper.Id} exited={helper.HasExited} job={jobMemoryBytes?.ToString() ?? "null"} process={processMemoryBytes?.ToString() ?? "null"}");
+                }
+                try { await Task.Delay(TimeSpan.FromSeconds(1), stop); }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested) { break; }
+            }
         }
 
         async Task ReadOutputAsync()
