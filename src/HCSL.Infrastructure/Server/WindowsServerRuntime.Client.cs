@@ -364,8 +364,10 @@ public sealed partial class WindowsServerRuntime
             var stopping = Task.Delay(Timeout.Infinite, stop);
             var startup = await Task.WhenAny(ready.Task, exited, stopping, Task.Delay(TimeSpan.FromSeconds(options.StartTimeoutSeconds)));
             var timedOut = startup != ready.Task && startup != exited && !stop.IsCancellationRequested;
+            var runMemorySampleWarning = false;
             if (startup == ready.Task)
             {
+                HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory", $"client sampling started helper={helper.Id}");
                 clientSessions.TryAdd(runId, session);
                 if (!stop.IsCancellationRequested && !helper.HasExited)
                     events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity,
@@ -374,10 +376,18 @@ public sealed partial class WindowsServerRuntime
                 {
                     var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
                     if (await Task.WhenAny(exited, sampleDelay) == exited) break;
-                    var memoryBytes = WindowsServerJob.MemoryUsageBytes(job) ?? TryProcessMemoryBytes(helper);
+                    var jobMemoryBytes = WindowsServerJob.MemoryUsageBytes(job);
+                    var processMemoryBytes = TryProcessMemoryBytes(helper);
+                    var memoryBytes = jobMemoryBytes ?? processMemoryBytes;
                     if (memoryBytes is { } usedBytes)
                         events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY",
                             MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
+                    else if (!runMemorySampleWarning)
+                    {
+                        runMemorySampleWarning = true;
+                        HCSL.Application.Diagnostics.DiagnosticsLog.Write("server-memory",
+                            $"client sample unavailable pid={helper.Id} exited={helper.HasExited} job={jobMemoryBytes?.ToString() ?? "null"} process={processMemoryBytes?.ToString() ?? "null"}");
+                    }
                 }
             }
             if (!helper.HasExited)
