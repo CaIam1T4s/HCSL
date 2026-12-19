@@ -46,6 +46,7 @@ public sealed partial class ServerLogWindow
             if (item.Key == "maps") item.Icon = Lucide.Geometry(LucideIconKind.Map);
             else if (item.Key == "cfg") item.Icon = Lucide.Geometry(LucideIconKind.FileCode);
         consoleHost.Content = console;
+        memoryPopover.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(ReapplyMemoryMeterAfterOpen, Avalonia.Threading.DispatcherPriority.Loaded);
         playersHost.Content = BuildPlayersPage();
         mapsPage = new MapsPage();
         mapsHost.Content = mapsPage;
@@ -307,6 +308,21 @@ public sealed partial class ServerLogWindow
     private readonly HashSet<Control> observedMemoryLegendItems = [];
     private Control? observedMemoryMeterBar;
     private string? memoryBarHoverKey;
+
+    private void ReapplyMemoryMeterAfterOpen()
+    {
+        if (closed || model.Server.Snapshot?.MemoryUsedMiB is not { } used) return;
+        var usedGiB = used / 1024d;
+        // UsageMeter may create its popup template after the first snapshot update. Replaying the same stable segment
+        // value after the popup is mounted makes Arc's amount, bar and legend animation layer consume that value.
+        memoryUsedSegment.Value = 0;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (closed) return;
+            memoryUsedSegment.Value = usedGiB;
+            UpdateMemoryCaption();
+        }, Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     private void UpdateMemoryBadge()
     {

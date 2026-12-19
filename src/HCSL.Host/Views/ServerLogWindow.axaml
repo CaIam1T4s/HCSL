@@ -41,7 +41,7 @@
               </arc:Button>
             </arc:Popover.Trigger>
             <arc:GlassCard Width="{arc:PopoverSurfaceTokenResource PanelMaxWidth}"
-                           Padding="{arc:ArcDesignTokenResource Space2}" SheenIntensity="0"
+                           Padding="{arc:PopoverSurfaceTokenResource PanelPadding}" SheenIntensity="0"
                            arc:GlassBackdrop.Source="{Binding #ConsoleWorkspace}">
               <Panel>
                 <arc:UsageMeter x:Name="memoryUsageMeter" Label="服务器内存" FreeLabel="剩余分配" OverLabel="超出分配"
