@@ -54,7 +54,8 @@ Load the matching skill before the work starts, not after it:
 | `skills/hcsl-overlay-surfaces/SKILL.md` | adding or reviewing any dialog, drawer, popover, menu, toast, tooltip or other floating surface: 80% material opacity and backdrop blur |
 | `skills/tkcode-arc/SKILL.md` | any Avalonia/TKCode.Arc screen: component choice, design tokens, motion, copy, accessibility; finish by running its `checklist.md` |
 
-## Known UI limitations
+Do not invoke Spyglass synchronously and wait for it to return. The Spyglass GUI, `spyglass mcp --http`, and `spyglass run` are long-running processes. Start them in a separate process, then verify readiness through the listening port, process state, or MCP connection; stop them explicitly when verification is complete. `spyglass run` must launch the actual Debug Host from `src/HCSL.Host/bin/Debug/net10.0` when runtime UI verification is intended.
+
 
 - **Arc table row rules at fractional scaling**: with `RowHeight = 52` and a display scale such as
   1.104, Spyglass measured row pitches of 51.6 / 51.7 / 52.5, so the 1px rule Arc draws inside a
