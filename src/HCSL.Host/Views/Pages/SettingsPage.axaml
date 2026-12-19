@@ -48,7 +48,7 @@
           <arc:SegmentedControl x:Name="AccentSelector" SelectedValue="{Binding SelectedAccent, Mode=TwoWay}"
                                 AutomationProperties.Name="应用强调色">
             <arc:SegmentedControl.Resources>
-              <Thickness x:Key="{x:Static tokens:SegmentedControlTokenKind.SegmentInset}">4,3,4,3</Thickness>
+              <Thickness x:Key="{x:Static tokens:SegmentedControlTokenKind.SegmentInset}">10,3,10,3</Thickness>
               <x:Double x:Key="{x:Static tokens:SegmentedControlTokenKind.SegmentGap}">2</x:Double>
               <x:Double x:Key="{x:Static tokens:SegmentedControlTokenKind.AccessoryGap}">0</x:Double>
             </arc:SegmentedControl.Resources>
