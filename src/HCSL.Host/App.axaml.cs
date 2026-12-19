@@ -44,7 +44,11 @@ public partial class App : Avalonia.Application
                 TimeoutSeconds = userSettings.SteamCmdLoginTimeoutSeconds.ToString(),
                 InstallTimeoutSeconds = userSettings.SteamCmdInstallTimeoutSeconds.ToString()
             };
-            if (smoke is null) HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "host.log");
+            if (smoke is null)
+            {
+                HCSL.Infrastructure.Storage.LogCacheMaintenance.Cleanup(userSettings);
+                HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "host.log");
+            }
             HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "start pid=" + Environment.ProcessId + " v" + ProductVersion.Current);
             var baseline = new BaselineController(new BaselineClient(daemon,
                 () => new(steamCmd.SettingsRoot, steamCmd.DataRoot, steamCmd.LibraryRoot)));
@@ -77,6 +81,8 @@ public partial class App : Avalonia.Application
                     string.Equals(name, userSettings.LogFontFamily, StringComparison.OrdinalIgnoreCase)) ??
                     HCSL.UI.Shared.Services.MonospaceFont.PreferredFamilyName,
                 LogFontSize = userSettings.LogFontSize,
+                LogCacheRetentionDays = userSettings.LogCacheRetentionDays,
+                LogCacheMaxMiB = userSettings.LogCacheMaxMiB,
                 MemoryAllocationMiB = userSettings.MemoryAllocationMiB
             };
             var preferences = new UserPreferencesBinding(settingsSession, shell);

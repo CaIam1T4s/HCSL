@@ -40,7 +40,7 @@ internal sealed class UserPreferencesBinding : IDisposable
         }
         if (e.PropertyName is not (nameof(ShellViewModel.SelectedTheme) or nameof(ShellViewModel.SelectedAccent) or nameof(ShellViewModel.BackgroundOpacityPercent) or
             nameof(ShellViewModel.SidebarTintPercent) or nameof(ShellViewModel.SidebarBlurRadius) or nameof(ShellViewModel.MemoryAllocationMiB) or nameof(ShellViewModel.StartupInstanceId) or
-            nameof(ShellViewModel.LogFontFamily) or nameof(ShellViewModel.LogFontSize))) return;
+            nameof(ShellViewModel.LogFontFamily) or nameof(ShellViewModel.LogFontSize) or nameof(ShellViewModel.LogCacheRetentionDays) or nameof(ShellViewModel.LogCacheMaxMiB))) return;
         Save(current => current with
         {
             Theme = shell.SelectedTheme switch { "浅色" => "light", "深色" => "dark", _ => "system" },
@@ -50,6 +50,8 @@ internal sealed class UserPreferencesBinding : IDisposable
             SidebarBlurRadius = shell.SidebarBlurRadius,
             LogFontFamily = shell.LogFontFamily,
             LogFontSize = shell.LogFontSize,
+            LogCacheRetentionDays = shell.LogCacheRetentionDays,
+            LogCacheMaxMiB = shell.LogCacheMaxMiB,
             MemoryAllocationMiB = shell.MemoryAllocationMiB,
             StartupInstanceId = e.PropertyName == nameof(ShellViewModel.StartupInstanceId) ? shell.StartupInstanceId?.ToString("D") ?? "" : current.StartupInstanceId
         });

@@ -135,6 +135,30 @@ public sealed class ShellViewModel : ObservableObject
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GlobalMemoryStatusEx(ref MemoryStatusEx status);
     public FontFamily LogFontPreviewFontFamily => MonospaceFont.Resolve(LogFontFamily);
+    private int logCacheRetentionDays = 30;
+    public int LogCacheRetentionDays
+    {
+        get => logCacheRetentionDays;
+        set
+        {
+            var normalized = Math.Clamp(value, 1, 3650);
+            if (logCacheRetentionDays == normalized) return;
+            logCacheRetentionDays = normalized;
+            Notify();
+        }
+    }
+    private int logCacheMaxMiB = 512;
+    public int LogCacheMaxMiB
+    {
+        get => logCacheMaxMiB;
+        set
+        {
+            var normalized = Math.Clamp(value, 16, 102400);
+            if (logCacheMaxMiB == normalized) return;
+            logCacheMaxMiB = normalized;
+            Notify();
+        }
+    }
     public IReadOnlyList<SelectOption> LogFontOptions { get; }
     public void RestoreDefaultLogFontFamily()
     {

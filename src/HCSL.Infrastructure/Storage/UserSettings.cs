@@ -33,6 +33,8 @@ public sealed record UserSettingsProfile
     public int SteamCmdInstallTimeoutSeconds { get; init; } = 21600;
     public string LogFontFamily { get; init; } = "Cascadia Mono";
     public int LogFontSize { get; init; } = 14;
+    public int LogCacheRetentionDays { get; init; } = 30;
+    public int LogCacheMaxMiB { get; init; } = 512;
     public int MemoryAllocationMiB { get; init; } = ServerMemoryPolicy.DefaultAllocationMiB;
     public string StartupInstanceId { get; init; } = "";
     public IReadOnlyList<ExternalLibrarySetting> ExternalLibraries { get; init; } = [];
@@ -42,6 +44,7 @@ public sealed record UserSettingsProfile
     public WorkspaceRequest Workspace => new(SettingsDirectory, DataRoot, LibraryRoot);
     public string DiagnosticsDirectory => Mode == UserSettingsMode.Portable || UsesIsolatedDaemon || OperatingSystem.IsWindows()
         ? Path.Combine(SettingsFileDirectory, "logs") : Path.Combine(DataRoot, "logs");
+    public string CacheDirectory => Path.Combine(DataRoot, "cache");
     public string DaemonStateDirectory => Mode == UserSettingsMode.Portable || UsesIsolatedDaemon || OperatingSystem.IsWindows()
         ? Path.Combine(SettingsFileDirectory, "daemon") : Path.Combine(Xdg("XDG_STATE_HOME", Path.Combine(".local", "state")), "hcsl", "daemon");
     public bool UsesIsolatedDaemon => Mode == UserSettingsMode.Portable || !string.Equals(SettingsFilePath,
@@ -121,6 +124,8 @@ public sealed record UserSettingsProfile
             SteamCmdInstallTimeoutSeconds = Math.Clamp(Value(node, "steamcmd.installTimeoutSeconds", 21600), 1, 86400),
             LogFontFamily = Text(node, "logs.fontFamily", "Cascadia Mono"),
             LogFontSize = Math.Clamp(Value(node, "logs.fontSize", 14), 8, 32),
+            LogCacheRetentionDays = Math.Clamp(Value(node, "logs.retentionDays", 30), 1, 3650),
+            LogCacheMaxMiB = Math.Clamp(Value(node, "logs.maxMiB", 512), 16, 102400),
             MemoryAllocationMiB = ServerMemoryPolicy.NormalizeAllocation(Value(node, "server.memoryAllocationMiB", ServerMemoryPolicy.DefaultAllocationMiB)),
             StartupInstanceId = Guid.TryParse(Text(node, "startup.instanceId", ""), out var id) && id != Guid.Empty ? id.ToString("D") : "",
             ExternalLibraries = node["storage.externalLibraries"] is JsonArray libraries
@@ -213,6 +218,8 @@ public sealed record UserSettingsProfile
         node["steamcmd.installTimeoutSeconds"] = SteamCmdInstallTimeoutSeconds;
         node["logs.fontFamily"] = LogFontFamily;
         node["logs.fontSize"] = LogFontSize;
+        node["logs.retentionDays"] = LogCacheRetentionDays;
+        node["logs.maxMiB"] = LogCacheMaxMiB;
         node["server.memoryAllocationMiB"] = MemoryAllocationMiB;
         node["startup.instanceId"] = StartupInstanceId;
         var libraries = new JsonArray();
