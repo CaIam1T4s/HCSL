@@ -189,7 +189,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         var start = new ProcessStartInfo(executable) { WorkingDirectory = game, UseShellExecute = false,
             RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true,
             WindowStyle = ProcessWindowStyle.Hidden };
-        foreach (var arg in new[] { "-dedicated", "-console", "-insecure", "-nomaster", "-ip", "127.0.0.1", "-port", definition.GamePort.ToString(),
+        foreach (var arg in new[] { "-dedicated", "-insecure", "-nomaster", "-ip", "127.0.0.1", "-port", definition.GamePort.ToString(),
             "+sv_lan", "1", "+game_type", preset.GameType.ToString(), "+game_mode", preset.GameMode.ToString(), "+servercfgfile", InstancePasswordConfig.ExecName, "+map", preset.Map })
             start.ArgumentList.Add(arg);
         if (plan.RotationGroup is { } group) { start.ArgumentList.Insert(start.ArgumentList.Count - 2, "+mapgroup"); start.ArgumentList.Insert(start.ArgumentList.Count - 2, group); }

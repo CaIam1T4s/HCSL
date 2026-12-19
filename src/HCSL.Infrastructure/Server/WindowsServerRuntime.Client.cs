@@ -342,7 +342,7 @@ public sealed partial class WindowsServerRuntime
         var identity = new ServerPresetIdentity(preset.Id, preset.Revision, preset.Name, preset.Map);
         stop.ThrowIfCancellationRequested();
         events.Report(new(ServerState.Starting, "HCSL-SERVER-STARTING", Preset: identity));
-        using var job = WindowsServerJob.Create();
+        using var job = WindowsServerJob.Create(options.MemoryAllocationMiB);
         using var helper = Process.Start(start) ?? throw new ServerException("HCSL-SERVER-START", "无法启动独立控制台进程。");
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var session = new ConsoleSession(helper, stop)
@@ -370,7 +370,15 @@ public sealed partial class WindowsServerRuntime
                 if (!stop.IsCancellationRequested && !helper.HasExited)
                     events.Report(new(ServerState.Running, "HCSL-SERVER-RUNNING", Map: preset.Map, Preset: identity,
                         MapProgress: new(ServerMapPhase.Ready)));
-                await Task.WhenAny(exited, stopping);
+                while (!exited.IsCompleted && !stop.IsCancellationRequested)
+                {
+                    var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
+                    if (await Task.WhenAny(exited, sampleDelay) == exited) break;
+                    var memoryBytes = WindowsServerJob.MemoryUsageBytes(job) ?? TryProcessMemoryBytes(helper);
+                    if (memoryBytes is { } usedBytes)
+                        events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY",
+                            MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
+                }
             }
             if (!helper.HasExited)
             {
