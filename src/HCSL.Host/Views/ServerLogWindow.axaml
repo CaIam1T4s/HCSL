@@ -92,7 +92,7 @@
                         Unit="GiB" Decimals="1" IsVisible="False">
           <arc:UsageSegment Id="server-used" Label="服务器已用" Value="0"/>
         </arc:UsageMeter>
-        <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据暂不可用" IsVisible="False"
+        <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据 -" IsVisible="False"
                    Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
       </StackPanel>
     </arc:Popover>

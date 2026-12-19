@@ -106,6 +106,16 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         catch (InvalidOperationException) { return false; }
     }
 
+    private static long? TryProcessMemoryBytes(Process process)
+    {
+        try
+        {
+            if (process.HasExited) return null;
+            return process.PrivateMemorySize64 > 0 ? process.PrivateMemorySize64 : null;
+        }
+        catch (InvalidOperationException) { return null; }
+    }
+
     private static DeploymentOptions ExistingDeploymentOptions(IWorkspaceLease lease, Guid instanceId)
     {
         if (ReadClient(lease, instanceId).Definition?.ClientExecutable is not null)
@@ -212,8 +222,10 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
             {
                 var sampleDelay = Task.Delay(TimeSpan.FromSeconds(1), stop);
                 if (await Task.WhenAny(exited, sampleDelay) == exited) break;
-                if (WindowsServerJob.MemoryUsageBytes(job) is { } memoryBytes)
-                    events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY", MemoryUsedMiB: (long)Math.Ceiling(memoryBytes / (double)ServerMemoryPolicy.MiB)));
+                var memoryBytes = WindowsServerJob.MemoryUsageBytes(job) ?? TryProcessMemoryBytes(process);
+                if (memoryBytes is { } usedBytes)
+                    events.Report(new(ServerState.Running, "HCSL-SERVER-MEMORY",
+                        MemoryUsedMiB: (long)Math.Ceiling(usedBytes / (double)ServerMemoryPolicy.MiB)));
             }
         }
         sessions.TryRemove(runId, out _);

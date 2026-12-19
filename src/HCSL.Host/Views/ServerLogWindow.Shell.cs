@@ -317,7 +317,7 @@ public sealed partial class ServerLogWindow
         var allocationGiB = allocation / 1024d;
         if (snapshot.MemoryUsedMiB is not { } used)
         {
-            var unknownLabel = $"内存 — / {allocationGiB:0.#} GiB";
+            var unknownLabel = $"内存 - / {allocationGiB:0.#} GiB";
             if (!Equals(memoryBadge.Content, unknownLabel)) memoryBadge.Content = unknownLabel;
             if (memoryBadge.Tone != BadgeTone.Neutral) memoryBadge.Tone = BadgeTone.Neutral;
             if (memoryUsageMeter.IsVisible) memoryUsageMeter.IsVisible = false;
