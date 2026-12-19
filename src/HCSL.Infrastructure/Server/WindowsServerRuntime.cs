@@ -111,7 +111,7 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         try
         {
             if (process.HasExited) return null;
-            return process.PrivateMemorySize64 > 0 ? process.PrivateMemorySize64 : null;
+            return Math.Max(process.PrivateMemorySize64, process.WorkingSet64) is > 0 and var memory ? memory : null;
         }
         catch (InvalidOperationException) { return null; }
     }
@@ -187,7 +187,8 @@ public sealed partial class WindowsServerRuntime : IServerRuntimeService
         var executable = Path.Combine(game, "bin", "win64", "cs2.exe");
         LocalPaths.RejectLink(executable);
         var start = new ProcessStartInfo(executable) { WorkingDirectory = game, UseShellExecute = false,
-            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true };
+            RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden };
         foreach (var arg in new[] { "-dedicated", "-console", "-insecure", "-nomaster", "-ip", "127.0.0.1", "-port", definition.GamePort.ToString(),
             "+sv_lan", "1", "+game_type", preset.GameType.ToString(), "+game_mode", preset.GameMode.ToString(), "+servercfgfile", InstancePasswordConfig.ExecName, "+map", preset.Map })
             start.ArgumentList.Add(arg);
