@@ -17,21 +17,40 @@
           <arc:Badge x:Name="playersBadge" Size="Medium" Tone="Neutral"/>
           <arc:Popover x:Name="memoryPopover" Placement="Bottom" Alignment="End" Offset="8"
                        TriggerMode="Hover" OpenDelay="0:0:0.1" CloseDelay="0:0:0.35">
+            <arc:Popover.Styles>
+              <!-- PopoverSurface already supplies the popup shell; the GlassCard is the single visible material. -->
+              <Style Selector="arc|PopoverSurface">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="ClipToBounds" Value="False"/>
+              </Style>
+              <!-- Keep the legend preview in the same raised glass language as the card instead of Arc's default toggle wash. -->
+              <Style Selector="arc|UsageMeterLegendItem:pointerover, arc|UsageMeterLegendItem:focus, arc|UsageMeterLegendItem:checked">
+                <Setter Property="Background" Value="{arc:GlassPaneTokenResource LensFill}"/>
+                <Setter Property="BorderBrush" Value="{arc:GlassPaneTokenResource LensRim}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="CornerRadius" Value="{arc:ArcDesignTokenResource RadiusPanel}"/>
+                <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource Foreground}"/>
+              </Style>
+            </arc:Popover.Styles>
             <arc:Popover.Trigger>
               <arc:Button x:Name="memoryBadgeButton" Variant="Ghost" Size="Small" Padding="0" IsVisible="False"
                           AutomationProperties.Name="查看服务器内存">
                 <arc:Badge x:Name="memoryBadge" Size="Medium" Tone="Neutral"/>
               </arc:Button>
             </arc:Popover.Trigger>
-            <arc:GlassCard Width="360" SheenIntensity="0" arc:GlassBackdrop.Source="{Binding #ConsoleWorkspace}">
-              <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
+            <arc:GlassCard Width="{arc:PopoverSurfaceTokenResource PanelMaxWidth}"
+                           Padding="{arc:ArcDesignTokenResource Space2}" SheenIntensity="0"
+                           arc:GlassBackdrop.Source="{Binding #ConsoleWorkspace}">
+              <Panel>
                 <arc:UsageMeter x:Name="memoryUsageMeter" Label="服务器内存" FreeLabel="剩余分配" OverLabel="超出分配"
                                 Unit="GiB" Decimals="1" IsVisible="False">
                   <arc:UsageSegment Id="server-used" Label="服务器已用" Value="0"/>
                 </arc:UsageMeter>
                 <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据 -" IsVisible="False"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
-              </StackPanel>
+              </Panel>
             </arc:GlassCard>
           </arc:Popover>
         </StackPanel>
