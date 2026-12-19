@@ -4,5 +4,5 @@ public enum ThemePreference { System, Light, Dark }
 
 public interface IThemeService
 {
-    void Apply(ThemePreference preference);
+    void Apply(ThemePreference preference, string accentKey = "violet");
 }

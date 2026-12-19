@@ -355,6 +355,7 @@ public sealed class ShellViewModel : ObservableObject
 
     private NavigationItem _selectedPage;
     private string _selectedTheme = "跟随系统";
+    private string _selectedAccent = "violet";
     private double _backgroundOpacityPercent = 100;
     public bool IsBackgroundOpacityDefault => BackgroundOpacityPercent == 100;
     public bool IsSidebarTintDefault => SidebarTintPercent == 72;
@@ -490,14 +491,29 @@ public sealed class ShellViewModel : ObservableObject
         {
             if (_selectedTheme == value) return;
             _selectedTheme = value;
-            _themeService.Apply(value switch
-            {
-                "浅色" => ThemePreference.Light,
-                "深色" => ThemePreference.Dark,
-                _ => ThemePreference.System
-            });
+            ApplyTheme();
             Notify(); Notify(nameof(IsThemeDefault));
         }
     }
     public bool IsThemeDefault => SelectedTheme == "跟随系统";
+    public string SelectedAccent
+    {
+        get => _selectedAccent;
+        set
+        {
+            var normalized = string.IsNullOrWhiteSpace(value) ? "violet" : value.Trim().ToLowerInvariant();
+            if (_selectedAccent == normalized) return;
+            _selectedAccent = normalized;
+            ApplyTheme();
+            Notify(); Notify(nameof(IsAccentDefault));
+        }
+    }
+    public bool IsAccentDefault => SelectedAccent == "violet";
+
+    private void ApplyTheme() => _themeService.Apply(SelectedTheme switch
+    {
+        "浅色" => ThemePreference.Light,
+        "深色" => ThemePreference.Dark,
+        _ => ThemePreference.System
+    }, SelectedAccent);
 }

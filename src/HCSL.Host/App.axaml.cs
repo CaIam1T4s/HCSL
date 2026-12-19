@@ -69,6 +69,7 @@ public partial class App : Avalonia.Application
                     HCSL.Infrastructure.Storage.UserSettingsProfile.DarkTheme => "深色",
                     _ => "跟随系统"
                 },
+                SelectedAccent = userSettings.Accent,
                 BackgroundOpacityPercent = userSettings.BackgroundOpacityPercent,
                 SidebarTintPercent = userSettings.SidebarTintPercent,
                 SidebarBlurRadius = userSettings.SidebarBlurRadius,

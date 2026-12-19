@@ -39,6 +39,27 @@
         <arc:SettingsRow>
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
+              <TextBlock Text="强调色" VerticalAlignment="Center"/>
+              <arc:Button Classes="setting-reset" Tag="accent" Click="ResetSetting" IsVisible="{Binding !IsAccentDefault}" AutomationProperties.Name="恢复默认强调色">
+                <lucide:LucideIcon Kind="Undo2"/>
+              </arc:Button>
+            </StackPanel>
+          </arc:SettingsRow.Leading>
+          <arc:SegmentedControl x:Name="AccentSelector" SelectedValue="{Binding SelectedAccent, Mode=TwoWay}"
+                                AutomationProperties.Name="应用强调色">
+            <arc:SegmentedOption Value="neutral" Label="中性"/>
+            <arc:SegmentedOption Value="violet" Label="紫罗兰"/>
+            <arc:SegmentedOption Value="blue" Label="蓝色"/>
+            <arc:SegmentedOption Value="green" Label="绿色"/>
+            <arc:SegmentedOption Value="amber" Label="琥珀"/>
+            <arc:SegmentedOption Value="orange" Label="橙色"/>
+            <arc:SegmentedOption Value="coral" Label="珊瑚"/>
+            <arc:SegmentedOption Value="rose" Label="玫瑰"/>
+          </arc:SegmentedControl>
+        </arc:SettingsRow>
+        <arc:SettingsRow>
+          <arc:SettingsRow.Leading>
+            <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="背景图片" VerticalAlignment="Center"/>
               <arc:Button Classes="setting-reset" x:Name="BackgroundResetButton" Click="ResetBackground" IsVisible="False" AutomationProperties.Name="恢复默认背景图片">
                 <lucide:LucideIcon Kind="Undo2"/>

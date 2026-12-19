@@ -394,6 +394,7 @@ public partial class SettingsPage : UserControl
         switch (key)
         {
             case "theme": model.SelectedTheme = "跟随系统"; break;
+            case "accent": model.SelectedAccent = "violet"; break;
             case "opacity": model.BackgroundOpacityPercent = 100; break;
             case "tint": model.SidebarTintPercent = 72; break;
             case "blur": model.SidebarBlurRadius = 18; break;

@@ -13,6 +13,8 @@ public sealed record UserSettingsProfile
 {
     public const string StandardMode = "standard", PortableMode = "portable";
     public const string SystemTheme = "system", LightTheme = "light", DarkTheme = "dark";
+    public const string DefaultAccent = "violet";
+    public static readonly string[] AccentKeys = ["neutral", "violet", "blue", "green", "amber", "orange", "coral", "rose"];
     public required UserSettingsMode Mode { get; init; }
     public required string SettingsFilePath { get; init; }
     public string SettingsFileDirectory => Path.GetDirectoryName(SettingsFilePath)!;
@@ -20,6 +22,7 @@ public sealed record UserSettingsProfile
     public required string DataRoot { get; init; }
     public required string LibraryRoot { get; init; }
     public string Theme { get; init; } = SystemTheme;
+    public string Accent { get; init; } = DefaultAccent;
     public double BackgroundOpacityPercent { get; init; } = 100;
     public double SidebarTintPercent { get; init; } = 72;
     public double SidebarBlurRadius { get; init; } = 18;
@@ -107,6 +110,7 @@ public sealed record UserSettingsProfile
             DataRoot = Resolve(Text(node, "storage.dataRoot", legacy?.DataRoot ?? defaults.DataRoot), defaults.SettingsFileDirectory),
             LibraryRoot = Resolve(Text(node, "storage.libraryRoot", legacy?.LibraryRoot ?? defaults.LibraryRoot), defaults.SettingsFileDirectory),
             Theme = Text(node, "appearance.theme", SystemTheme) switch { LightTheme => LightTheme, DarkTheme => DarkTheme, _ => SystemTheme },
+            Accent = NormalizeAccent(Text(node, "appearance.accent", DefaultAccent)),
             BackgroundOpacityPercent = Number(node, "appearance.backgroundOpacityPercent", 100, 0, 100),
             SidebarTintPercent = Number(node, "appearance.sidebarTintPercent", 72, 0, 100),
             SidebarBlurRadius = Number(node, "appearance.sidebarBlurRadius", 18, 0, 32),
@@ -198,6 +202,7 @@ public sealed record UserSettingsProfile
         node["storage.libraryRoot"] = StorePath(LibraryRoot);
         node["storage.selectedExternalLibrary"] = SelectedExternalLibrary is { } selected ? StorePath(selected) : null;
         node["appearance.theme"] = Theme;
+        node["appearance.accent"] = Accent;
         node["appearance.backgroundOpacityPercent"] = BackgroundOpacityPercent;
         node["appearance.sidebarTintPercent"] = SidebarTintPercent;
         node["appearance.sidebarBlurRadius"] = SidebarBlurRadius;
@@ -242,6 +247,8 @@ public sealed record UserSettingsProfile
         try { return JsonNode.Parse(File.ReadAllText(file)) as JsonObject ?? throw new InvalidDataException("Settings must be a JSON object: " + file); }
         catch (JsonException error) { throw new InvalidDataException("Cannot read settings JSON: " + file, error); }
     }
+    private static string NormalizeAccent(string value) => AccentKeys.Contains(value, StringComparer.OrdinalIgnoreCase)
+        ? value.ToLowerInvariant() : DefaultAccent;
     private static T Value<T>(JsonObject node, string key, T fallback) => node[key] is JsonValue value && value.TryGetValue<T>(out var result) ? result : fallback;
     private static string Text(JsonObject node, string key, string fallback) => Value(node, key, fallback);
     private static double Number(JsonObject node, string key, double fallback, double min, double max)
