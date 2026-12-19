@@ -345,6 +345,8 @@ public partial class SettingsPage : UserControl
         var profile = settings?.Pending ?? settings?.Current;
         DefaultWorkspacePath.Text = profile?.DataRoot ?? "-";
         DefaultLibraryPath.Text = profile?.LibraryRoot ?? "-";
+        LogDirectoryPath.Text = profile?.DiagnosticsDirectory ?? "-";
+        CacheDirectoryPath.Text = profile?.CacheDirectory ?? "-";
         refreshingStorage = false;
     }
 

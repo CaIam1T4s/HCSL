@@ -237,17 +237,31 @@
       <StackPanel x:Name="LogCacheSettingsSection" Spacing="{arc:ArcDesignTokenResource Space2}">
         <TextBlock x:Name="LogCacheHeading" Classes="settings-section-heading" Text="日志与缓存"/>
         <arc:SettingsGroup Appearance="Plain" LabelWidth="168" ContentAlignment="Right">
-          <arc:SettingsRow>
-            <arc:SettingsRow.Leading><TextBlock Text="日志目录" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
-            <arc:Button Classes="setting-browse-inline" Click="OpenLogDirectory" AutomationProperties.Name="打开日志目录">
-              <lucide:LucideIcon Kind="FolderOpen"/>
-            </arc:Button>
+          <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
+            <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+              <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
+                <TextBlock Text="日志目录"/>
+                <TextBlock x:Name="LogDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <arc:Button Grid.Column="1" Classes="setting-browse-inline" Click="OpenLogDirectory" VerticalAlignment="Center" AutomationProperties.Name="打开日志目录">
+                <lucide:LucideIcon Kind="FolderOpen"/>
+              </arc:Button>
+            </Grid>
           </arc:SettingsRow>
-          <arc:SettingsRow>
-            <arc:SettingsRow.Leading><TextBlock Text="缓存目录" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
-            <arc:Button Classes="setting-browse-inline" Click="OpenCacheDirectory" AutomationProperties.Name="打开缓存目录">
-              <lucide:LucideIcon Kind="FolderOpen"/>
-            </arc:Button>
+          <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
+            <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+              <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
+                <TextBlock Text="缓存目录"/>
+                <TextBlock x:Name="CacheDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                           Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+              <arc:Button Grid.Column="1" Classes="setting-browse-inline" Click="OpenCacheDirectory" VerticalAlignment="Center" AutomationProperties.Name="打开缓存目录">
+                <lucide:LucideIcon Kind="FolderOpen"/>
+              </arc:Button>
+            </Grid>
           </arc:SettingsRow>
           <arc:SettingsRow>
             <arc:SettingsRow.Leading><TextBlock Text="保留天数" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
