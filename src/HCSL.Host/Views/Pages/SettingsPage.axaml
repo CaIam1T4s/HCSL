@@ -47,28 +47,33 @@
           </arc:SettingsRow.Leading>
           <arc:SegmentedControl x:Name="AccentSelector" SelectedValue="{Binding SelectedAccent, Mode=TwoWay}"
                                 AutomationProperties.Name="应用强调色">
-            <arc:SegmentedOption Value="neutral" Label=" ">
+            <arc:SegmentedControl.Resources>
+              <Thickness x:Key="{x:Static tokens:SegmentedControlTokenKind.SegmentInset}">4,3,4,3</Thickness>
+              <x:Double x:Key="{x:Static tokens:SegmentedControlTokenKind.SegmentGap}">2</x:Double>
+              <x:Double x:Key="{x:Static tokens:SegmentedControlTokenKind.AccessoryGap}">0</x:Double>
+            </arc:SegmentedControl.Resources>
+            <arc:SegmentedOption Value="neutral" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchNeutral}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="violet" Label=" ">
+            <arc:SegmentedOption Value="violet" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchViolet}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="blue" Label=" ">
+            <arc:SegmentedOption Value="blue" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchBlue}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="green" Label=" ">
+            <arc:SegmentedOption Value="green" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchGreen}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="amber" Label=" ">
+            <arc:SegmentedOption Value="amber" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchAmber}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="orange" Label=" ">
+            <arc:SegmentedOption Value="orange" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchOrange}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="coral" Label=" ">
+            <arc:SegmentedOption Value="coral" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchCoral}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
-            <arc:SegmentedOption Value="rose" Label=" ">
+            <arc:SegmentedOption Value="rose" Label="&#x200B;">
               <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchRose}"/></arc:SegmentedOption.Accessory>
             </arc:SegmentedOption>
           </arc:SegmentedControl>
