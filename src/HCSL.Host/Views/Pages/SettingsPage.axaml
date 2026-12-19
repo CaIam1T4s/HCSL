@@ -209,7 +209,7 @@
             <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="默认工作区"/>
-                <TextBlock x:Name="DefaultWorkspacePath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                <TextBlock x:Name="DefaultWorkspacePath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeXS}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"/>
               </StackPanel>
@@ -222,7 +222,7 @@
             <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="内容库"/>
-                <TextBlock x:Name="DefaultLibraryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                <TextBlock x:Name="DefaultLibraryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeXS}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"/>
               </StackPanel>
@@ -241,7 +241,7 @@
             <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="日志目录"/>
-                <TextBlock x:Name="LogDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                <TextBlock x:Name="LogDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeXS}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"/>
               </StackPanel>
@@ -254,7 +254,7 @@
             <Grid Margin="-16,0,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
               <StackPanel Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="缓存目录"/>
-                <TextBlock x:Name="CacheDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeSM}"
+                <TextBlock x:Name="CacheDirectoryPath" Text="-" FontSize="{arc:ArcDesignTokenResource TypeXS}"
                            Foreground="{arc:ArcDesignTokenResource TextSecondary}" TextWrapping="NoWrap"
                            TextTrimming="CharacterEllipsis"/>
               </StackPanel>
