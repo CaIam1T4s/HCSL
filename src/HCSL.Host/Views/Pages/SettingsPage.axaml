@@ -47,14 +47,30 @@
           </arc:SettingsRow.Leading>
           <arc:SegmentedControl x:Name="AccentSelector" SelectedValue="{Binding SelectedAccent, Mode=TwoWay}"
                                 AutomationProperties.Name="应用强调色">
-            <arc:SegmentedOption Value="neutral" Label="中性"/>
-            <arc:SegmentedOption Value="violet" Label="紫罗兰"/>
-            <arc:SegmentedOption Value="blue" Label="蓝色"/>
-            <arc:SegmentedOption Value="green" Label="绿色"/>
-            <arc:SegmentedOption Value="amber" Label="琥珀"/>
-            <arc:SegmentedOption Value="orange" Label="橙色"/>
-            <arc:SegmentedOption Value="coral" Label="珊瑚"/>
-            <arc:SegmentedOption Value="rose" Label="玫瑰"/>
+            <arc:SegmentedOption Value="neutral" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchNeutral}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="violet" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchViolet}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="blue" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchBlue}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="green" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchGreen}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="amber" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchAmber}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="orange" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchOrange}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="coral" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchCoral}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
+            <arc:SegmentedOption Value="rose" Label=" ">
+              <arc:SegmentedOption.Accessory><Border Width="16" Height="16" CornerRadius="{DynamicResource PillRadius}" Background="{DynamicResource AccentSwatchRose}"/></arc:SegmentedOption.Accessory>
+            </arc:SegmentedOption>
           </arc:SegmentedControl>
         </arc:SettingsRow>
         <arc:SettingsRow>

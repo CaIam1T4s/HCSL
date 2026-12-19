@@ -36,6 +36,14 @@ public static class ThemeCatalog
     public static ResourceDictionary CreateResources() => new()
     {
         ["PillRadius"] = new CornerRadius(999),
+        ["AccentSwatchNeutral"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Neutral)),
+        ["AccentSwatchViolet"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Violet)),
+        ["AccentSwatchBlue"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Blue)),
+        ["AccentSwatchGreen"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Green)),
+        ["AccentSwatchAmber"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Amber)),
+        ["AccentSwatchOrange"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Orange)),
+        ["AccentSwatchCoral"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Coral)),
+        ["AccentSwatchRose"] = new SolidColorBrush(ArcPalette.GetSeed(ArcAccentPreset.Rose)),
         // Thickness resource for surfaces whose padding cannot take Arc's double spacing tokens.
         ["PanelPadding"] = new Thickness(24),
         // Breathing room above a dialog body whose header already carries its own padding.
