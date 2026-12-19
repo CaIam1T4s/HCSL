@@ -32,9 +32,8 @@ public static class WindowsCs2ClientConsole
         using var nativeLog = new NativeConsoleLog(nativePath);
         var command = new StringBuilder(BuildCommandLine(executable, port, map));
         var startup = new Startup { Size = Marshal.SizeOf<Startup>(), Flags = 1, Show = 0 }; // STARTF_USESHOWWINDOW / SW_HIDE
-        if (!CreateProcess(executable, command, 0, 0, false, 0x10, 0, game, ref startup, out var child))
+        if (!CreateProcess(executable, command, 0, 0, false, 0x14, 0, game, ref startup, out var child))
             throw NativeError("无法启动 CS2");
-        CloseHandle(child.Thread);
         using var process = Process.GetProcessById(child.ProcessId);
         nint input = 0, output = 0;
         try
@@ -54,6 +53,9 @@ public static class WindowsCs2ClientConsole
             }
             input = OpenConsole("CONIN$");
             output = OpenConsole("CONOUT$");
+            ResumeThread(child.Thread);
+            CloseHandle(child.Thread);
+            child.Thread = 0;
             string[] previousRows = [];
             var outputProbe = Stopwatch.StartNew();
             var useScreen = false;
@@ -191,6 +193,7 @@ public static class WindowsCs2ClientConsole
             {
                 if (input != 0 && input != InvalidHandle) CloseHandle(input);
                 if (output != 0 && output != InvalidHandle) CloseHandle(output);
+                if (child.Thread != 0) CloseHandle(child.Thread);
                 FreeConsole();
                 CloseHandle(child.Process);
             }
@@ -352,6 +355,7 @@ public static class WindowsCs2ClientConsole
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateFile(string name, uint access, uint share, nint attributes, uint disposition, uint flags, nint template);
     [DllImport("kernel32.dll", SetLastError = true)] private static extern bool AttachConsole(uint pid);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern uint ResumeThread(nint thread);
     [DllImport("kernel32.dll")] private static extern bool FreeConsole();
     [DllImport("kernel32.dll")] private static extern nint GetConsoleWindow();
     [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
