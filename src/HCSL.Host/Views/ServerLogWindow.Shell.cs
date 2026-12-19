@@ -304,6 +304,10 @@ public sealed partial class ServerLogWindow
         playersBadge.Content = roster is not null ? roster.Humans + " 人在线" : "人数 -";
     }
 
+    private readonly HashSet<Control> observedMemoryLegendItems = [];
+    private Control? observedMemoryMeterBar;
+    private string? memoryBarHoverKey;
+
     private void UpdateMemoryBadge()
     {
         var snapshot = model.Server.Snapshot;
@@ -314,6 +318,7 @@ public sealed partial class ServerLogWindow
             return;
         }
         memoryBadgeButton.IsVisible = true;
+        WireMemoryUsageInteractions();
         var allocationGiB = allocation / 1024d;
         if (snapshot.MemoryUsedMiB is not { } used)
         {
@@ -333,5 +338,63 @@ public sealed partial class ServerLogWindow
         if (Math.Abs(memoryUsageMeter.Limit - allocationGiB) >= 0.05) memoryUsageMeter.Limit = allocationGiB;
         if (!memoryUsageMeter.IsVisible) memoryUsageMeter.IsVisible = true;
         if (memoryUnavailableText.IsVisible) memoryUnavailableText.IsVisible = false;
+        UpdateMemoryCaption();
+    }
+
+    private void WireMemoryUsageInteractions()
+    {
+        foreach (var item in memoryUsageMeter.GetVisualDescendants().OfType<Control>()
+                     .Where(control => control.GetType().Name == "UsageMeterLegendItem"))
+        {
+            if (!observedMemoryLegendItems.Add(item)) continue;
+            item.PointerEntered += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMemoryCaption);
+            item.PointerExited += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMemoryCaption);
+            item.GotFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMemoryCaption);
+            item.LostFocus += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMemoryCaption);
+            item.PointerPressed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(UpdateMemoryCaption);
+        }
+        var bar = memoryUsageMeter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.GetType().Name == "UsageMeterBar");
+        if (bar is null || ReferenceEquals(bar, observedMemoryMeterBar)) return;
+        observedMemoryMeterBar = bar;
+        bar.PointerMoved += (_, e) =>
+        {
+            var total = model.Server.Snapshot?.MemoryAllocationMiB / 1024d ?? 0;
+            var used = model.Server.Snapshot?.MemoryUsedMiB / 1024d ?? 0;
+            memoryBarHoverKey = e.GetPosition(bar).X <= bar.Bounds.Width * (total <= 0 ? 0 : used / total) ? "used" : "free";
+            UpdateMemoryCaption();
+        };
+        bar.PointerExited += (_, _) => { memoryBarHoverKey = null; UpdateMemoryCaption(); };
+    }
+
+    private void UpdateMemoryCaption()
+    {
+        var snapshot = model.Server.Snapshot;
+        if (snapshot?.MemoryAllocationMiB is not { } allocation || snapshot.MemoryUsedMiB is not { } used) return;
+        var totalGiB = allocation / 1024d;
+        var usedGiB = used / 1024d;
+        var activeIndex = memoryUsageMeter.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().Name == "UsageMeterLegendItem")
+            .Select((item, index) => (item, index))
+            .FirstOrDefault(pair => pair.item.IsFocused || pair.item.Classes.Contains(":pointerover") || pair.item.Classes.Contains(":checked"));
+        var key = activeIndex.item is not null ? activeIndex.index == 0 ? "used" : "free" : memoryBarHoverKey;
+        var caption = key switch
+        {
+            "used" => $"GiB 系统已用 · 占总内存 {usedGiB / totalGiB * 100:0}%",
+            "free" => $"GiB 可用内存 · 占总内存 {(totalGiB - usedGiB) / totalGiB * 100:0}%",
+            _ => $"GiB / {totalGiB:0.#} GiB 已用"
+        };
+        var target = memoryUsageMeter.GetVisualDescendants().OfType<Control>()
+            .FirstOrDefault(control => control.Name == "PART_Caption");
+        SetMemoryText(target, caption);
+    }
+
+    private static void SetMemoryText(Control? control, string text)
+    {
+        if (control is null) return;
+        var type = control.GetType();
+        var property = type.GetProperty("Text", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+        if (string.Equals(property?.GetValue(control) as string, text, StringComparison.Ordinal)) return;
+        property?.SetValue(control, text);
     }
 }

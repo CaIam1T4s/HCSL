@@ -87,14 +87,23 @@
     <!-- Above the content: toasts must not be hidden under the log viewport or the command input. -->
     <arc:ToastStack x:Name="notifications" Grid.ColumnSpan="2" ZIndex="10" Duration="0:0:3"/>
     <arc:Popover x:Name="memoryPopover" Placement="Bottom" Alignment="End" Offset="8" TriggerMode="Manual">
-      <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}" Width="320">
-        <arc:UsageMeter x:Name="memoryUsageMeter" Label="服务器内存" FreeLabel="剩余分配" OverLabel="超出分配"
-                        Unit="GiB" Decimals="1" IsVisible="False">
-          <arc:UsageSegment Id="server-used" Label="服务器已用" Value="0"/>
-        </arc:UsageMeter>
-        <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据 -" IsVisible="False"
-                   Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
-      </StackPanel>
+      <arc:Popover.Styles>
+        <Style Selector="arc|PopoverSurface">
+          <Setter Property="Background" Value="Transparent"/>
+          <Setter Property="BorderThickness" Value="0"/>
+          <Setter Property="Padding" Value="0"/>
+        </Style>
+      </arc:Popover.Styles>
+      <arc:GlassCard Width="360" arc:GlassBackdrop.Source="{Binding #ConsoleWorkspace}">
+        <StackPanel Spacing="{arc:ArcDesignTokenResource Space3}">
+          <arc:UsageMeter x:Name="memoryUsageMeter" Label="服务器内存" FreeLabel="剩余分配" OverLabel="超出分配"
+                          Unit="GiB" Decimals="1" IsVisible="False">
+            <arc:UsageSegment Id="server-used" Label="服务器已用" Value="0"/>
+          </arc:UsageMeter>
+          <TextBlock x:Name="memoryUnavailableText" Text="服务器内存占用数据 -" IsVisible="False"
+                     Foreground="{arc:ArcDesignTokenResource TextSecondary}"/>
+        </StackPanel>
+      </arc:GlassCard>
     </arc:Popover>
   </Grid>
 </arc:ArcWindow>

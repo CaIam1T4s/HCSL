@@ -21,6 +21,8 @@ public sealed partial class ServerLogWindow : ArcWindow
     private bool hiddenForPrompt;
     private bool positionLostNotified;
     private readonly TKCode.Arc.UsageSegment memoryUsedSegment;
+    private bool memoryBadgeHover, memoryPopoverHover;
+    private DispatcherTimer? memoryPopoverCloseTimer;
     // Arc Textarea keeps a real, virtualized text view: a plain TextBlock reformatted the whole
     // buffer on every poll and made dragging the scrollbar stutter. The frame is flattened by styles.
     private readonly TKCode.Arc.Textarea text = new()
@@ -81,6 +83,10 @@ public sealed partial class ServerLogWindow : ArcWindow
         this.owner = owner;
         InitializeComponent();
         memoryUsedSegment = memoryUsageMeter.Segments[0];
+        memoryBadgeButton.PointerEntered += (_, _) => { memoryBadgeHover = true; OpenMemoryUsage(); };
+        memoryBadgeButton.PointerExited += (_, _) => { memoryBadgeHover = false; ScheduleMemoryPopoverClose(); };
+        memoryPopover.PointerEntered += (_, _) => { memoryPopoverHover = true; memoryPopoverCloseTimer?.Stop(); };
+        memoryPopover.PointerExited += (_, _) => { memoryPopoverHover = false; ScheduleMemoryPopoverClose(); };
         UpdateTitleBarHeight();
         // HCSL draws its own title bar; the X11 server must not add a second one.
         if (OperatingSystem.IsWindows())
@@ -339,9 +345,29 @@ public sealed partial class ServerLogWindow : ArcWindow
     }
     private void OpenMemoryUsage(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        OpenMemoryUsage();
+    }
+
+    private void OpenMemoryUsage()
+    {
         if (!model.Server.Active) return;
-        if (memoryPopover.IsOpen) memoryPopover.Close();
-        else memoryPopover.ShowAt(memoryBadgeButton);
+        memoryPopover.ShowAt(memoryBadgeButton);
+        UpdateMemoryBadge();
+    }
+
+    private void ScheduleMemoryPopoverClose()
+    {
+        memoryPopoverCloseTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
+        memoryPopoverCloseTimer.Stop();
+        memoryPopoverCloseTimer.Tick -= CloseMemoryPopoverIfOutside;
+        memoryPopoverCloseTimer.Tick += CloseMemoryPopoverIfOutside;
+        memoryPopoverCloseTimer.Start();
+    }
+
+    private void CloseMemoryPopoverIfOutside(object? sender, EventArgs e)
+    {
+        memoryPopoverCloseTimer?.Stop();
+        if (!memoryBadgeHover && !memoryPopoverHover) memoryPopover.Close();
     }
 
     // Size the client title bar before installing the native frame.
