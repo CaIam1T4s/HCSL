@@ -22,6 +22,37 @@ public sealed partial class WindowsServerRuntime
         string? PluginSetHash = null, string? Framework = null, DeploymentMapping[]? PluginMappings = null);
 
 
+    internal static void ClearOrphanedClientRunMarker(string markerPath, string executablePath, Func<string, bool>? processExists = null)
+    {
+        if (!File.Exists(markerPath)) return;
+        LocalPaths.RejectLink(markerPath);
+        var expectedExecutable = Path.GetFullPath(executablePath);
+        if ((processExists ?? ClientProcessExists)(expectedExecutable))
+            throw new ServerException("HCSL-SERVER-BUSY", "客户端运行目录仍有活动的 CS2 进程会话。");
+        File.Delete(markerPath);
+    }
+
+    private static bool ClientProcessExists(string expectedExecutable)
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(expectedExecutable)))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (!process.HasExited && process.MainModule?.FileName is { } path &&
+                        string.Equals(Path.GetFullPath(path), expectedExecutable, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception error)
+                {
+                    throw new ServerException("HCSL-SERVER-BUSY", "无法确认遗留 client 会话是否仍运行：" + error.NativeErrorCode);
+                }
+            }
+        }
+        return false;
+    }
+
     private async Task<PlayerRoster> QueryClientPlayersAsync(ConsoleSession session, CancellationToken ct)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Stop);
@@ -352,7 +383,7 @@ public sealed partial class WindowsServerRuntime
         var runMarkerCreated = false;
         try
         {
-            if (File.Exists(runMarker)) throw new ServerException("HCSL-SERVER-BUSY", "客户端运行目录已有活动会话标记。");
+            ClearOrphanedClientRunMarker(runMarker, exe);
             File.WriteAllText(runMarker, runId.ToString("D"));
             runMarkerCreated = true;
             WindowsServerJob.Attach(job, helper);

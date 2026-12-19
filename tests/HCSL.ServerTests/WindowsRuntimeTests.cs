@@ -32,6 +32,29 @@ internal static class WindowsRuntimeTests
             throw new Exception("Wildcard RCON listeners must use local loopback addresses.");
         Console.WriteLine("PASS windows-client.rcon-wildcard-fallback");
 
+        var markerDirectory = Path.Combine(Path.GetTempPath(), "hcsl-client-marker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(markerDirectory);
+        var marker = Path.Combine(markerDirectory, ".hcsl-client-running.json");
+        const string executable = @"C:\HCSL-Test\game\bin\win64\cs2.exe";
+        try
+        {
+            File.WriteAllText(marker, Guid.NewGuid().ToString("D"));
+            WindowsServerRuntime.ClearOrphanedClientRunMarker(marker, executable, _ => false);
+            if (File.Exists(marker)) throw new Exception("A stale client marker was not cleared.");
+            File.WriteAllText(marker, Guid.NewGuid().ToString("D"));
+            try
+            {
+                WindowsServerRuntime.ClearOrphanedClientRunMarker(marker, executable, _ => true);
+                throw new Exception("An active client marker was cleared.");
+            }
+            catch (HCSL.Core.ServerException error) when (error.Code == "HCSL-SERVER-BUSY")
+            {
+                if (!File.Exists(marker)) throw new Exception("An active client marker was removed.");
+            }
+        }
+        finally { if (Directory.Exists(markerDirectory)) Directory.Delete(markerDirectory, recursive: true); }
+        Console.WriteLine("PASS windows-client.stale-marker-recovery-is-process-checked");
+
         WindowsFrameTests.Run();
         if (!OperatingSystem.IsWindows())
         {
