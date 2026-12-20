@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -310,6 +311,7 @@ public partial class InstanceOverviewPage : UserControl
             ClearUsageMeterText(control);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable Text properties.")]
     private static string? GetUsageMeterText(Control? control)
     {
         if (control is null) return null;
@@ -317,6 +319,7 @@ public partial class InstanceOverviewPage : UserControl
         return property?.GetValue(control) as string;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable TextProperty fields.")]
     private static void ClearUsageMeterText(Control? control)
     {
         if (control is null) return;
@@ -324,6 +327,7 @@ public partial class InstanceOverviewPage : UserControl
         if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable Text properties and TextProperty fields.")]
     private static void SetUsageMeterText(Control? control, string? text)
     {
         if (control is null) return;

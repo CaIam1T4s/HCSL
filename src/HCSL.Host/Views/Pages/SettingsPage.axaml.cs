@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -216,6 +217,8 @@ public partial class SettingsPage : UserControl
         return null;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable Text properties.")]
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable TextProperty fields.")]
     private void SetUsageMeterBadgeText(Control? control, string? text)
     {
         if (control is null) return;
@@ -240,6 +243,7 @@ public partial class SettingsPage : UserControl
             (control.IsFocused || control.Classes.Contains(":pointerover") || control.Classes.Contains(":checked")));
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable Text properties.")]
     private static string? GetUsageMeterText(Control? control)
     {
         if (control is null) return null;
@@ -247,6 +251,7 @@ public partial class SettingsPage : UserControl
         return property?.GetValue(control) as string;
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable TextProperty fields.")]
     private static void ClearUsageMeterText(Control? control)
     {
         if (control is null) return;
@@ -254,6 +259,7 @@ public partial class SettingsPage : UserControl
         if (avaloniaProperty is not null) control.ClearValue(avaloniaProperty);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with stable Text properties and TextProperty fields.")]
     private static void SetUsageMeterText(Control? control, string? text)
     {
         if (control is null) return;

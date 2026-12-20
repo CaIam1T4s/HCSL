@@ -2,8 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:arc="https://github.com/AIDotNet/TKCode.Arc"
              xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:tokens="using:TKCode.Arc.DesignTokens"
+             xmlns:vm="using:HCSL.Host.ViewModels"
              x:Class="HCSL.Host.Views.Pages.InstanceOverviewPage"
-             x:CompileBindings="False" Classes="instance-overview-page">
+             x:DataType="vm:ShellViewModel"
+             Classes="instance-overview-page">
   <UserControl.Resources>
     <Thickness x:Key="{x:Static tokens:SettingsRowTokenKind.RowInset}">0,8</Thickness>
   </UserControl.Resources>

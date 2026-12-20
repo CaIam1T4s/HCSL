@@ -223,7 +223,8 @@ public sealed record UserSettingsProfile
         node["server.memoryAllocationMiB"] = MemoryAllocationMiB;
         node["startup.instanceId"] = StartupInstanceId;
         var libraries = new JsonArray();
-        foreach (var item in ExternalLibraries) libraries.Add(new JsonObject { ["name"] = item.Name, ["path"] = StorePath(item.Path) });
+        foreach (var item in ExternalLibraries)
+            libraries.Add((JsonNode)new JsonObject { ["name"] = item.Name, ["path"] = StorePath(item.Path) });
         node["storage.externalLibraries"] = libraries;
         AtomicWrite(SettingsFilePath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
     }

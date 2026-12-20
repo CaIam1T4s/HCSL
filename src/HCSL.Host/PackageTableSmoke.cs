@@ -36,6 +36,7 @@ internal sealed class PackageTableSmoke : IDaemonClient, IDisposable
 
     public async Task CheckTablesAsync(Window window, HostServerController servers)
     {
+        Trace("creating instance");
         var instances = new InstanceClient(this);
         var instance = (await instances.ExecuteAsync(new(InstanceAction.Create, Name: "Package Smoke"))).Instances.Single();
         instance = (await instances.ExecuteAsync(new(InstanceAction.CreatePreset, instance.Id,
@@ -48,13 +49,17 @@ internal sealed class PackageTableSmoke : IDaemonClient, IDisposable
             InstanceRevision: instance.Definition.Revision, PoolId: pools.Library.Pools.Single().Id, PresetId: preset.Id,
             ExpectedRevision: pools.Library.Revision, ExpectedHash: pools.Hash));
 
+        Trace("initializing host server controller");
         await servers.InitializeAsync();
+        Trace("host server controller initialized");
         servers.Selected = servers.Instances.Single(i => i.Entry.Id == instance.Id);
         var shell = (ShellViewModel)window.DataContext!;
         shell.NavigateCommand.Execute("instance");
         shell.SelectInstanceSection("presets");
+        Trace("checking preset table");
         await ExpectCellsAsync(window, "PresetChoices", PresetName, MapName);
         shell.SelectInstanceSection("pools");
+        Trace("checking pool table");
         await ExpectCellsAsync(window, "PoolChoices", PoolName, "1 张");
     }
 
@@ -79,10 +84,15 @@ internal sealed class PackageTableSmoke : IDaemonClient, IDisposable
         }
     }
 
+    private static void Trace(string message)
+    {
+        HCSL.Application.Diagnostics.DiagnosticsLog.Write("package-smoke", message);
+        Console.Error.WriteLine("package-smoke: " + message);
+    }
+
     public void Dispose()
     {
-        root.Delete(recursive: true);
-        var profile = Path.GetDirectoryName(SettingsFilePath)!;
-        if (Directory.Exists(profile)) Directory.Delete(profile, recursive: true);
+        // The daemon owns the workspace lock until the host process exits. The package script removes this
+        // temporary workspace after it terminates the private daemon.
     }
 }

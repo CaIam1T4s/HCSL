@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -405,6 +406,7 @@ public sealed partial class ServerLogWindow
         SetMemoryText(target, caption);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Arc UsageMeter template parts are published controls with a stable Text property.")]
     private static void SetMemoryText(Control? control, string text)
     {
         if (control is null) return;

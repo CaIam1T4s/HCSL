@@ -80,10 +80,21 @@ try {
         if ($IsWindows) { [IO.Compression.ZipFile]::ExtractToDirectory($archive, $unpack) }
         else { Invoke-Checked tar @('-xzf', $archive, '-C', $unpack) }
         $launcher = Join-Path (Join-Path $unpack $name) "HCSL.Host$exe"
+        $smokeStdout = Join-Path $temp.FullName 'host-smoke.stdout.log'
+        $smokeStderr = Join-Path $temp.FullName 'host-smoke.stderr.log'
         if ($IsWindows) {
-            $process = Start-Process -FilePath $launcher -ArgumentList '--package-smoke' -PassThru
-            if (!$process.WaitForExit(45000)) { $process.Kill(); throw 'Host smoke timed out.' }
-            if ($process.ExitCode -ne 0) { throw "Host smoke exited with code $($process.ExitCode)." }
+            $process = Start-Process -FilePath $launcher -ArgumentList '--package-smoke' -RedirectStandardOutput $smokeStdout -RedirectStandardError $smokeStderr -PassThru
+            if (!$process.WaitForExit(45000)) {
+                $process.Kill($true)
+                $stdout = if (Test-Path $smokeStdout) { Get-Content -Raw $smokeStdout } else { '<missing>' }
+                $stderr = if (Test-Path $smokeStderr) { Get-Content -Raw $smokeStderr } else { '<missing>' }
+                throw "Host smoke timed out.`nstdout:`n$stdout`nstderr:`n$stderr"
+            }
+            if ($process.ExitCode -ne 0) {
+                $stdout = if (Test-Path $smokeStdout) { Get-Content -Raw $smokeStdout } else { '<missing>' }
+                $stderr = if (Test-Path $smokeStderr) { Get-Content -Raw $smokeStderr } else { '<missing>' }
+                throw "Host smoke exited with code $($process.ExitCode).`nstdout:`n$stdout`nstderr:`n$stderr"
+            }
         } else {
             Invoke-Checked timeout @('45s', 'xvfb-run', '-a', $launcher, '--package-smoke')
         }
@@ -101,5 +112,10 @@ try {
     Get-Process -Name HCSL.Daemon -ErrorAction SilentlyContinue | Where-Object {
         $_.Path -and $_.Path.StartsWith($privatePath, [StringComparison]::OrdinalIgnoreCase)
     } | ForEach-Object { $_.Kill(); [void]$_.WaitForExit(5000) }
-    Remove-Item -LiteralPath $temp.FullName -Recurse -Force
+    Get-ChildItem -Path ([IO.Path]::GetTempPath()) -Directory -Filter 'hcsl-package-smoke-*' -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    for ($attempt = 0; $attempt -lt 10 -and (Test-Path -LiteralPath $temp.FullName); $attempt++) {
+        try { Remove-Item -LiteralPath $temp.FullName -Recurse -Force -ErrorAction Stop }
+        catch { if ($attempt -ge 9) { throw }; Start-Sleep -Milliseconds 200 }
+    }
 }

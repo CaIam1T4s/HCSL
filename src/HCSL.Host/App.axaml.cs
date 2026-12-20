@@ -44,11 +44,8 @@ public partial class App : Avalonia.Application
                 TimeoutSeconds = userSettings.SteamCmdLoginTimeoutSeconds.ToString(),
                 InstallTimeoutSeconds = userSettings.SteamCmdInstallTimeoutSeconds.ToString()
             };
-            if (smoke is null)
-            {
-                HCSL.Infrastructure.Storage.LogCacheMaintenance.Cleanup(userSettings);
-                HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "host.log");
-            }
+            HCSL.Application.Diagnostics.DiagnosticsLog.Configure(userSettings.DiagnosticsDirectory, "host.log");
+            if (smoke is null) HCSL.Infrastructure.Storage.LogCacheMaintenance.Cleanup(userSettings);
             HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "start pid=" + Environment.ProcessId + " v" + ProductVersion.Current);
             var baseline = new BaselineController(new BaselineClient(daemon,
                 () => new(steamCmd.SettingsRoot, steamCmd.DataRoot, steamCmd.LibraryRoot)));
@@ -59,9 +56,19 @@ public partial class App : Avalonia.Application
                 new HCSL.Infrastructure.Steam.SteamPersonaLookup());
             desktop.Exit += (_, _) =>
             {
+                SmokeTrace("desktop exit");
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
-                if (smoke is not null) ShutdownIdleDaemonAsync(daemon).GetAwaiter().GetResult();
-                servers.Dispose(); steamCmd.Dispose(); baseline.Dispose(); smoke?.Dispose();
+                SmokeTrace("disposing servers");
+                servers.Dispose();
+                SmokeTrace("disposing steam controller");
+                steamCmd.Dispose();
+                SmokeTrace("disposing baseline");
+                baseline.Dispose();
+                // Package smoke owns a private extracted daemon; host-package.ps1 stops that daemon after the
+                // process exits. Avoid synchronously asking the daemon to shut down from its own polling setup.
+                // The private daemon still holds the package-smoke workspace lock during Exit. The packaging
+                // script removes that temporary workspace after it terminates the daemon.
+                SmokeTrace("exit cleanup complete");
             };
             var shell = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline)
             {
@@ -103,16 +110,28 @@ public partial class App : Avalonia.Application
                 {
                     try
                     {
+                        SmokeTrace("window opened");
                         await bootstrapper.EnsureRunningAsync();
+                        SmokeTrace("daemon ready");
                         await CheckPackagedDaemonAsync(smoke);
+                        SmokeTrace("daemon tables checked");
                         await smoke.CheckTablesAsync(desktop.MainWindow!, servers);
-                        desktop.Shutdown(0);
+                        SmokeTrace("UI tables checked");
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            SmokeTrace("posting desktop shutdown");
+                            desktop.Shutdown(0);
+                        }, DispatcherPriority.Background);
                     }
                     catch (Exception error)
                     {
                         HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "package smoke failed: " + error);
                         Console.Error.WriteLine(error);
-                        desktop.Shutdown(1);
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            SmokeTrace("posting desktop shutdown failure");
+                            desktop.Shutdown(1);
+                        }, DispatcherPriority.Background);
                     }
                 };
             else
@@ -151,6 +170,12 @@ public partial class App : Avalonia.Application
         {
             HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "idle daemon shutdown unavailable: " + error.GetType().Name);
         }
+    }
+
+    private static void SmokeTrace(string message)
+    {
+        HCSL.Application.Diagnostics.DiagnosticsLog.Write("package-smoke", message);
+        Console.Error.WriteLine("package-smoke: " + message);
     }
 
     private static async Task CheckPackagedDaemonAsync(IDaemonClient client)
