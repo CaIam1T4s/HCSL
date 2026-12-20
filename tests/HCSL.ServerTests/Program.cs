@@ -170,7 +170,7 @@ test -t 0 && test -t 1 || exit 90
 printf 'FIXTURE_PTY_ENV_OK\n'
 printf 'AuthStatus (invalid): Waiting (Waiting for Steam login)\nSDR network config fetch attempt #1 failed. No response from server. Trying again.\nGot SDR network config. Loaded revision 1 OK\nAuthStatus (steamid:123): OK (OK)\n'
 group=$(sed -n 's/^0:://p' /proc/self/cgroup)
-[[ "$(cat "/sys/fs/cgroup$group/memory.max")" == 134217728 && "$(cat "/sys/fs/cgroup$group/memory.swap.max")" == 0 ]] || exit 92
+[[ "$(cat "/sys/fs/cgroup$group/memory.max")" == 536870912 && "$(cat "/sys/fs/cgroup$group/memory.swap.max")" == 0 ]] || exit 92
 printf 'FIXTURE_LIMITS_OK\n' 
 mode="$1"
 if [[ "$mode" == exit ]]; then exit 7; fi
@@ -241,7 +241,7 @@ async Task<ServerSnapshot> Status() => observed = await client.SendAsync(new(Ser
 async Task<ServerSnapshot> Start(string scenario, int timeout = 10)
 {
     File.WriteAllText(Path.Combine(root, "scenario"), scenario);
-    var accepted = await client.SendAsync(new(ServerAction.Start, instance.Id, StartTimeoutSeconds: timeout), workspacePaths);
+    var accepted = await client.SendAsync(new(ServerAction.Start, instance.Id, StartTimeoutSeconds: timeout, MemoryAllocationMiB: ServerMemoryPolicy.MinimumAllocationMiB), workspacePaths);
     units.Add("hcsl-server-" + accepted.RunId!.Value.ToString("N") + ".service"); return accepted;
 }
 async Task Stop(ServerSnapshot run)
