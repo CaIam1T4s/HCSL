@@ -28,7 +28,16 @@ if (args is ["--inspect", var inspectPipe])
 var root = Path.Combine(Path.GetTempPath(), "hcsl-bootstrap-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 var oldState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
-if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "state"));
+var oldConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+var oldData = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+var oldSettingsFile = Environment.GetEnvironmentVariable("HCSL_SETTINGS_FILE");
+if (OperatingSystem.IsLinux())
+{
+    Environment.SetEnvironmentVariable("XDG_STATE_HOME", Path.Combine(root, "state"));
+    Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "config"));
+    Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(root, "data"));
+}
+Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", Path.Combine(root, "default-settings", "settings.json"));
 var daemons = new HashSet<int>();
 var workers = new List<Process>();
 var workerResults = new Dictionary<Process, string>();
@@ -244,7 +253,13 @@ finally
         catch (UnauthorizedAccessException) when (attempt < 9) { await Task.Delay(100); }
     }
     if (Directory.Exists(root)) throw new IOException("Bootstrap fixture payload remained locked after daemon shutdown: " + root);
-    if (OperatingSystem.IsLinux()) Environment.SetEnvironmentVariable("XDG_STATE_HOME", oldState);
+    if (OperatingSystem.IsLinux())
+    {
+        Environment.SetEnvironmentVariable("XDG_STATE_HOME", oldState);
+        Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", oldConfig);
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", oldData);
+    }
+    Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", oldSettingsFile);
 }
 Process StartWorker(string name, string payload)
 {

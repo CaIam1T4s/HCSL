@@ -226,12 +226,14 @@ try
     {
         var oldConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
         var oldData = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        var oldSettingsFile = Environment.GetEnvironmentVariable("HCSL_SETTINGS_FILE");
         try
         {
+            Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", null);
             Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "xdg-config"));
             Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(root, "xdg-data"));
             var defaults = LocalPaths.Defaults();
-            Check(defaults.SettingsRoot == Path.Combine(root, "xdg-config", "hcsl"), "XDG config ignored");
+            Check(defaults.SettingsRoot == Path.Combine(root, "xdg-config", "hcsl", ".workspace"), "XDG config/default workspace path mismatch");
             Check(defaults.DataRoot == Path.Combine(root, "xdg-data", "hcsl"), "XDG data ignored");
             Check(defaults.LibraryRoot == Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "HCSL-Library"), "large library follows XDG data");
             Environment.SetEnvironmentVariable("XDG_DATA_HOME", "relative");
@@ -241,6 +243,7 @@ try
         {
             Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", oldConfig);
             Environment.SetEnvironmentVariable("XDG_DATA_HOME", oldData);
+            Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", oldSettingsFile);
         }
     });
     Run("saved workspace paths survive new defaults without rewriting or migration", () =>

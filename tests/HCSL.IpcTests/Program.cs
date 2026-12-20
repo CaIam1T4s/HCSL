@@ -247,12 +247,16 @@ if (timingOnly && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedExce
 var root = Path.Combine(Path.GetTempPath(), "hcsl-ipc-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 var oldConfig = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+var oldData = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+var oldSettingsFile = Environment.GetEnvironmentVariable("HCSL_SETTINGS_FILE");
+Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", null);
 var oldLocalAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
 var oldUserProfile = Environment.GetEnvironmentVariable("USERPROFILE");
-var configuredSettings = Path.Combine(root, "app-config", "hcsl");
+var configuredSettings = Path.Combine(root, "app-config", "hcsl", ".workspace");
 if (OperatingSystem.IsLinux())
 {
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(root, "app-config"));
+    Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(root, "app-data"));
     using var initial = new LocalWorkspaceManager().Acquire(new(configuredSettings, Path.Combine(root, "saved-data"), Path.Combine(root, "saved-library")));
 }
 else if (OperatingSystem.IsWindows())
@@ -543,6 +547,8 @@ finally
     }
     if (OperatingSystem.IsLinux()) foreach (var group in groups) Kill(-group, 9);
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", oldConfig);
+    Environment.SetEnvironmentVariable("XDG_DATA_HOME", oldData);
+    Environment.SetEnvironmentVariable("HCSL_SETTINGS_FILE", oldSettingsFile);
     Environment.SetEnvironmentVariable("LOCALAPPDATA", oldLocalAppData);
     Environment.SetEnvironmentVariable("USERPROFILE", oldUserProfile);
     Directory.Delete(root, recursive: true);
