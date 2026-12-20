@@ -144,8 +144,11 @@ SystemdServerRuntime Service(string root) => new(gateAssembly, (workspace, optio
         : null;
     return Task.FromResult(new ServerLaunch(lease, runtime, "de_dust2", "/bin/bash", [Path.Combine(root, "fake.sh"), scenario, root], [], new DirectAccessProvider()) { Preset = preset });
 }, 128);
-if (args is ["--fixture-daemon", var fixture, var endpoint])
+var fixtureArgumentIndex = Array.IndexOf(args, "--fixture-daemon");
+if (fixtureArgumentIndex >= 0 && args.Length == fixtureArgumentIndex + 3)
 {
+    var fixture = args[fixtureArgumentIndex + 1];
+    var endpoint = args[fixtureArgumentIndex + 2];
     using var stop = new CancellationTokenSource();
     using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, ctx => { ctx.Cancel = true; stop.Cancel(); });
     await using var steam = new SteamCmdOperations(new NoSteam());
@@ -211,7 +214,7 @@ done
 Process StartDaemon()
 {
     var start = new ProcessStartInfo("/usr/bin/dotnet") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-    foreach (var arg in new[] { Assembly.GetExecutingAssembly().Location, "--fixture-daemon", root, pipe }) start.ArgumentList.Add(arg);
+    foreach (var arg in new[] { Assembly.GetExecutingAssembly().Location, "--only", "daemon", "--fixture-daemon", root, pipe }) start.ArgumentList.Add(arg);
     start.Environment["XDG_CONFIG_HOME"] = brokenDefaults;
     var p = Process.Start(start)!; children.Add(p); return p;
 }
