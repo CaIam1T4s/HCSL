@@ -1,0 +1,73 @@
+name: Host AOT compilation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-aot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-and-smoke:
+    name: Host AOT / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            rid: linux-x64
+          - os: windows-2022
+            rid: win-x64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Linux AOT and GUI smoke dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 clang zlib1g-dev
+
+      - name: Publish and smoke-test Host AOT package
+        shell: pwsh
+        run: |
+          ./build/host-package.ps1 -Mode aot -Output artifacts/host-aot -Smoke
+
+      - name: Verify package checksum
+        shell: pwsh
+        run: |
+          $extension = if ($IsWindows) { 'zip' } else { 'tar.gz' }
+          $archive = Get-Item "artifacts/host-aot/*-${{ matrix.rid }}-aot.$extension"
+          $checksum = Get-Item "$($archive.FullName).sha256"
+          $expected = ((Get-Content -LiteralPath $checksum.FullName -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -LiteralPath $archive.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "AOT package checksum mismatch for $($archive.Name)."
+          }
+
+      - name: Upload AOT package
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-aot-${{ matrix.rid }}
+          path: artifacts/host-aot/*
+          if-no-files-found: error
+
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: host-aot-${{ matrix.rid }}-diagnostics
+          path: |
+            ~/.local/share/hcsl/logs/*.log
+            ~/AppData/Local/HCSL/logs/*.log
+          if-no-files-found: ignore
