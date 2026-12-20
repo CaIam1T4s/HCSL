@@ -30,6 +30,9 @@ jobs:
       # Avalonia Headless 在 Linux runner 上需要 fontconfig。
       - name: Install native test dependencies
         run: |
+          # The hosted image may carry a stale Microsoft feed for a future Ubuntu release.
+          # HCSL's test dependencies come from Ubuntu's repositories, so it must not block apt.
+          sudo grep -ril 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libfontconfig1
 

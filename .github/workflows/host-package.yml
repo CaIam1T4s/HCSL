@@ -47,6 +47,8 @@ jobs:
       - name: Install Linux desktop and native build dependencies
         if: runner.os == 'Linux'
         run: |
+          # Ignore a stale Microsoft feed for a future Ubuntu release on the hosted image.
+          sudo grep -ril 'packages.microsoft.com' /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb xauth libx11-6 libice6 libsm6 libfontconfig1 clang zlib1g-dev
       - name: Publish, archive and smoke-test extracted Host
