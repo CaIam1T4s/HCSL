@@ -56,7 +56,7 @@
     <Grid x:Name="InstancesToolbar" ColumnDefinitions="3*,*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space4}">
       <controls:ElevatedSurface Classes="instance-search" HorizontalAlignment="Left" MaxWidth="{arc:ArcDesignTokenResource ContentMaxWidthSM}">
         <arc:SearchField x:Name="Search" Label="搜索实例" IsLabelVisible="False" Placeholder="搜索名称、预设或端口"
-                         TextChanged="SearchChanged" MinWidth="{arc:ArcDesignTokenResource MediaSizeXL}"/>
+                         TextChanged="SearchChanged"/>
       </controls:ElevatedSurface>
       <Grid x:Name="ToolbarSlot" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"
             Width="{arc:ArcDesignTokenResource MediaSizeXL}">

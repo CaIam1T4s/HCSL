@@ -307,10 +307,17 @@ internal static class InstancesPageTests
             Check(refresh.IsFocused && actions.ExpandedItem == refresh && !refresh.IsDisabled && expansionHistory.All(item => ReferenceEquals(item, refresh)),
                 "Refresh must not transiently expand sort or bounce away from the focused refresh action.");
             actions.PropertyChanged -= expansionChanged;
+            daemon.StartFailureCode = "HCSL-DEPLOY-PLUGINS";
+            daemon.StartFailureDetail = "Plugin package fixture failure.";
             Invoke(OpenMenu(first), "启动实例");
-            Check(owner.FindControl<Border>("DialogOverlay")!.IsVisible, "Start must preserve existing confirmation.");
-            DialogButton(owner, "取消"); Wait(() => Rows().All(r => r.CanEdit));
-            Check(shell.StartupInstanceId == second, "A cancelled contextual start must not replace startup selection.");
+            var notifications = owner.FindControl<ToastStack>("InstanceNotifications")!;
+            Wait(() => notifications.GetVisualDescendants().OfType<TextBlock>().Any(text =>
+                text.IsEffectivelyVisible && text.Text?.Contains("HCSL-DEPLOY-PLUGINS") == true));
+            var capturedStart = daemon.LastStartCommand;
+            Check(capturedStart is { Action: ServerAction.Start, InstanceId: var startedId } && startedId == first &&
+                  shell.StartupInstanceId == second && !WindowModalLayer.GetIsOpen(owner),
+                "Contextual start must submit the captured row while preserving explicit startup selection, without a confirmation modal.");
+            daemon.StartFailureCode = null;
             Invoke(OpenMenu(first), "重命名实例");
             var inputs = owner.FindControl<ContentControl>("DialogContent")!.GetVisualDescendants().OfType<Input>().ToArray();
             Check(inputs.Length == 1, "Rename must only show name."); inputs[0].Text = "Alpha renamed";
