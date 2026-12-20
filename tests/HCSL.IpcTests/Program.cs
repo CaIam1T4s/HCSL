@@ -422,7 +422,7 @@ try
         using var state = JsonDocument.Parse(File.ReadAllText(Path.Combine(options.Workspace.LibraryRoot, ".hcsl", "cs2-install.json")));
         Check(state.RootElement.GetProperty("Status").GetString() == "Incomplete", "cancelled install became ready");
     });
-    if (OperatingSystem.IsLinux()) await Run("saved defaults are advertised and broken preferences cannot block task cancellation", async () =>
+    if (OperatingSystem.IsLinux()) await Run("daemon keeps its startup workspace snapshot when preferences change on disk", async () =>
     {
         var hello = await Send(RequestKind.Hello);
         Check(hello.Defaults!.LibraryRoot == Path.Combine(root, "saved-library"), "daemon ignored saved library");
@@ -434,7 +434,9 @@ try
         try
         {
             File.WriteAllText(path, "{broken");
-            Check((await Send(RequestKind.Hello)).Code == "HCSL-FORMAT", "broken preferences not reported");
+            var helloAfterEdit = await Send(RequestKind.Hello);
+            Check(helloAfterEdit.Success && helloAfterEdit.Defaults?.LibraryRoot == Path.Combine(root, "saved-library"),
+                "running daemon must keep advertising its startup workspace snapshot after preferences are edited on disk");
             Check((await Send(RequestKind.Status)).Snapshot!.Running, "preferences broke task status");
             await CancelAndFinish(start.Snapshot!.Id!.Value);
         }
