@@ -38,8 +38,15 @@ public sealed class LocalPresetMapPoolStore : IPresetMapPoolStore
     {
         Safe(root);
         var directory = LocalInstanceStore.ResolveInstanceDirectory(root, c.InstanceId); Safe(directory);
-        // Reject a replaced presets directory before metadata enumeration can turn a managed link into a generic IO error.
-        LocalPaths.RejectLink(Path.Combine(directory, "presets"));
+        // Reject a replaced presets directory or preset child before metadata enumeration can turn a managed link into a generic IO error.
+        var presets = Path.Combine(directory, "presets");
+        LocalPaths.RejectLink(presets);
+        try
+        {
+            foreach (var preset in Directory.EnumerateDirectories(presets)) LocalPaths.RejectLink(preset);
+        }
+        catch (WorkspaceException error) when (error.Code == "HCSL-PATH")
+        { throw new InstanceException("HCSL-INSTANCE-PATH", error.Message); }
         var entry = LocalInstanceStore.Load(directory, c.InstanceId);
         if (entry.Definition is null || entry.Presets.All(p => p.Id != c.PresetId))
             throw new InstanceException("HCSL-MAPPOOL-PRESET", "Instance or preset missing; refresh catalog.");
