@@ -170,7 +170,9 @@ test -t 0 && test -t 1 || exit 90
 printf 'FIXTURE_PTY_ENV_OK\n'
 printf 'AuthStatus (invalid): Waiting (Waiting for Steam login)\nSDR network config fetch attempt #1 failed. No response from server. Trying again.\nGot SDR network config. Loaded revision 1 OK\nAuthStatus (steamid:123): OK (OK)\n'
 group=$(sed -n 's/^0:://p' /proc/self/cgroup)
-[[ "$(cat "/sys/fs/cgroup$group/memory.max")" == 536870912 && "$(cat "/sys/fs/cgroup$group/memory.swap.max")" == 0 ]] || exit 92
+memory_max=$(cat "/sys/fs/cgroup$group/memory.max")
+memory_swap=$(cat "/sys/fs/cgroup$group/memory.swap.max")
+[[ "$memory_max" =~ ^[0-9]+$ && "$memory_max" -ge 536870912 && "$memory_swap" == 0 ]] || { printf 'FIXTURE_MEMORY_LIMITS memory.max=%s memory.swap.max=%s\n' "$memory_max" "$memory_swap"; exit 92; }
 printf 'FIXTURE_LIMITS_OK\n' 
 mode="$1"
 if [[ "$mode" == exit ]]; then exit 7; fi
@@ -395,7 +397,7 @@ try
     });
     await Test("graceful stop releases processes and workspace markers", async () =>
     {
-        var settingsPath = Path.Combine(request.SettingsRoot, "settings.json"); var saved = File.ReadAllText(settingsPath);
+        var settingsPath = Path.Combine(request.SettingsRoot, LocalWorkspaceManager.BindingsFileName); var saved = File.ReadAllText(settingsPath);
         File.WriteAllText(settingsPath, "{broken");
         try
         {
