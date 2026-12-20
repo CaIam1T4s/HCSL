@@ -510,6 +510,7 @@ if (only is null or "sidebar")
         Check(sidebar.SelectedKey == page.Id && sidebar.SelectedItem?.Key == page.Id,
             "Programmatic navigation must update the Arc sidebar selection.");
     }
+    shell.NavigateCommand.Execute("home"); Layout();
     var homeLabel = sidebar.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "首页");
     var clickPoint = homeLabel.TranslatePoint(new Point(homeLabel.Bounds.Width / 2, homeLabel.Bounds.Height / 2), owner)!.Value;
     owner.MouseDown(clickPoint, Avalonia.Input.MouseButton.Left);
@@ -1498,14 +1499,14 @@ if (only is null or "errors")
     // A failed start must show the daemon's code plus the documented next step.
     daemon.StartFailureCode = "HCSL-DEPLOY-PLUGINS";
     daemon.StartFailureDetail = "Plugin packages may not write preset CFG, logs or recordings.";
-    // The scope no longer owns 启动: the launch entry is the sidebar's 启动服务器 row.
-    ((MainWindow)owner).InvokeInstanceScopeAction("start");
-    WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, "取消")));
-    Click(owner, "启动");
-    WaitUntil(() => owner.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("HCSL-DEPLOY-PLUGINS") == true));
-    Check(owner.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("hcsl doctor") == true),
-        "Deployment failure dialog must include the actionable hint.");
+    // Ordinary startup submits directly; only a first client-backed launch has a separate limitations notice.
     var notifications = owner.FindControl<ToastStack>("InstanceNotifications")!;
+    ((MainWindow)owner).InvokeInstanceScopeAction("start");
+    WaitUntil(() => notifications.GetVisualDescendants().OfType<TextBlock>().Any(t =>
+        t.IsEffectivelyVisible && t.Text?.Contains("HCSL-DEPLOY-PLUGINS") == true));
+    Check(notifications.GetVisualDescendants().OfType<TextBlock>().Any(t =>
+            t.IsEffectivelyVisible && t.Text?.Contains("hcsl doctor") == true),
+        "Deployment failure toast must include the actionable hint.");
     Check(notifications.VisibleToasts > 0 && !WindowModalLayer.GetIsOpen(owner), "Start failure must use ToastStack, not a modal");
     var shell = (ShellViewModel)owner.DataContext!;
     foreach (var (code, path) in new[]
@@ -1519,8 +1520,6 @@ if (only is null or "errors")
         PumpUntil(server.RefreshAsync()); Layout();
         shell.NavigateCommand.Execute("instance"); Layout();
         ((MainWindow)owner).InvokeInstanceScopeAction("start");
-        WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Any(b => b.IsEffectivelyVisible && Equals(b.Content, "启动")));
-        Click(owner, "启动");
         WaitUntil(() => notifications.GetVisualDescendants().OfType<TextBlock>()
             .Any(t => t.IsEffectivelyVisible && t.Text?.Contains(path, StringComparison.Ordinal) == true));
         Check(!WindowModalLayer.GetIsOpen(owner) && shell.SelectedPage.Id == "instance",
