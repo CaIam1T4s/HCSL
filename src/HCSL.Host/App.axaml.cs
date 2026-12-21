@@ -56,19 +56,19 @@ public partial class App : Avalonia.Application
                 new HCSL.Infrastructure.Steam.SteamPersonaLookup());
             desktop.Exit += (_, _) =>
             {
-                SmokeTrace("desktop exit");
+                if (smoke is not null) SmokeTrace("desktop exit");
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
-                SmokeTrace("disposing servers");
+                if (smoke is not null) SmokeTrace("disposing servers");
                 servers.Dispose();
-                SmokeTrace("disposing steam controller");
+                if (smoke is not null) SmokeTrace("disposing steam controller");
                 steamCmd.Dispose();
-                SmokeTrace("disposing baseline");
+                if (smoke is not null) SmokeTrace("disposing baseline");
                 baseline.Dispose();
                 // Package smoke owns a private extracted daemon; host-package.ps1 stops that daemon after the
                 // process exits. Avoid synchronously asking the daemon to shut down from its own polling setup.
                 // The private daemon still holds the package-smoke workspace lock during Exit. The packaging
                 // script removes that temporary workspace after it terminates the daemon.
-                SmokeTrace("exit cleanup complete");
+                if (smoke is not null) SmokeTrace("exit cleanup complete");
             };
             var shell = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline)
             {

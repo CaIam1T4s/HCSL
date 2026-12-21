@@ -67,8 +67,9 @@ public partial class MainWindow : ArcWindow
         MainSidebar.SizeChanged += (_, _) => UpdateChrome();
         DataContextChanged += (_, _) => SetChromeModel(DataContext as ShellViewModel);
         SettingsPageView.ActiveSectionChanged += key => SettingsSidebar.SelectedKey = key;
+        ScopeTitleTransition.TransitionCompleted += ScopeTitleTransitionCompleted;
         SettingsPageView.RefreshNavigation();
-        Closed += (_, _) => { windowClosed = true; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ReleaseBackground(); };
+        Closed += (_, _) => { windowClosed = true; ScopeTitleTransition.TransitionCompleted -= ScopeTitleTransitionCompleted; shellChrome = null; SetChromeModel(null); prompt?.TrySetResult(-1); ReleaseBackground(); };
         Closing += OnClosing;
         KeyDown += (_, e) =>
         {

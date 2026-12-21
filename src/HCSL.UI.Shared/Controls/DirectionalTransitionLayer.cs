@@ -36,6 +36,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
     }
 
     public Control? ActiveControl => active;
+    public event Action? TransitionCompleted;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -100,10 +101,10 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
     private static TimeSpan DurationFor(DirectionalTransitionStyle nextStyle) => nextStyle switch
     {
-        DirectionalTransitionStyle.Fade => TimeSpan.FromMilliseconds(140),
-        DirectionalTransitionStyle.FadeRise => TimeSpan.FromMilliseconds(190),
-        DirectionalTransitionStyle.TitleForward or DirectionalTransitionStyle.TitleBackward => TimeSpan.FromMilliseconds(180),
-        _ => TimeSpan.FromMilliseconds(220)
+        DirectionalTransitionStyle.Fade => TimeSpan.FromMilliseconds(90),
+        DirectionalTransitionStyle.FadeRise => TimeSpan.FromMilliseconds(120),
+        DirectionalTransitionStyle.TitleForward or DirectionalTransitionStyle.TitleBackward => TimeSpan.FromMilliseconds(120),
+        _ => TimeSpan.FromMilliseconds(140)
     };
 
     private void ApplyProgress(double value)
@@ -151,6 +152,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
         active = next;
         outgoing = null;
         incoming = null;
+        TransitionCompleted?.Invoke();
     }
 
     private static void Hide(Control child)

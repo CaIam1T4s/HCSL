@@ -62,7 +62,7 @@ public partial class InstanceAdminsPage : UserControl
         DataContextChanged += (_, _) => Subscribe();
         AttachedToVisualTree += (_, _) => Subscribe();
         DetachedFromVisualTree += (_, _) => Unsubscribe();
-        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible && !loaded) _ = LoadAsync(); };
+        PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsEffectivelyVisible && !loaded) _ = LoadAsync(); };
         Filters.PropertyChanged += (_, e) =>
         {
             if (e.Property.Name != nameof(FilterToolbar.SearchText)) return;
@@ -76,7 +76,7 @@ public partial class InstanceAdminsPage : UserControl
         Unsubscribe();
         subscribed = Model;
         if (subscribed is not null) subscribed.PropertyChanged += Changed;
-        if (IsVisible) _ = LoadAsync();
+        if (IsEffectivelyVisible) _ = LoadAsync();
     }
 
     private void Unsubscribe()
@@ -94,7 +94,7 @@ public partial class InstanceAdminsPage : UserControl
 
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
-        if (!IsVisible) return;
+        if (!IsEffectivelyVisible) return;
         Update();
         // The list only depends on which instance/preset is selected. Every other notification (Busy, server state,
         // log growth) must not start another read, or the page reloads itself forever.
@@ -135,7 +135,7 @@ public partial class InstanceAdminsPage : UserControl
     private async Task LoadAsync()
     {
         if (loading) { reloadAfterLoad = true; return; }
-        if (Model is not { } m || m.Selected?.Entry.Definition is not { } definition || !m.Server.Connected || operating) return;
+        if (!IsEffectivelyVisible || Model is not { } m || m.Selected?.Entry.Definition is not { } definition || !m.Server.Connected || operating) return;
         if (ScopedPreset(definition) is not { } preset) return;
         loading = true;
         loaded = true;
@@ -149,7 +149,12 @@ public partial class InstanceAdminsPage : UserControl
             RenderGroups();
             _ = ResolveNamesAsync(m, result.Snapshot);
         }
-        catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
+        catch (IOException error)
+        {
+            loaded = false;
+            if (!error.Message.Contains("HCSL-ADMIN-SOURCE", StringComparison.Ordinal))
+                Error("读取管理员失败", error.Message);
+        }
         finally
         {
             loading = false;
