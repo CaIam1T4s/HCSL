@@ -195,6 +195,10 @@
     <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource TypeXS}"/>
     <Setter Property="Margin" Value="12,18,0,8"/>
   </Style>
+  <Style Selector="TextBlock.scope-title">
+    <Setter Property="FontSize" Value="{arc:TitleBarTokenResource TitleFontSize}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
   <Style Selector="TextBlock.heading">
     <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource Type2XL}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>

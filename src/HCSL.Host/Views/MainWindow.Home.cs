@@ -1,10 +1,12 @@
 using System.ComponentModel;
+using Avalonia.Controls;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using HCSL.Core;
 using HCSL.Frontend;
 using HCSL.Host.Services;
 using HCSL.Host.ViewModels;
+using HCSL.UI.Shared.Controls;
 using TKCode.Arc;
 using TKCode.Arc.Icons.Lucide;
 
@@ -15,6 +17,10 @@ public partial class MainWindow
     private HostServerController? shellServers;
     private ShellViewModel? shellModel;
     private bool themeTransitionInProgress;
+    private bool transitionUpdatePosted;
+    private bool reversePageTransition;
+    private string? lastSidebarKind;
+    private TextBlock? activeScopeTitle;
     private string BaseTitle = "";
     private (string Text, BadgeTone Tone, LucideIconKind Icon)? badgeState;
 
@@ -40,6 +46,7 @@ public partial class MainWindow
                 shellServers.Server.ConnectionNotice += ServerConnectionNotice;
             }
             UpdateShellStatus();
+            QueueShellTransition(initial: true);
         };
         ActualThemeVariantChanged += (_, _) => UpdateThemeText();
         Closed += (_, _) =>
@@ -83,12 +90,14 @@ public partial class MainWindow
 
     private void PresetSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
+        reversePageTransition = false;
         if (e.Item.Key is { } key && DataContext is ShellViewModel shell)
             shell.SelectPresetSection(key);
     }
 
     private void InstanceSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
+        reversePageTransition = false;
         if (e.Item.Key is not { } key) return;
         InvokeInstanceScopeAction(key);
         // The 运行 rows are actions rather than pages: keep the selection block on the current section.
@@ -99,6 +108,7 @@ public partial class MainWindow
     /// <summary>The same arrow walks the scope stack: preset → instance → the page the scope was opened from.</summary>
     private void LeaveInstanceScope(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        reversePageTransition = true;
         if (DataContext is not ShellViewModel shell) return;
         if (shell.IsSettings) { shell.ExitSettings(); return; }
         if (shell.IsInstances) { shell.NavigateCommand.Execute("home"); return; }
@@ -152,13 +162,62 @@ public partial class MainWindow
     /// <summary>Entering or leaving a scope changes the window title, not the server state.</summary>
     private void ShellPageChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ShellViewModel.IsInstance) or nameof(ShellViewModel.IsPresetScope)
-            or nameof(ShellViewModel.IsSettings) or nameof(ShellViewModel.ManagedPresetName))
-            Dispatcher.UIThread.Post(() =>
-            {
-                UpdateShellStatus();
-                if (shellModel?.IsSettings == true) SettingsPageView.RefreshNavigation();
-            });
+        if (e.PropertyName is not (nameof(ShellViewModel.SelectedPage) or nameof(ShellViewModel.IsHome) or
+            nameof(ShellViewModel.IsInstance) or nameof(ShellViewModel.IsInstances) or nameof(ShellViewModel.IsDownloads) or
+            nameof(ShellViewModel.IsSettings) or nameof(ShellViewModel.IsInstanceScopeVisible) or nameof(ShellViewModel.IsPresetScope) or
+            nameof(ShellViewModel.IsPresetOverview) or nameof(ShellViewModel.IsPresetCfg) or nameof(ShellViewModel.IsPresetContent) or
+            nameof(ShellViewModel.IsPresetFrameworkCatalog) or nameof(ShellViewModel.IsPresetPlugins) or nameof(ShellViewModel.IsPresetAdmins) or
+            nameof(ShellViewModel.IsInstanceOverview) or nameof(ShellViewModel.IsInstancePresets) or nameof(ShellViewModel.IsInstancePools) or
+            nameof(ShellViewModel.ManagedPresetName) or nameof(ShellViewModel.SelectedInstanceSection) or nameof(ShellViewModel.SelectedPresetSection))) return;
+        QueueShellTransition();
+    }
+
+    private void QueueShellTransition(bool initial = false)
+    {
+        if (transitionUpdatePosted) return;
+        transitionUpdatePosted = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            transitionUpdatePosted = false;
+            UpdateShellStatus();
+            ApplyShellTransition(initial);
+            if (shellModel?.IsSettings == true) SettingsPageView.RefreshNavigation();
+            reversePageTransition = false;
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void ApplyShellTransition(bool initial)
+    {
+        if (shellModel is not { } shell) return;
+        var sidebarKind = shell.IsSettings ? "settings" : shell.IsPresetScope ? "preset" :
+            shell.IsInstanceScopeVisible ? "instance" : shell.IsInstances ? "library" : "main";
+        var sidebarChanged = lastSidebarKind is not null && lastSidebarKind != sidebarKind;
+        var sidebar = sidebarKind switch
+        {
+            "settings" => SettingsSidebar as Control,
+            "preset" => PresetSidebar,
+            "instance" => InstanceSidebarHost,
+            "library" => LibrarySidebar,
+            _ => MainSidebar
+        };
+        Control outer = shell.IsHome ? HomeLaunchPage : MainWorkspace;
+        Control pageHost = shell.IsPresetScope ? PresetScopeHost : shell.IsInstanceScopeVisible ? InstanceScopeHost :
+            shell.IsSettings ? SettingsPageView : shell.IsDownloads ? Downloads : shell.IsInstances ? DefaultInstancesPage : HomeLaunchPage;
+        var enteringNewHost = PageTransitionLayer.ActiveControl != pageHost;
+
+        SidebarTransitionLayer.Show(sidebar, sidebarChanged ? DirectionalTransitionStyle.SlideFromLeft : DirectionalTransitionStyle.Fade,
+            !initial && sidebarChanged);
+        WorkspaceTransitionLayer.Show(outer, sidebarChanged ? DirectionalTransitionStyle.SlideFromRight : DirectionalTransitionStyle.FadeRise, !initial);
+        if (!shell.IsHome)
+            PageTransitionLayer.Show(pageHost, sidebarChanged ? DirectionalTransitionStyle.SlideFromRight : DirectionalTransitionStyle.FadeRise,
+                !initial && enteringNewHost);
+        if (shell.IsInstanceScopeVisible)
+            InstancePageTransitionLayer.Show(shell.IsInstanceOverview ? InstanceOverview : shell.IsInstancePresets ? InstancePresets : InstanceMapPools,
+                DirectionalTransitionStyle.FadeRise, !initial && !enteringNewHost);
+        if (shell.IsPresetScope)
+            PresetPageTransitionLayer.Show(shell.IsPresetOverview ? PresetOverview : shell.IsPresetCfg ? PresetCfg : shell.IsPresetContent ? PresetContent : shell.IsPresetPlugins ? PresetPlugins : PresetAdmins,
+                DirectionalTransitionStyle.FadeRise, !initial && !enteringNewHost);
+        lastSidebarKind = sidebarKind;
     }
 
     /// <summary>Link state changes are transient results, so they use the 3-second toast stack.</summary>
@@ -183,10 +242,10 @@ public partial class MainWindow
         var titleScope = inScope || browsingLibraries || settingsScope;
         UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
         ScopeBackButton.IsVisible = titleScope;
-        ScopeTitleText.IsVisible = titleScope;
-        ScopeTitleText.Text = settingsScope ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
+        var scopeTitle = settingsScope ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
             : shell?.IsPresetScope == true ? $"预设管理 · {scopedName} / {shell.ManagedPresetName}"
             : $"实例管理 · {scopedName}";
+        UpdateScopeTitle(titleScope, scopeTitle, reversePageTransition);
         if (ShellTitleBar.Title != (titleScope ? "" : BaseTitle)) ShellTitleBar.Title = titleScope ? "" : BaseTitle;
         var hideIcon = titleScope;
         if (hideIcon != (ShellTitleBar.Icon is null))
@@ -198,6 +257,26 @@ public partial class MainWindow
         ServerStatusBadge.Icon = server?.Reconnecting == true
             ? new MorphLoader { Size = 12, Variant = MorphLoaderVariant.Bars, Status = MorphLoaderStatus.Loading, IsDecorative = true }
             : new LucideIcon { Kind = next.Item3 };
+    }
+
+    private void UpdateScopeTitle(bool visible, string text, bool reverse)
+    {
+        var wasVisible = ScopeTitleTransition.IsVisible;
+        ScopeTitleTransition.IsVisible = visible;
+        if (!visible) return;
+        var current = activeScopeTitle?.Text ?? ScopeTitleText.Text;
+        if (string.Equals(current, text, StringComparison.Ordinal) && ScopeTitleTransition.ActiveControl is not null) return;
+        if (activeScopeTitle is null)
+        {
+            ScopeTitleText.Text = text;
+            ScopeTitleTransition.Show(ScopeTitleText, DirectionalTransitionStyle.Fade, animate: false);
+            activeScopeTitle = ScopeTitleText;
+            return;
+        }
+        var next = new TextBlock { Text = text, Classes = { "scope-title" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        ScopeTitleTransition.Children.Add(next);
+        ScopeTitleTransition.Show(next, reverse ? DirectionalTransitionStyle.TitleBackward : DirectionalTransitionStyle.TitleForward, wasVisible);
+        activeScopeTitle = next;
     }
 
     private void UpdateThemeText() => SidebarThemeSwitcher.Text = ActualThemeVariant == ThemeVariant.Dark

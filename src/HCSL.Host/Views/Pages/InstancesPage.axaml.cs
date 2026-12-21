@@ -32,6 +32,9 @@ public partial class InstancesPage : UserControl
     private readonly HashSet<Guid> exitingRows = [];
     private readonly HashSet<Guid> finishedExits = [];
     private readonly AnimatedItemReorder reorder;
+    // The list update must happen between the fade-out and fade-in; a theme transition cannot coordinate that data boundary.
+    private readonly MotionTimeline libraryContentTimeline;
+    private int libraryTransitionPhase;
     private InstanceDefinition? pendingDelete;
     private Guid? propertiesId;
     private GlassMenu? rowMenu, sortMenu;
@@ -43,6 +46,19 @@ public partial class InstancesPage : UserControl
     {
         InitializeComponent();
         reorder = new AnimatedItemReorder(InstanceChoices);
+        libraryContentTimeline = new MotionTimeline(this);
+        libraryContentTimeline.Changed += value => LoadingRegion.Opacity = value;
+        libraryContentTimeline.Completed += () =>
+        {
+            if (libraryTransitionPhase == 1)
+            {
+                Update();
+                libraryTransitionPhase = 2;
+                libraryContentTimeline.Start(TimeSpan.FromMilliseconds(160), 1);
+            }
+            else libraryTransitionPhase = 0;
+        };
+        libraryContentTimeline.Jump(1);
         InstanceChoices.ItemsSource = visibleRows;
         RefreshButton.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
         CreateButton.Icon = Lucide.Geometry(LucideIconKind.Plus);
@@ -106,7 +122,19 @@ public partial class InstancesPage : UserControl
     internal void SetLibraryEntries(InstanceEntry[]? entries)
     {
         externalInstances = entries?.Select(entry => new HostInstanceItem(entry)).ToArray();
-        Update();
+        _ = RefreshLibraryContentAsync();
+    }
+
+    private Task RefreshLibraryContentAsync()
+    {
+        if (VisualRoot is null || ArcMotion.GetEffectiveLevel(this) == ArcMotionLevel.Off)
+        {
+            Update();
+            return Task.CompletedTask;
+        }
+        libraryTransitionPhase = 1;
+        libraryContentTimeline.Start(TimeSpan.FromMilliseconds(100), 0);
+        return Task.CompletedTask;
     }
 
     private void Update()

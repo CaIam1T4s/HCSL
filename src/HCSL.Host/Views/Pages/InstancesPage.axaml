@@ -5,7 +5,7 @@
              xmlns:vm="using:HCSL.Host.ViewModels"
              xmlns:ui="using:HCSL.UI.Shared.Services"
              xmlns:controls="using:HCSL.UI.Shared.Controls"
-             x:Class="HCSL.Host.Views.Pages.InstancesPage" x:DataType="vm:ShellViewModel" Classes="instance-list-page">
+             x:Class="HCSL.Host.Views.Pages.InstancesPage" x:DataType="vm:ShellViewModel" Classes="instance-list-page" arc:ArcMotion.Tracks="True">
   <UserControl.Styles>
     <!-- Surface-only transparency: glass menus/cards and foreground content keep their native material/opacity. -->
     <Style Selector=".instance-list-page arc|Button, .instance-list-page arc|FieldIconButton, .instance-list-page arc|ExpandingButtonGroupItem, .instance-list-page arc|HoldToConfirm">
