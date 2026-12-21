@@ -54,7 +54,7 @@ public partial class InstancesPage : UserControl
             {
                 Update();
                 libraryTransitionPhase = 2;
-                libraryContentTimeline.Start(TimeSpan.FromMilliseconds(160), 1);
+                libraryContentTimeline.Start(TimeSpan.FromMilliseconds(160), 0);
             }
             else libraryTransitionPhase = 0;
         };

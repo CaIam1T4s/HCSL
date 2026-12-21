@@ -95,7 +95,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
             return;
         }
 
-        progress.Start(DurationFor(nextStyle), 1);
+        progress.Start(DurationFor(nextStyle), 0);
     }
 
     private static TimeSpan DurationFor(DirectionalTransitionStyle nextStyle) => nextStyle switch
