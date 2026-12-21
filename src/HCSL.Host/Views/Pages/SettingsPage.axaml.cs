@@ -18,6 +18,7 @@ public partial class SettingsPage : UserControl
     private readonly (string Key, Control Heading)[] sections;
 
     private (string Key, double Offset)? navigationTarget;
+    private string? pendingSectionKey;
     private readonly MotionValue<double> sectionScrollMotion;
     private double? animatedScrollOffset;
     public string ActiveSection { get; private set; } = "appearance";
@@ -35,7 +36,11 @@ public partial class SettingsPage : UserControl
             if (e.Property != Avalonia.Controls.Primitives.RangeBase.ValueProperty || syncingPreviewScroll) return;
             LogFontPreviewScroll.Offset = new Vector(LogFontPreviewScrollBar.Value, LogFontPreviewScroll.Offset.Y);
         };
-        SettingsContent.LayoutUpdated += (_, _) => HideSliderBubbles();
+        SettingsContent.LayoutUpdated += (_, _) =>
+        {
+            HideSliderBubbles();
+            if (pendingSectionKey is { } key) TryShowSection(key);
+        };
         LogFontSelector.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
             if (e.GetPosition(LogFontSelector).X >= LogFontSelector.Bounds.Width - 36)
@@ -322,12 +327,22 @@ public partial class SettingsPage : UserControl
 
     public void ShowSection(string key)
     {
+        if (sections.All(section => section.Key != key)) return;
+        pendingSectionKey = key;
+        Dispatcher.UIThread.Post(() => TryShowSection(key), DispatcherPriority.Loaded);
+    }
+
+    private void TryShowSection(string key)
+    {
+        if (pendingSectionKey != key) return;
         var section = sections.FirstOrDefault(section => section.Key == key);
-        if (section.Heading is not { } heading || heading.TranslatePoint(default, SettingsContent) is not { } position) return;
+        if (section.Heading is not { } heading || heading.TranslatePoint(default, SettingsContent) is not { } position)
+            return;
+        pendingSectionKey = null;
         var offset = Math.Min(position.Y, Math.Max(0, SettingsScrollViewer.Extent.Height - SettingsScrollViewer.Viewport.Height));
         navigationTarget = (section.Key, offset);
         SetActiveSection(section.Key);
-        _ = sectionScrollMotion.AnimateTo(offset, MotionSpec.Spring(ArcSpring.Morph));
+        _ = sectionScrollMotion.AnimateTo(offset, MotionSpec.Spring(ArcSpring.Quick));
     }
 
     public void ShowDownloadSettings() => ShowSection("downloads");

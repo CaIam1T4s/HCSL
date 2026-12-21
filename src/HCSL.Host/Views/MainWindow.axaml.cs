@@ -222,7 +222,11 @@ public partial class MainWindow : ArcWindow
 
     private void SettingsSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
-        if (e.Item.Key is { } key) SettingsPageView.ShowSection(key);
+        if (e.Item.Key is { } key)
+        {
+            SettingsSidebar.SelectedKey = key;
+            SettingsPageView.ShowSection(key);
+        }
     }
 
     internal Task OpenFrameworkDownloadsAsync(string frameworkId, Guid instanceId, Guid presetId, string? presetVersion)
