@@ -164,7 +164,9 @@
       <TextBlock Text="服务器会在后台继续运行" TextWrapping="Wrap"/>
       <arc:Dialog.Actions>
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
-          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <arc:Checkbox.RenderTransform><TranslateTransform X="-28"/></arc:Checkbox.RenderTransform>
+          </arc:Checkbox>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}" Classes="dialog-actions">
             <arc:Button Content="直接退出" Variant="Secondary" Size="Small" arc:Dialog.Result="direct"/>
             <arc:Button Content="停服并退出" Variant="Primary" Size="Small" Classes="dialog-primary" arc:Dialog.Result="stop"/>
