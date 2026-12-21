@@ -539,7 +539,7 @@ public partial class MainWindow : ArcWindow
             var server = model.Servers.Server;
             if (server.Snapshot?.State == ServerState.RecoveryRequired)
             {
-                var exit = await ChooseAsync("退出服主管理界面",
+                var exit = await ChooseAsync("退出服务端管理",
                     "上次启动未能确认清理完成，需要恢复检查。这不表示服务器仍在运行。退出界面不会尝试停服或清除恢复状态。",
                     "退出界面", "取消");
                 if (exit == 0) { allowExit = true; Close(); }
@@ -576,7 +576,9 @@ public partial class MainWindow : ArcWindow
         PromptVisibilityChanged?.Invoke(true);
         try
         {
-            var result = await ExitDialog.ShowAsync(this) as string;
+            var shown = ExitDialog.ShowAsync(this);
+            ExitDialog.Surface?.Classes.Add("exit-dialog");
+            var result = await shown as string;
             if (result is "direct" or "stop" && ExitDontAskAgain.IsChecked == true && UserSettings is { } settings)
                 settings.Update(current => current with { ExitPromptAction = result });
             return result;

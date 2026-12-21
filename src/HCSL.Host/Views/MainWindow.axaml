@@ -1,4 +1,4 @@
-<arc:ArcWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:pages="using:HCSL.Host.Views.Pages" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.MainWindow" x:Name="ShellWindowRoot" x:DataType="vm:ShellViewModel" Classes="wallpaper-shell" Classes.workspace-mode="{Binding !IsHome}" controls:WindowModalLayer.IsOpen="{Binding #DialogOverlay.IsVisible}" controls:WindowBackdrop.Strength="{Binding BackgroundOpacity}" WindowDecorations="None" Title="HCSL · 服主管理端" Width="900" Height="600" MinWidth="900" MinHeight="600" Background="{DynamicResource ShellBackground}">
+<arc:ArcWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:pages="using:HCSL.Host.Views.Pages" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.MainWindow" x:Name="ShellWindowRoot" x:DataType="vm:ShellViewModel" Classes="wallpaper-shell" Classes.workspace-mode="{Binding !IsHome}" controls:WindowModalLayer.IsOpen="{Binding #DialogOverlay.IsVisible}" controls:WindowBackdrop.Strength="{Binding BackgroundOpacity}" WindowDecorations="None" Title="HCSL · 服务端管理" Width="900" Height="600" MinWidth="900" MinHeight="600" Background="{DynamicResource ShellBackground}">
   <arc:ArcWindow.TitleBar>
     <arc:TitleBar x:Name="ShellTitleBar" Height="44" CaptionButtons="Auto" Background="Transparent">
       <arc:TitleBar.LeftContent>
@@ -160,12 +160,15 @@
       </Border>
       </arc:PresenceHost>
     </Border>
-    <arc:Dialog x:Name="ExitDialog" Title="退出服主管理界面" Description="服务器会在后台继续运行" Size="Small" CloseButtonName="取消退出">
+    <arc:Dialog x:Name="ExitDialog" Title="退出服务端管理" Size="Small" CloseButtonName="取消退出">
+      <TextBlock Text="服务器会在后台继续运行" TextWrapping="Wrap"/>
       <arc:Dialog.Actions>
-        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
-          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" VerticalAlignment="Center"/>
-          <arc:Button Grid.Column="1" Content="直接退出" Variant="Secondary" Size="Small" arc:Dialog.Result="direct"/>
-          <arc:Button Grid.Column="2" Content="停服并退出" Variant="Primary" Size="Small" arc:Dialog.Result="stop"/>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}" Classes="dialog-actions">
+            <arc:Button Content="直接退出" Variant="Secondary" Size="Small" arc:Dialog.Result="direct"/>
+            <arc:Button Content="停服并退出" Variant="Primary" Size="Small" Classes="dialog-primary" arc:Dialog.Result="stop"/>
+          </StackPanel>
         </Grid>
       </arc:Dialog.Actions>
     </arc:Dialog>
