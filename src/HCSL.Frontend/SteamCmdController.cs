@@ -81,6 +81,7 @@ public sealed class SteamCmdController(IDaemonClient client, Action<Action> disp
     public bool CanEdit => requestInFlight == 0 && !Running;
     public bool CanStart => connected && CanEdit;
     public bool CanCancel => connected && Running && requestInFlight == 0;
+    public bool NeedsRecovery => snapshot?.Stage == ProbeStage.RecoveryRequired;
     public bool CanSubmit => connected && Running && snapshot?.Challenge is not null && requestInFlight == 0;
     public bool NeedsInput => connected && snapshot?.Challenge is not null;
     public bool ShowProgress => connected && Running;

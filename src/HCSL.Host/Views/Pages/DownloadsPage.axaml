@@ -64,10 +64,9 @@
         <arc:ExpandingButtonGroup x:Name="ToolbarActions" Classes="launch-actions downloads-actions" Label="下载中心操作" HorizontalAlignment="Stretch" ClipToBounds="False">
           <arc:ExpandingButtonGroupItem x:Name="RefreshButton" Label="刷新" Click="RefreshResources"/>
           <arc:ExpandingButtonGroupItem x:Name="SettingsButton" Label="下载设置" Click="OpenSettings"/>
-          <arc:ExpandingButtonGroupItem x:Name="RecoverDownloadButton" Label="检查并恢复" Click="RecoverDownload"
-                                        IsDisabled="{Binding !SteamCmd.CanStart}" arc:Tooltip.Tip="恢复中断的下载任务"/>
-          <arc:ExpandingButtonGroupItem x:Name="RebuildBaselineButton" Label="校验并重建" Click="RebuildBaseline"
-                                        IsDisabled="{Binding !Baseline.CanRefresh}" arc:Tooltip.Tip="重新校验服务端文件"/>
+          <arc:ExpandingButtonGroupItem x:Name="RecoverDownloadButton" Label="清理中断任务" Click="RecoverDownload"
+                                        IsVisible="{Binding SteamCmd.NeedsRecovery}" IsDisabled="{Binding !SteamCmd.CanStart}"
+                                        arc:Tooltip.Tip="清理 SteamCMD 上次异常退出留下的恢复记录"/>
         </arc:ExpandingButtonGroup>
       </Grid>
     </Grid>
@@ -91,15 +90,6 @@
       </controls:ElevatedSurface>
       <TextBlock Text="框架" Classes="section"/>
       <StackPanel x:Name="FrameworkRows" Spacing="8"/>
-      <arc:Accordion x:Name="RecoveryAccordion" Size="Medium" ExpandedIndex="-1" AutomationProperties.Name="下载故障修复">
-        <arc:AccordionItem Header="故障修复">
-          <arc:SettingsGroup Appearance="Plain" LabelWidth="220" ContentAlignment="Right" Width="{Binding #RecoveryAccordion.Bounds.Width}">
-            <arc:SettingsRow Header="部署校验记录" Description="重新校验服务端启动文件并重建记录。">
-              <TextBlock Text="{Binding Baseline.StatusText}" Classes="muted" TextWrapping="Wrap"/>
-            </arc:SettingsRow>
-          </arc:SettingsGroup>
-        </arc:AccordionItem>
-      </arc:Accordion>
     </StackPanel>
     </ScrollViewer>
     <Grid x:Name="FrameworkCatalogPanel" Grid.Row="1" RowDefinitions="*" IsVisible="False">
