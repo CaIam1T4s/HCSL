@@ -104,7 +104,8 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
             return;
         }
 
-        _ = progress.AnimateTo(1, MotionSpec.Spring(ArcSpring.Quick));
+        // Responsive is Arc's stiffer spring for short, direct UI changes; Quick leaves a longer glide on full-page swaps.
+        _ = progress.AnimateTo(1, MotionSpec.Spring(ArcSpring.Responsive));
     }
 
     private void ApplyProgress(double value)
