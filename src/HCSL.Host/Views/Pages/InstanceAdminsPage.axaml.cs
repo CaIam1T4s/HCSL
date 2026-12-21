@@ -149,7 +149,11 @@ public partial class InstanceAdminsPage : UserControl
             RenderGroups();
             _ = ResolveNamesAsync(m, result.Snapshot);
         }
-        catch (IOException error) { Error("读取管理员失败", error.Message); loaded = false; }
+        catch (IOException error)
+        {
+            loaded = error.Message.StartsWith("HCSL-ADMIN-SOURCE:", StringComparison.Ordinal);
+            if (!loaded) Error("读取管理员失败", error.Message);
+        }
         finally
         {
             loading = false;

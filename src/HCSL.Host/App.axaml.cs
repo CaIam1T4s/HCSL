@@ -56,19 +56,19 @@ public partial class App : Avalonia.Application
                 new HCSL.Infrastructure.Steam.SteamPersonaLookup());
             desktop.Exit += (_, _) =>
             {
-                SmokeTrace("desktop exit");
+                SmokeTrace(smoke is not null, "desktop exit");
                 HCSL.Application.Diagnostics.DiagnosticsLog.Write("host", "exit");
-                SmokeTrace("disposing servers");
+                SmokeTrace(smoke is not null, "disposing servers");
                 servers.Dispose();
-                SmokeTrace("disposing steam controller");
+                SmokeTrace(smoke is not null, "disposing steam controller");
                 steamCmd.Dispose();
-                SmokeTrace("disposing baseline");
+                SmokeTrace(smoke is not null, "disposing baseline");
                 baseline.Dispose();
                 // Package smoke owns a private extracted daemon; host-package.ps1 stops that daemon after the
                 // process exits. Avoid synchronously asking the daemon to shut down from its own polling setup.
                 // The private daemon still holds the package-smoke workspace lock during Exit. The packaging
                 // script removes that temporary workspace after it terminates the daemon.
-                SmokeTrace("exit cleanup complete");
+                SmokeTrace(smoke is not null, "exit cleanup complete");
             };
             var shell = new ShellViewModel(new ThemeService(this), steamCmd, servers, baseline)
             {
@@ -105,21 +105,21 @@ public partial class App : Avalonia.Application
                 preferences.SaveFailed += error => ((MainWindow)desktop.MainWindow).ShowInstanceNotification("设置未保存", error.Message);
                 ((MainWindow)desktop.MainWindow).AttachUserSettings(settingsSession);
             }
-            if (smoke is not null)
+            if (smoke is { } packageSmoke)
                 desktop.MainWindow.Opened += async (_, _) =>
                 {
                     try
                     {
-                        SmokeTrace("window opened");
+                        SmokeTrace(true, "window opened");
                         await bootstrapper.EnsureRunningAsync();
-                        SmokeTrace("daemon ready");
-                        await CheckPackagedDaemonAsync(smoke);
-                        SmokeTrace("daemon tables checked");
-                        await smoke.CheckTablesAsync(desktop.MainWindow!, servers);
-                        SmokeTrace("UI tables checked");
+                        SmokeTrace(true, "daemon ready");
+                        await CheckPackagedDaemonAsync(packageSmoke);
+                        SmokeTrace(true, "daemon tables checked");
+                        await packageSmoke.CheckTablesAsync(desktop.MainWindow!, servers);
+                        SmokeTrace(true, "UI tables checked");
                         Dispatcher.UIThread.Post(() =>
                         {
-                            SmokeTrace("posting desktop shutdown");
+                            SmokeTrace(smoke is not null, "posting desktop shutdown");
                             desktop.Shutdown(0);
                         }, DispatcherPriority.Background);
                     }
@@ -129,7 +129,7 @@ public partial class App : Avalonia.Application
                         Console.Error.WriteLine(error);
                         Dispatcher.UIThread.Post(() =>
                         {
-                            SmokeTrace("posting desktop shutdown failure");
+                            SmokeTrace(smoke is not null, "posting desktop shutdown failure");
                             desktop.Shutdown(1);
                         }, DispatcherPriority.Background);
                     }
@@ -172,10 +172,11 @@ public partial class App : Avalonia.Application
         }
     }
 
-    private static void SmokeTrace(string message)
+    internal static void SmokeTrace(bool packageSmoke, string message, Action<string>? write = null)
     {
+        if (!packageSmoke) return;
         HCSL.Application.Diagnostics.DiagnosticsLog.Write("package-smoke", message);
-        Console.Error.WriteLine("package-smoke: " + message);
+        (write ?? Console.Error.WriteLine)("package-smoke: " + message);
     }
 
     private static async Task CheckPackagedDaemonAsync(IDaemonClient client)

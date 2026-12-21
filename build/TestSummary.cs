@@ -30,7 +30,7 @@ else
         // These lists mirror the default sections, excluding opt-in diagnostics.
         string[] sections = name switch
         {
-            "HCSL.HostTests" => ["input", "background", "sidebar", "instances", "shadow", "theme", "logs", "roster", "maps",
+            "HCSL.HostTests" => ["input", "background", "sidebar", "settings", "settings-persistence", "smoke-log", "instances", "shadow", "theme", "logs", "roster", "maps",
                 "forms", "presets", "admins", "overview", "pools", "plugins", "frameworks", "baseline", "errors", "cfg", "start",
                 "home", "client-path"],
             "HCSL.ServerTests" => ["maps", "network", "instance", "cfg", "plugins", "players", "framework-catalog", "frameworks",

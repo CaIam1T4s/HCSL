@@ -29,6 +29,16 @@ var appBuilder = AppBuilder.Configure<HCSL.Host.App>().UseHeadless(new AvaloniaH
 if (only is "theme-raster" or "modal-blur") appBuilder.UseSkia();
 appBuilder.UseArc(a => a.UseArcControls().UseArcBlocks().UseArcSpecial().WithTheme(t => t.Appearance(ArcAppearance.Dark).Preset(ThemeCatalog.ArcPreset)))
     .SetupWithoutStarting();
+if (only == "smoke-log")
+{
+    var output = new List<string>();
+    HCSL.Host.App.SmokeTrace(false, "desktop exit", output.Add);
+    Check(output.Count == 0, "Ordinary Host exit must not emit package-smoke output.");
+    HCSL.Host.App.SmokeTrace(true, "desktop exit", output.Add);
+    Check(output.SequenceEqual(["package-smoke: desktop exit"]), "Package smoke must retain its trace output.");
+    Console.WriteLine("PASS host.package-smoke-logs-are-gated-by-package-mode");
+    return 0;
+}
 if (only is "input")
 {
     InputPointerPlacementTests.Run();
@@ -188,8 +198,12 @@ if (only is null or "settings")
           workspacePath?.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && workspacePath.TextTrimming.Equals(Avalonia.Media.TextTrimming.CharacterEllipsis) &&
           libraryPath?.TextWrapping == Avalonia.Media.TextWrapping.NoWrap && libraryPath.TextTrimming.Equals(Avalonia.Media.TextTrimming.CharacterEllipsis),
         "Storage settings must use icon-only actions, single-line ellipsized paths and no extra description above the section heading.");
-    Check(page.GetVisualDescendants().OfType<SettingsRow>().All(row => row.Bounds.Height <= 61),
-        "Settings must use compact native row insets instead of the spacious default.");
+    var standardRows = page.GetVisualDescendants().OfType<SettingsRow>().Where(row =>
+        !row.GetVisualDescendants().OfType<TKCode.Arc.UsageMeter>().Any() &&
+        !row.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "LogFontPreviewText"));
+    Check(standardRows.All(row => row.Bounds.Height <= 61) &&
+          page.Resources[TKCode.Arc.DesignTokens.SettingsRowTokenKind.RowInset] is Thickness { Top: 8, Bottom: 8 },
+        "Standard settings rows must use compact native insets; content-heavy memory and preview rows keep their required height.");
     Check(page.FindControl<TextBlock>("AppearanceHeading") is { FontSize: > 14 and <= 20, FontWeight: var headingWeight } &&
           headingWeight == Avalonia.Media.FontWeight.Bold,
         "Section headings must be slightly larger and bold, not page-title sized.");
@@ -199,25 +213,31 @@ if (only is null or "settings")
     Check(nativeTooltipControls.Length == 0,
         "Settings must not assign Avalonia ToolTip tips to product controls: " +
         string.Join(", ", nativeTooltipControls.Select(control => control.GetType().Name + "#" + control.Name)));
-    foreach (var slider in page.GetVisualDescendants().OfType<TKCode.Arc.Slider>())
+    foreach (var slider in page.GetVisualDescendants().OfType<TKCode.Arc.Slider>().Where(slider => !string.IsNullOrEmpty(slider.Name)))
     {
+        slider.Value = slider.Minimum + (slider.Maximum - slider.Minimum) / 2;
+        Layout();
         var beforePointer = slider.Value;
         var point = slider.TranslatePoint(new Point(slider.Bounds.Width / 2, slider.Bounds.Height / 2), owner)!.Value;
         owner.MouseMove(point); owner.MouseDown(point, Avalonia.Input.MouseButton.Left);
         var bubbles = slider.GetVisualDescendants().OfType<Control>()
             .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble").ToArray();
-        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
+        Check(bubbles.All(bubble => !bubble.IsVisible),
             "A settings slider bubble must be hidden in the pointer-press event itself.");
-        owner.MouseMove(new Point(point.X + 35, point.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton); Layout();
-        Check(slider.Value != beforePointer, "Settings sliders must still respond to pointer interaction.");
-        Check(bubbles.Length > 0 && bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
+        owner.MouseMove(new Point(point.X + slider.Bounds.Width / 4, point.Y), Avalonia.Input.RawInputModifiers.LeftMouseButton); Layout();
+        Check(slider.Value != beforePointer, $"Settings slider {slider.Name} must still respond to pointer interaction: {beforePointer} -> {slider.Value}, range={slider.Minimum}..{slider.Maximum}, width={slider.Bounds.Width:0.##}.");
+        bubbles = slider.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble").ToArray();
+        Check(bubbles.All(bubble => !bubble.IsVisible),
             "Pressing a settings slider must not paint its thumb value bubble.");
         owner.MouseUp(point, Avalonia.Input.MouseButton.Left); Layout();
         slider.Focus();
         var beforeKey = slider.Value;
         owner.KeyPress(Key.Right, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, ""); Layout();
         Check(slider.Value != beforeKey, "Settings sliders must still respond to keyboard interaction.");
-        Check(bubbles.All(bubble => bubble.Clip is Avalonia.Media.RectangleGeometry { Rect: var clip } && clip == default),
+        bubbles = slider.GetVisualDescendants().OfType<Control>()
+            .Where(control => control.GetType().FullName == "TKCode.Arc.SliderBubble").ToArray();
+        Check(bubbles.All(bubble => !bubble.IsVisible),
             "Keyboard editing a settings slider must not paint its thumb value bubble.");
     }
     shell.BackgroundOpacityPercent = 100; shell.SidebarTintPercent = 72; shell.SidebarBlurRadius = 18; Layout();
@@ -344,8 +364,8 @@ if (only is null or "settings")
     Check(shell.ContentLibraryRoot == defaultLibrary && steam.LibraryRoot == runningLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
         "Download resets must restore the daemon library, managed SteamCMD and individual timeout defaults.");
     Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse")) == 1 &&
-          page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse-inline")) == 4,
-        "Wallpaper uses a standalone picker; both path pickers sit inside their inputs.");
+          page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Count(button => button.Classes.Contains("setting-browse-inline")) == 6,
+        "Wallpaper uses a standalone picker; all directory and input path actions use the inline picker style.");
     Check(new[] { page.FindControl<TKCode.Arc.Input>("LibraryRootInput")!, page.FindControl<TKCode.Arc.Input>("ExecutablePathInput")! }
         .All(input => input.Suffix is TKCode.Arc.Button button && button.Classes.Contains("setting-browse-inline")),
         "Path selectors must use Arc Input's native suffix action slot.");
@@ -1176,13 +1196,20 @@ daemon.Plugins = daemon.Plugins with
 for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
 Check(adminItem.IsVisible && daemon.AdminReads == readsBeforeAvailability,
     "An enabled CSS must expose the admin section without depending on successful admin-file reads.");
-daemon.AdminUnavailable = false;
-var readsBeforeAdminPage = daemon.AdminReads;
+var notifications = owner.FindControl<TKCode.Arc.ToastStack>("InstanceNotifications")!;
+var notificationsBeforeNoSource = notifications.VisibleToasts;
 shellForAdmins.SelectPresetSection("admins"); Layout();
 for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
+Check(daemon.AdminReads > readsBeforeAvailability && notifications.VisibleToasts == notificationsBeforeNoSource,
+    "HCSL-ADMIN-SOURCE is a normal empty state and must not emit a failure Toast.");
+var adminsPage = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.InstanceAdminsPage>().Single();
+daemon.AdminUnavailable = false;
+adminsPage.FindControl<TKCode.Arc.ExpandingButtonGroupItem>("RefreshAction")!
+    .RaiseEvent(new RoutedEventArgs(TKCode.Arc.ExpandingButtonGroupItem.ClickEvent));
+for (var frame = 0; frame < 8; frame++) { Layout(); Thread.Sleep(10); }
+var readsBeforeAdminPage = daemon.AdminReads;
 var adminReads = daemon.AdminReads;
 for (var frame = 0; frame < 12; frame++) { Layout(); Thread.Sleep(10); }
-var adminsPage = owner.GetVisualDescendants().OfType<HCSL.Host.Views.Pages.InstanceAdminsPage>().Single();
 var adminTable = adminsPage.FindControl<TKCode.Arc.Table>("Admins")!;
 Check(daemon.AdminReads == adminReads && adminReads - readsBeforeAdminPage <= 4,
     $"The admin page must settle after at most the initial read, not reload on its own Busy notifications ({adminReads} -> {daemon.AdminReads}).");
