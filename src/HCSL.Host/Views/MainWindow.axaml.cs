@@ -554,11 +554,10 @@ public partial class MainWindow : ArcWindow
                 return;
             }
             var confirmedRun = server.RunId;
-            var choice = await ChooseAsync("退出服主管理界面",
-                "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。",
-                "保持运行并退出", "停服后退出", "取消");
-            if (choice == 0) { allowExit = true; Close(); }
-            else if (choice == 1 && wasActive)
+            var choice = await ShowExitDialogAsync(
+                "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。");
+            if (choice == "direct") { allowExit = true; Close(); }
+            else if (choice == "stop" && wasActive)
             {
                 if (server.RunId != confirmedRun) { await ChooseAsync("会话已变化", "请核对新的运行会话后重新选择退出方式。", "返回"); return; }
                 if (await model.Servers.StopAndWaitAsync(TimeSpan.FromSeconds(30))) { allowExit = true; Close(); }
@@ -567,6 +566,22 @@ public partial class MainWindow : ArcWindow
         }
         catch (Exception) { await ChooseAsync("退出操作失败", "界面保持打开，请检查宿主状态后重试。", "返回"); }
         finally { closingFlow = false; }
+    }
+
+    private async Task<string?> ShowExitDialogAsync(string description)
+    {
+        PromptVisibilityChanged?.Invoke(true);
+        try
+        {
+            var actions = new[]
+            {
+                new DialogAction("直接退出", "direct", ButtonVariant.Secondary),
+                new DialogAction("停服并退出", "stop", ButtonVariant.Primary)
+            };
+            var result = await Dialog.ShowAsync(this, "退出服主管理界面", null, description, actions);
+            return result as string;
+        }
+        finally { PromptVisibilityChanged?.Invoke(false); }
     }
 
     public void SetBackground(Stream stream)
