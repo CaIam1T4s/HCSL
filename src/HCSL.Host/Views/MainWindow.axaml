@@ -119,7 +119,9 @@
             </Panel>
           </Border>
         </Grid>
-        <Grid Grid.Column="1">
+        <ScrollViewer x:Name="WorkspaceScrollViewer" Grid.Column="1"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Grid>
           <pages:HomePage x:Name="HomeLaunchPage" IsVisible="{Binding IsHome}"/>
           <Border x:Name="MainWorkspace" Classes="workspace-panel" IsVisible="{Binding !IsHome}" Margin="0,0,8,8"
                   CornerRadius="{DynamicResource WorkspaceCornerRadius}">
@@ -144,6 +146,7 @@
           </Border>
           </Border>
         </Grid>
+        </ScrollViewer>
       </Grid>
   </Grid>
   <controls:WindowModalLayer.Content>
