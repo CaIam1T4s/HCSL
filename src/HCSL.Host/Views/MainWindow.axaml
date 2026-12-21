@@ -10,11 +10,16 @@
                       Height="{arc:ArcDesignTokenResource Space6}" Click="LeaveInstanceScope" AutomationProperties.Name="返回上一页">
             <lucide:LucideIcon Kind="ArrowLeft" Width="16" Height="16"/>
           </arc:Button>
-          <controls:DirectionalTransitionLayer x:Name="ScopeTitleTransition" arc:ArcMotion.Tracks="True" IsVisible="False"
+          <controls:DirectionalTransitionLayer x:Name="ScopeTitleTransition" Offset="{arc:ArcDesignTokenResource Space6}" arc:ArcMotion.Tracks="True"
                                                 VerticalAlignment="Center" ClipToBounds="False">
-            <TextBlock x:Name="ScopeTitleText" Classes="scope-title" VerticalAlignment="Center"/>
+            <StackPanel x:Name="HomeTitleContent" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
+              <arc:Badge x:Name="ServerStatusBadge" Size="Medium"/>
+            </StackPanel>
+            <StackPanel x:Name="ScopeTitleContent" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
+              <TextBlock x:Name="ScopeTitleText" Classes="scope-title" VerticalAlignment="Center"/>
+              <arc:Badge x:Name="ScopeServerStatusBadge" Size="Medium"/>
+            </StackPanel>
           </controls:DirectionalTransitionLayer>
-          <arc:Badge x:Name="ServerStatusBadge" Size="Medium"/>
         </StackPanel>
       </arc:TitleBar.LeftContent>
       <arc:TitleBar.Icon>
@@ -26,7 +31,7 @@
     <Grid x:Name="ShellContent" ColumnDefinitions="216,*">
       <Grid ZIndex="1">
           <Border Classes="sidebar">
-            <controls:DirectionalTransitionLayer x:Name="SidebarTransitionLayer" arc:ArcMotion.Tracks="True">
+            <controls:DirectionalTransitionLayer x:Name="SidebarTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
             <arc:Sidebar x:Name="SettingsSidebar" Classes="main-sidebar"
                          BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
                          IsCollapseButtonVisible="False" IsFilterVisible="False" Background="Transparent"
@@ -123,21 +128,21 @@
         </Grid>
         <ScrollViewer x:Name="WorkspaceScrollViewer" Grid.Column="1"
                       HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <controls:DirectionalTransitionLayer x:Name="WorkspaceTransitionLayer" arc:ArcMotion.Tracks="True">
+        <controls:DirectionalTransitionLayer x:Name="WorkspaceTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
           <pages:HomePage x:Name="HomeLaunchPage"/>
           <Border x:Name="MainWorkspace" Classes="workspace-panel" Margin="0,0,8,8"
                   CornerRadius="{DynamicResource WorkspaceCornerRadius}">
           <Border CornerRadius="{DynamicResource WorkspaceCornerRadius}" ClipToBounds="True">
-          <controls:DirectionalTransitionLayer x:Name="PageTransitionLayer" arc:ArcMotion.Tracks="True">
+          <controls:DirectionalTransitionLayer x:Name="PageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
           <Grid x:Name="InstanceScopeHost">
-            <controls:DirectionalTransitionLayer x:Name="InstancePageTransitionLayer" arc:ArcMotion.Tracks="True">
+            <controls:DirectionalTransitionLayer x:Name="InstancePageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
               <pages:InstanceOverviewPage x:Name="InstanceOverview"/>
               <pages:InstancePresetsPage x:Name="InstancePresets"/>
               <pages:InstanceMapPoolsPage x:Name="InstanceMapPools"/>
             </controls:DirectionalTransitionLayer>
           </Grid>
           <Grid x:Name="PresetScopeHost">
-            <controls:DirectionalTransitionLayer x:Name="PresetPageTransitionLayer" arc:ArcMotion.Tracks="True">
+            <controls:DirectionalTransitionLayer x:Name="PresetPageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
               <pages:PresetOverviewPage x:Name="PresetOverview"/>
               <pages:PresetCfgPage x:Name="PresetCfg"/>
               <pages:InstanceContentPage x:Name="PresetContent"/>

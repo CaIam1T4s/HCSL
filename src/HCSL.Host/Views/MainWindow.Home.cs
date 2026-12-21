@@ -20,8 +20,7 @@ public partial class MainWindow
     private bool transitionUpdatePosted;
     private bool reversePageTransition;
     private string? lastSidebarKind;
-    private TextBlock? activeScopeTitle;
-    private bool hideScopeTitleAfterTransition;
+    private Control? activeScopeTitle;
     private string BaseTitle = "";
     private (string Text, BadgeTone Tone, LucideIconKind Icon)? badgeState;
 
@@ -253,49 +252,25 @@ public partial class MainWindow
             ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
         if (badgeState == next) return;
         badgeState = next;
-        ServerStatusBadge.Content = next.Item1;
-        ServerStatusBadge.Tone = next.Item2;
-        ServerStatusBadge.Icon = server?.Reconnecting == true
-            ? new MorphLoader { Size = 12, Variant = MorphLoaderVariant.Bars, Status = MorphLoaderStatus.Loading, IsDecorative = true }
-            : new LucideIcon { Kind = next.Item3 };
+        var reconnecting = server?.Reconnecting == true;
+        foreach (var badge in new[] { ServerStatusBadge, ScopeServerStatusBadge })
+        {
+            badge.Content = next.Item1;
+            badge.Tone = next.Item2;
+            badge.Icon = reconnecting
+                ? new MorphLoader { Size = 12, Variant = MorphLoaderVariant.Bars, Status = MorphLoaderStatus.Loading, IsDecorative = true }
+                : new LucideIcon { Kind = next.Item3 };
+        }
     }
 
     private void UpdateScopeTitle(bool visible, string text, bool reverse)
     {
-        var wasVisible = ScopeTitleTransition.IsVisible;
-        if (!visible)
-        {
-            if (!wasVisible || activeScopeTitle is null) { ScopeTitleTransition.IsVisible = false; return; }
-            var next = new TextBlock { Text = BaseTitle, Classes = { "scope-title" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            ScopeTitleTransition.Children.Add(next);
-            hideScopeTitleAfterTransition = true;
-            ScopeTitleTransition.Show(next, DirectionalTransitionStyle.TitleBackward, animate: true);
-            activeScopeTitle = next;
-            return;
-        }
-
-        ScopeTitleTransition.IsVisible = true;
-        var current = activeScopeTitle?.Text ?? ScopeTitleText.Text;
-        if (string.Equals(current, text, StringComparison.Ordinal) && ScopeTitleTransition.ActiveControl is not null) return;
-        if (activeScopeTitle is null)
-        {
-            ScopeTitleText.Text = BaseTitle;
-            ScopeTitleTransition.Show(ScopeTitleText, DirectionalTransitionStyle.Fade, animate: false);
-            activeScopeTitle = ScopeTitleText;
-            wasVisible = true;
-        }
-        var nextTitle = new TextBlock { Text = text, Classes = { "scope-title" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-        ScopeTitleTransition.Children.Add(nextTitle);
-        ScopeTitleTransition.Show(nextTitle, reverse ? DirectionalTransitionStyle.TitleBackward : DirectionalTransitionStyle.TitleForward, wasVisible);
-        activeScopeTitle = nextTitle;
-    }
-
-    private void ScopeTitleTransitionCompleted()
-    {
-        if (!hideScopeTitleAfterTransition) return;
-        hideScopeTitleAfterTransition = false;
-        ScopeTitleTransition.IsVisible = false;
-        activeScopeTitle = null;
+        var next = visible ? (Control)ScopeTitleContent : HomeTitleContent;
+        if (visible) ScopeTitleText.Text = text;
+        if (ReferenceEquals(activeScopeTitle, next)) return;
+        var animate = activeScopeTitle is not null && ScopeTitleTransition.IsAttached;
+        ScopeTitleTransition.Show(next, reverse ? DirectionalTransitionStyle.TitleBackward : DirectionalTransitionStyle.TitleForward, animate);
+        activeScopeTitle = next;
     }
 
     private void UpdateThemeText() => SidebarThemeSwitcher.Text = ActualThemeVariant == ThemeVariant.Dark

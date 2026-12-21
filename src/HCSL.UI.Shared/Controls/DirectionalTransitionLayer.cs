@@ -21,7 +21,12 @@ public enum DirectionalTransitionStyle
 /// </summary>
 public sealed class DirectionalTransitionLayer : Panel, IDisposable
 {
-    private readonly MotionTimeline progress;
+    public static readonly StyledProperty<double> OffsetProperty =
+        AvaloniaProperty.Register<DirectionalTransitionLayer, double>(nameof(Offset), 24);
+
+    private readonly MotionValue<double> progress;
+    private readonly TranslateTransform outgoingTranslation = new();
+    private readonly TranslateTransform incomingTranslation = new();
     private Control? active;
     private Control? outgoing;
     private Control? incoming;
@@ -31,17 +36,19 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
     public DirectionalTransitionLayer()
     {
         ClipToBounds = true;
-        progress = new MotionTimeline(this);
-        progress.Changed += _ => ApplyProgress(progress.Value);
+        progress = new MotionValue<double>(this, 1, MotionVectors.Double);
+        progress.Changed += ApplyProgress;
     }
 
     public Control? ActiveControl => active;
+    public bool IsAttached => VisualRoot is not null;
+    public double Offset { get => GetValue(OffsetProperty); set => SetValue(OffsetProperty, value); }
     public event Action? TransitionCompleted;
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var desired = new Size();
-        foreach (var child in Children)
+        foreach (var child in TransitionChildren())
         {
             child.Measure(availableSize);
             desired = new Size(Math.Max(desired.Width, child.DesiredSize.Width), Math.Max(desired.Height, child.DesiredSize.Height));
@@ -51,7 +58,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        foreach (var child in Children)
+        foreach (var child in TransitionChildren())
             child.Arrange(new Rect(finalSize));
         return finalSize;
     }
@@ -96,22 +103,14 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
             return;
         }
 
-        progress.Start(DurationFor(nextStyle), 0);
+        _ = progress.AnimateTo(1, MotionSpec.Spring(ArcSpring.Quick));
     }
-
-    private static TimeSpan DurationFor(DirectionalTransitionStyle nextStyle) => nextStyle switch
-    {
-        DirectionalTransitionStyle.Fade => TimeSpan.FromMilliseconds(90),
-        DirectionalTransitionStyle.FadeRise => TimeSpan.FromMilliseconds(120),
-        DirectionalTransitionStyle.TitleForward or DirectionalTransitionStyle.TitleBackward => TimeSpan.FromMilliseconds(120),
-        _ => TimeSpan.FromMilliseconds(140)
-    };
 
     private void ApplyProgress(double value)
     {
         if (outgoing is null || incoming is null) return;
         var progressValue = Math.Clamp(value, 0, 1);
-        var distance = Math.Max(24, Bounds.Width);
+        var distance = Math.Max(0, Offset);
         var direction = style switch
         {
             DirectionalTransitionStyle.SlideFromLeft or DirectionalTransitionStyle.TitleForward => -1,
@@ -127,12 +126,16 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
             case DirectionalTransitionStyle.SlideFromRight:
             case DirectionalTransitionStyle.TitleForward:
             case DirectionalTransitionStyle.TitleBackward:
-                outgoing.RenderTransform = new TranslateTransform(direction * distance * progressValue, 0);
-                incoming.RenderTransform = new TranslateTransform(direction * distance * (1 - progressValue), 0);
+                outgoingTranslation.X = direction * distance * progressValue;
+                incomingTranslation.X = direction * distance * (1 - progressValue);
+                outgoing.RenderTransform = outgoingTranslation;
+                incoming.RenderTransform = incomingTranslation;
                 break;
             case DirectionalTransitionStyle.FadeRise:
                 outgoing.RenderTransform = null;
-                incoming.RenderTransform = new TranslateTransform(0, 24 * (1 - progressValue));
+                incomingTranslation.X = 0;
+                incomingTranslation.Y = distance * (1 - progressValue);
+                incoming.RenderTransform = incomingTranslation;
                 break;
             default:
                 outgoing.RenderTransform = null;
@@ -176,5 +179,13 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
         if (disposed) return;
         disposed = true;
         progress.Stop();
+    }
+
+    private IEnumerable<Control> TransitionChildren()
+    {
+        if (active is not null) yield return active;
+        if (outgoing is not null && !ReferenceEquals(outgoing, active)) yield return outgoing;
+        if (incoming is not null && !ReferenceEquals(incoming, active) && !ReferenceEquals(incoming, outgoing)) yield return incoming;
+        if (active is null && outgoing is null && incoming is null && Children.Count > 0) yield return Children[0];
     }
 }
