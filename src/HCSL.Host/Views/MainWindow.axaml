@@ -160,6 +160,15 @@
       </Border>
       </arc:PresenceHost>
     </Border>
+    <arc:Dialog x:Name="ExitDialog" Title="退出服主管理界面" Description="服务器会在后台继续运行" Size="Small" CloseButtonName="取消退出">
+      <arc:Dialog.Actions>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
+          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" VerticalAlignment="Center"/>
+          <arc:Button Grid.Column="1" Content="直接退出" Variant="Secondary" Size="Small" arc:Dialog.Result="direct"/>
+          <arc:Button Grid.Column="2" Content="停服并退出" Variant="Primary" Size="Small" arc:Dialog.Result="stop"/>
+        </Grid>
+      </arc:Dialog.Actions>
+    </arc:Dialog>
     <arc:ToastStack x:Name="InstanceNotifications" Position="BottomRight" Duration="0:0:3"/>
     </Grid>
   </controls:WindowModalLayer.Content>

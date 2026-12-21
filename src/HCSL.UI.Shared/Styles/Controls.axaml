@@ -522,8 +522,8 @@
     <Setter Property="BoxShadow" Value="{arc:ArcDesignTokenResource ShadowRaised}"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <!-- Arc's Primary variant is the foreground fill; HCSL's one considered action carries the accent. -->
-  <Style Selector="arc|Button.dialog-primary">
+  <!-- Dialog primary actions always use the current theme accent, including Arc Dialog actions created from DialogAction. -->
+  <Style Selector="arc|DialogSurface arc|Button[Variant=Primary], arc|Button.dialog-primary">
     <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}"/>
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentForeground}"/>
   </Style>

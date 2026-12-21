@@ -554,8 +554,10 @@ public partial class MainWindow : ArcWindow
                 return;
             }
             var confirmedRun = server.RunId;
-            var choice = await ShowExitDialogAsync(
-                "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。");
+            var savedExitAction = UserSettings?.Current.ExitPromptAction;
+            var choice = savedExitAction is "direct" or "stop"
+                ? savedExitAction
+                : await ShowExitDialogAsync();
             if (choice == "direct") { allowExit = true; Close(); }
             else if (choice == "stop" && wasActive)
             {
@@ -568,18 +570,16 @@ public partial class MainWindow : ArcWindow
         finally { closingFlow = false; }
     }
 
-    private async Task<string?> ShowExitDialogAsync(string description)
+    private async Task<string?> ShowExitDialogAsync()
     {
+        ExitDontAskAgain.IsChecked = false;
         PromptVisibilityChanged?.Invoke(true);
         try
         {
-            var actions = new[]
-            {
-                new DialogAction("直接退出", "direct", ButtonVariant.Secondary),
-                new DialogAction("停服并退出", "stop", ButtonVariant.Primary)
-            };
-            var result = await Dialog.ShowAsync(this, "退出服主管理界面", null, description, actions);
-            return result as string;
+            var result = await ExitDialog.ShowAsync(this) as string;
+            if (result is "direct" or "stop" && ExitDontAskAgain.IsChecked == true && UserSettings is { } settings)
+                settings.Update(current => current with { ExitPromptAction = result });
+            return result;
         }
         finally { PromptVisibilityChanged?.Invoke(false); }
     }
