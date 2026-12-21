@@ -195,6 +195,10 @@
     <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource TypeXS}"/>
     <Setter Property="Margin" Value="12,18,0,8"/>
   </Style>
+  <Style Selector="TextBlock.scope-title">
+    <Setter Property="FontSize" Value="{arc:TitleBarTokenResource TitleFontSize}"/>
+    <Setter Property="FontWeight" Value="Medium"/>
+  </Style>
   <Style Selector="TextBlock.heading">
     <Setter Property="FontSize" Value="{arc:ArcDesignTokenResource Type2XL}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
@@ -508,22 +512,23 @@
                    arc|TreeTable.permission-choices :is(Panel):selected:focus-visible">
     <Setter Property="Background" Value="{arc:ArcDesignTokenResource SurfaceMuted}"/>
   </Style>
-  <Style Selector="arc|DialogSurface.permission-group-removal:has-actions /template/ ContentPresenter#PART_Actions">
+  <Style Selector="arc|DialogSurface.permission-group-removal:has-actions /template/ ContentPresenter#PART_Actions,
+                 arc|DialogSurface.exit-dialog:has-actions /template/ ContentPresenter#PART_Actions">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
   </Style>
   <!-- Both footer buttons take the same Arc size, so their heights line up and neither is sized ad hoc. -->
-  <Style Selector="StackPanel.dialog-actions arc|Button">
+  <Style Selector=".dialog-actions arc|Button">
     <Setter Property="Size" Value="Small"/>
     <Setter Property="Height" Value="32"/>
     <Setter Property="MinHeight" Value="32"/>
   </Style>
   <!-- HCSL pills float on Arc's elevation (ShadowRaised) instead of a drawn stroke. -->
-  <Style Selector="StackPanel.dialog-actions arc|Button /template/ Border#PART_Frame">
+  <Style Selector=".dialog-actions arc|Button /template/ Border#PART_Frame">
     <Setter Property="BoxShadow" Value="{arc:ArcDesignTokenResource ShadowRaised}"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <!-- Arc's Primary variant is the foreground fill; HCSL's one considered action carries the accent. -->
-  <Style Selector="arc|Button.dialog-primary">
+  <!-- Dialog primary actions always use the current theme accent, including Arc Dialog actions created from DialogAction. -->
+  <Style Selector="arc|DialogSurface arc|Button[Variant=Primary], arc|Button.dialog-primary">
     <Setter Property="Background" Value="{arc:ArcDesignTokenResource Accent}"/>
     <Setter Property="Foreground" Value="{arc:ArcDesignTokenResource AccentForeground}"/>
   </Style>

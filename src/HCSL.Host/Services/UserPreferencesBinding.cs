@@ -38,13 +38,14 @@ internal sealed class UserPreferencesBinding : IDisposable
             { SaveFailed?.Invoke(error); }
             return;
         }
-        if (e.PropertyName is not (nameof(ShellViewModel.SelectedTheme) or nameof(ShellViewModel.SelectedAccent) or nameof(ShellViewModel.BackgroundOpacityPercent) or
+        if (e.PropertyName is not (nameof(ShellViewModel.SelectedTheme) or nameof(ShellViewModel.SelectedAccent) or nameof(ShellViewModel.ExitPromptAction) or nameof(ShellViewModel.BackgroundOpacityPercent) or
             nameof(ShellViewModel.SidebarTintPercent) or nameof(ShellViewModel.SidebarBlurRadius) or nameof(ShellViewModel.MemoryAllocationMiB) or nameof(ShellViewModel.StartupInstanceId) or
             nameof(ShellViewModel.LogFontFamily) or nameof(ShellViewModel.LogFontSize) or nameof(ShellViewModel.LogCacheRetentionDays) or nameof(ShellViewModel.LogCacheMaxMiB))) return;
         Save(current => current with
         {
             Theme = shell.SelectedTheme switch { "浅色" => "light", "深色" => "dark", _ => "system" },
             Accent = shell.SelectedAccent,
+            ExitPromptAction = shell.ExitPromptAction,
             BackgroundOpacityPercent = shell.BackgroundOpacityPercent,
             SidebarTintPercent = shell.SidebarTintPercent,
             SidebarBlurRadius = shell.SidebarBlurRadius,

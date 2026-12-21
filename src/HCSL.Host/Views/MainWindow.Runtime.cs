@@ -38,7 +38,8 @@ public partial class MainWindow
     /// <summary>The action rows follow the host state; nothing else in the scope offers them.</summary>
     private void UpdateScopeFooter()
     {
-        _ = ProbeAdminAvailabilityAsync();
+        if ((DataContext as ShellViewModel)?.IsInstance == true)
+            _ = ProbeAdminAvailabilityAsync();
         if (ScopeItem("start") is not { } start || ScopeItem("console") is not { } console) return;
         if (shellServers is not { } m)
         {

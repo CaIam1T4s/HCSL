@@ -196,6 +196,15 @@
                                Value="{Binding MemoryAllocationMiB, Mode=TwoWay}" AutomationProperties.Name="全局服务器内存分配 MiB"/>
             </Grid>
           </arc:SettingsRow>
+          <arc:SettingsRow>
+            <arc:SettingsRow.Leading><TextBlock Text="退出服务端行为" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:SegmentedControl SelectedValue="{Binding ExitPromptAction, Mode=TwoWay}"
+                                  AutomationProperties.Name="退出服务端行为">
+              <arc:SegmentedOption Value="prompt" Label="每次询问"/>
+              <arc:SegmentedOption Value="direct" Label="保持运行"/>
+              <arc:SegmentedOption Value="stop" Label="同时停服"/>
+            </arc:SegmentedControl>
+          </arc:SettingsRow>
         </arc:SettingsGroup>
       </StackPanel>
 

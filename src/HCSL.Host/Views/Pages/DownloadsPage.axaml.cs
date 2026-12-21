@@ -29,6 +29,7 @@ public partial class DownloadsPage : UserControl
         InitializeFrameworkCatalog();
         RefreshButton.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
         SettingsButton.Icon = Lucide.Geometry(LucideIconKind.Settings);
+        RecoverDownloadButton.Icon = Lucide.Geometry(LucideIconKind.RotateCcw);
         timer.Tick += (_, _) =>
         {
             var time = elapsed.Elapsed;
@@ -46,14 +47,12 @@ public partial class DownloadsPage : UserControl
         subscribed = DataContext as ShellViewModel;
         if (subscribed is null) return;
         subscribed.SteamCmd.PropertyChanged += Changed;
-        subscribed.Baseline.PropertyChanged += Changed;
         Update();
     }
     private void Unsubscribe()
     {
         if (subscribed is null) return;
         subscribed.SteamCmd.PropertyChanged -= Changed;
-        subscribed.Baseline.PropertyChanged -= Changed;
         subscribed = null;
     }
     private void Changed(object? sender, PropertyChangedEventArgs e) => Update();
@@ -74,8 +73,6 @@ public partial class DownloadsPage : UserControl
     }
     private void OpenSettings(object? sender, RoutedEventArgs e) => Owner?.OpenDownloadSettings();
 
-    private void OpenRepairs() => RecoveryAccordion.ExpandedIndex = 0;
-
     private async void RecoverDownload(object? sender, RoutedEventArgs e)
     {
         if (Model is not { CanStart: true } model) return;
@@ -85,13 +82,6 @@ public partial class DownloadsPage : UserControl
         await RefreshAsync();
     }
 
-    private async void RebuildBaseline(object? sender, RoutedEventArgs e)
-    {
-        if (subscribed is not { Baseline.CanRefresh: true } shell || Owner is not { } owner) return;
-        if (await owner.ChooseAsync("重建启动基线", "将重新校验当前内容库中的服务端文件并重建部署校验记录。不会启动服务器。", "取消", "校验并重建") != 1) return;
-        await shell.Baseline.RefreshBaselineAsync();
-        await owner.ChooseAsync("启动基线", shell.Baseline.StatusText, "返回");
-    }
     private void OpenServer(object? sender, RoutedEventArgs e) => ServerDialog.IsOpen = true;
     private async void InstallServer(object? sender, RoutedEventArgs e) => await RunAsync(false);
     private async void ValidateServer(object? sender, RoutedEventArgs e) => await RunAsync(true);
@@ -246,10 +236,10 @@ public partial class DownloadsPage : UserControl
         EndTask();
         try
         {
-            var choice = await Dialog.ShowAsync(this, "校验记录待修复",
-                new TextBlock { Text = "服务端文件已处理完成，但部署校验记录未能刷新。请展开下载中心的故障修复，重新校验并重建记录。", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                null, new DialogAction("关闭", false), new DialogAction("前往修复", true, ButtonVariant.Primary));
-            if (choice is true) OpenRepairs();
+            var choice = await Dialog.ShowAsync(this, "校验记录待刷新",
+                new TextBlock { Text = "服务端文件已处理完成，但部署校验记录未能刷新。请打开 CS2 服务端并使用“校验”重试。", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                null, new DialogAction("关闭", false), new DialogAction("前往 CS2 校验", true, ButtonVariant.Primary));
+            if (choice is true) ServerDialog.IsOpen = true;
         }
         finally { handlingFailure = false; }
         await RefreshAsync();
@@ -260,7 +250,7 @@ public partial class DownloadsPage : UserControl
         handlingFailure = true;
         timer.Stop(); elapsed.Stop();
         ProgressRegion.IsVisible = false;
-        const string reason = "宿主任务身份已改变，无法确认原任务结果。请在下载中心的故障修复中检查并恢复；不会取消其他任务或自动重试。";
+        const string reason = "宿主任务身份已改变，无法确认原任务结果。请重新连接宿主；如果顶部出现“清理中断任务”，请先执行它。不会取消其他任务或自动重试。";
         TaskSteps.Steps[TaskSteps.CurrentIndex].Error = reason;
         await ShowFailureAsync(reason, null);
         EndTask();

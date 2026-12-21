@@ -46,7 +46,7 @@
               <TextBlock Text="设置" Classes="page-title"/>
               <Border Classes="panel"><StackPanel Spacing="12">
                 <TextBlock Text="外观" FontSize="{arc:ArcDesignTokenResource TypeLG}"/>
-                <TextBlock Text="与服主管理端共享主题与背景组件；外观切换仅在本次会话生效。" Classes="muted"/>
+                <TextBlock Text="与服务端管理端共享主题与背景组件；外观切换仅在本次会话生效。" Classes="muted"/>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <arc:Button Content="跟随系统" Variant="Secondary" Click="SystemTheme"/>
                   <arc:Button Content="浅色" Variant="Secondary" Click="LightTheme"/>

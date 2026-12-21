@@ -380,6 +380,7 @@ public sealed class ShellViewModel : ObservableObject
     private NavigationItem _selectedPage;
     private string _selectedTheme = "跟随系统";
     private string _selectedAccent = "violet";
+    private string exitPromptAction = "prompt";
     private double _backgroundOpacityPercent = 100;
     public bool IsBackgroundOpacityDefault => BackgroundOpacityPercent == 100;
     public bool IsSidebarTintDefault => SidebarTintPercent == 72;
@@ -533,6 +534,17 @@ public sealed class ShellViewModel : ObservableObject
         }
     }
     public bool IsAccentDefault => SelectedAccent == "violet";
+    public string ExitPromptAction
+    {
+        get => exitPromptAction;
+        set
+        {
+            var normalized = value is "direct" or "stop" ? value : "prompt";
+            if (exitPromptAction == normalized) return;
+            exitPromptAction = normalized;
+            Notify();
+        }
+    }
 
     private void ApplyTheme() => _themeService.Apply(SelectedTheme switch
     {

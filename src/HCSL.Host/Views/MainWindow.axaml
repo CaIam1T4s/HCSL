@@ -1,4 +1,4 @@
-<arc:ArcWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:pages="using:HCSL.Host.Views.Pages" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.MainWindow" x:Name="ShellWindowRoot" x:DataType="vm:ShellViewModel" Classes="wallpaper-shell" Classes.workspace-mode="{Binding !IsHome}" controls:WindowModalLayer.IsOpen="{Binding #DialogOverlay.IsVisible}" controls:WindowBackdrop.Strength="{Binding BackgroundOpacity}" WindowDecorations="None" Title="HCSL · 服主管理端" Width="900" Height="600" MinWidth="900" MinHeight="600" Background="{DynamicResource ShellBackground}">
+<arc:ArcWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:pages="using:HCSL.Host.Views.Pages" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.MainWindow" x:Name="ShellWindowRoot" x:DataType="vm:ShellViewModel" Classes="wallpaper-shell" Classes.workspace-mode="{Binding !IsHome}" controls:WindowModalLayer.IsOpen="{Binding #DialogOverlay.IsVisible}" controls:WindowBackdrop.Strength="{Binding BackgroundOpacity}" WindowDecorations="None" Title="HCSL · 服务端管理" Width="900" Height="600" MinWidth="900" MinHeight="600" Background="{DynamicResource ShellBackground}">
   <arc:ArcWindow.TitleBar>
     <arc:TitleBar x:Name="ShellTitleBar" Height="44" CaptionButtons="Auto" Background="Transparent">
       <arc:TitleBar.LeftContent>
@@ -10,9 +10,16 @@
                       Height="{arc:ArcDesignTokenResource Space6}" Click="LeaveInstanceScope" AutomationProperties.Name="返回上一页">
             <lucide:LucideIcon Kind="ArrowLeft" Width="16" Height="16"/>
           </arc:Button>
-          <TextBlock x:Name="ScopeTitleText" IsVisible="False" VerticalAlignment="Center"
-                     FontSize="{arc:ArcDesignTokenResource TypeBase}"/>
-          <arc:Badge x:Name="ServerStatusBadge" Size="Medium"/>
+          <controls:DirectionalTransitionLayer x:Name="ScopeTitleTransition" Offset="{arc:ArcDesignTokenResource Space6}" arc:ArcMotion.Tracks="True"
+                                                VerticalAlignment="Center" ClipToBounds="False">
+            <StackPanel x:Name="HomeTitleContent" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
+              <arc:Badge x:Name="ServerStatusBadge" Size="Medium"/>
+            </StackPanel>
+            <StackPanel x:Name="ScopeTitleContent" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
+              <TextBlock x:Name="ScopeTitleText" Classes="scope-title" VerticalAlignment="Center"/>
+              <arc:Badge x:Name="ScopeServerStatusBadge" Size="Medium"/>
+            </StackPanel>
+          </controls:DirectionalTransitionLayer>
         </StackPanel>
       </arc:TitleBar.LeftContent>
       <arc:TitleBar.Icon>
@@ -24,8 +31,8 @@
     <Grid x:Name="ShellContent" ColumnDefinitions="216,*">
       <Grid ZIndex="1">
           <Border Classes="sidebar">
-            <Panel>
-            <arc:Sidebar x:Name="SettingsSidebar" Classes="main-sidebar" IsVisible="{Binding IsSettings}"
+            <controls:DirectionalTransitionLayer x:Name="SidebarTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
+            <arc:Sidebar x:Name="SettingsSidebar" Classes="main-sidebar"
                          BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
                          IsCollapseButtonVisible="False" IsFilterVisible="False" Background="Transparent"
                          Label="设置导航" SelectedKey="appearance" ItemInvoked="SettingsSidebarItemInvoked">
@@ -71,16 +78,16 @@
               </StackPanel>
               </arc:Sidebar.Footer>
             </arc:Sidebar>
-            <arc:Sidebar x:Name="LibrarySidebar" Classes="main-sidebar" IsVisible="False" BorderThickness="0"
+            <arc:Sidebar x:Name="LibrarySidebar" Classes="main-sidebar" BorderThickness="0"
                          Background="Transparent" ExpandedWidth="216" IsCollapsed="False"
                          IsCollapseButtonVisible="False" IsFilterVisible="False" Label="实例库" ItemInvoked="LibraryItemInvoked">
               <arc:SidebarSection/>
             </arc:Sidebar>
             <!-- 实例管理 is a scope of its own: it replaces the whole navigation instead of nesting under it. The back
                  button and the instance name live in the title bar, so the sidebar starts with the section list. -->
-            <Grid RowDefinitions="*,Auto" IsVisible="{Binding IsInstanceScopeVisible}">
+            <Grid x:Name="InstanceSidebarHost" RowDefinitions="*,Auto">
             <arc:Sidebar x:Name="InstanceSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
-                         IsCollapseButtonVisible="False" IsFilterVisible="False" IsVisible="{Binding IsInstanceScopeVisible}"
+                         IsCollapseButtonVisible="False" IsFilterVisible="False"
                          Background="Transparent" Label="实例管理导航"
                          SelectedKey="{Binding SelectedInstanceSection.Id, Mode=OneWay}" ItemInvoked="InstanceSidebarItemInvoked">
               <arc:SidebarSection Header="实例">
@@ -105,7 +112,7 @@
             </Grid>
             <!-- One preset of the managed instance; everything here belongs to that preset rather than the instance. -->
             <arc:Sidebar x:Name="PresetSidebar" Classes="main-sidebar" BorderThickness="0" ExpandedWidth="216" IsCollapsed="False"
-                         IsCollapseButtonVisible="False" IsFilterVisible="False" IsVisible="{Binding IsPresetScope}"
+                         IsCollapseButtonVisible="False" IsFilterVisible="False"
                          Background="Transparent" Label="预设导航"
                          SelectedKey="{Binding SelectedPresetSection.Id, Mode=OneWay}" ItemInvoked="PresetSidebarItemInvoked">
               <arc:SidebarSection Header="预设">
@@ -116,34 +123,41 @@
                 <arc:SidebarItem Key="admins" Label="管理员"/>
               </arc:SidebarSection>
             </arc:Sidebar>
-            </Panel>
+            </controls:DirectionalTransitionLayer>
           </Border>
         </Grid>
-        <Grid Grid.Column="1">
-          <pages:HomePage x:Name="HomeLaunchPage" IsVisible="{Binding IsHome}"/>
-          <Border x:Name="MainWorkspace" Classes="workspace-panel" IsVisible="{Binding !IsHome}" Margin="{DynamicResource WorkspaceInset}"
+        <ScrollViewer x:Name="WorkspaceScrollViewer" Grid.Column="1"
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <controls:DirectionalTransitionLayer x:Name="WorkspaceTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
+          <pages:HomePage x:Name="HomeLaunchPage"/>
+          <Border x:Name="MainWorkspace" Classes="workspace-panel" Margin="0,0,8,8"
                   CornerRadius="{DynamicResource WorkspaceCornerRadius}">
           <Border CornerRadius="{DynamicResource WorkspaceCornerRadius}" ClipToBounds="True">
-          <Grid>
-          <Grid x:Name="InstanceScopeHost" IsVisible="{Binding IsInstanceScopeVisible}">
-            <pages:InstanceOverviewPage x:Name="InstanceOverview" IsVisible="{Binding IsInstanceOverview}"/>
-            <pages:InstancePresetsPage x:Name="InstancePresets" IsVisible="{Binding IsInstancePresets}"/>
-            <pages:InstanceMapPoolsPage x:Name="InstanceMapPools" IsVisible="{Binding IsInstancePools}"/>
+          <controls:DirectionalTransitionLayer x:Name="PageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
+          <Grid x:Name="InstanceScopeHost">
+            <controls:DirectionalTransitionLayer x:Name="InstancePageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
+              <pages:InstanceOverviewPage x:Name="InstanceOverview"/>
+              <pages:InstancePresetsPage x:Name="InstancePresets"/>
+              <pages:InstanceMapPoolsPage x:Name="InstanceMapPools"/>
+            </controls:DirectionalTransitionLayer>
           </Grid>
-          <Grid x:Name="PresetScopeHost" IsVisible="{Binding IsPresetScope}">
-            <pages:PresetOverviewPage IsVisible="{Binding IsPresetOverview}"/>
-            <pages:PresetCfgPage x:Name="PresetCfg" IsVisible="{Binding IsPresetCfg}"/>
-            <pages:InstanceContentPage x:Name="PresetContent" IsVisible="{Binding IsPresetContent}"/>
-            <pages:PresetPluginsPage IsVisible="{Binding IsPresetPlugins}"/>
-            <pages:InstanceAdminsPage x:Name="PresetAdmins" IsVisible="{Binding IsPresetAdmins}"/>
+          <Grid x:Name="PresetScopeHost">
+            <controls:DirectionalTransitionLayer x:Name="PresetPageTransitionLayer" Offset="{arc:ArcDesignTokenResource Space12}" arc:ArcMotion.Tracks="True">
+              <pages:PresetOverviewPage x:Name="PresetOverview"/>
+              <pages:PresetCfgPage x:Name="PresetCfg"/>
+              <pages:InstanceContentPage x:Name="PresetContent"/>
+              <pages:PresetPluginsPage x:Name="PresetPlugins"/>
+              <pages:InstanceAdminsPage x:Name="PresetAdmins"/>
+            </controls:DirectionalTransitionLayer>
           </Grid>
-          <pages:InstancesPage x:Name="DefaultInstancesPage" IsVisible="{Binding IsInstances}"/>
-          <pages:DownloadsPage x:Name="Downloads" IsVisible="{Binding IsDownloadWorkspace}"/>
-          <pages:SettingsPage x:Name="SettingsPageView" IsVisible="{Binding IsSettings}"/>
-          </Grid>
+          <pages:InstancesPage x:Name="DefaultInstancesPage"/>
+          <pages:DownloadsPage x:Name="Downloads"/>
+          <pages:SettingsPage x:Name="SettingsPageView"/>
+          </controls:DirectionalTransitionLayer>
           </Border>
           </Border>
-        </Grid>
+        </controls:DirectionalTransitionLayer>
+        </ScrollViewer>
       </Grid>
   </Grid>
   <controls:WindowModalLayer.Content>
@@ -160,6 +174,20 @@
       </Border>
       </arc:PresenceHost>
     </Border>
+    <arc:Dialog x:Name="ExitDialog" Title="退出服务端管理" Size="Small" CloseButtonName="取消退出">
+      <TextBlock Text="服务器会在后台继续运行" TextWrapping="Wrap"/>
+      <arc:Dialog.Actions>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+          <arc:Checkbox x:Name="ExitDontAskAgain" Content="不再询问" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <arc:Checkbox.RenderTransform><TranslateTransform X="-28"/></arc:Checkbox.RenderTransform>
+          </arc:Checkbox>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}" Classes="dialog-actions">
+            <arc:Button Content="直接退出" Variant="Secondary" Size="Small" arc:Dialog.Result="direct"/>
+            <arc:Button Content="停服并退出" Variant="Primary" Size="Small" Classes="dialog-primary" arc:Dialog.Result="stop"/>
+          </StackPanel>
+        </Grid>
+      </arc:Dialog.Actions>
+    </arc:Dialog>
     <arc:ToastStack x:Name="InstanceNotifications" Position="BottomRight" Duration="0:0:3"/>
     </Grid>
   </controls:WindowModalLayer.Content>

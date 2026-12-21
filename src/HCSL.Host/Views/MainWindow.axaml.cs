@@ -222,7 +222,11 @@ public partial class MainWindow : ArcWindow
 
     private void SettingsSidebarItemInvoked(object? sender, SidebarItemInvokedEventArgs e)
     {
-        if (e.Item.Key is { } key) SettingsPageView.ShowSection(key);
+        if (e.Item.Key is { } key)
+        {
+            SettingsSidebar.SelectedKey = key;
+            SettingsPageView.ShowSection(key);
+        }
     }
 
     internal Task OpenFrameworkDownloadsAsync(string frameworkId, Guid instanceId, Guid presetId, string? presetVersion)
@@ -539,7 +543,7 @@ public partial class MainWindow : ArcWindow
             var server = model.Servers.Server;
             if (server.Snapshot?.State == ServerState.RecoveryRequired)
             {
-                var exit = await ChooseAsync("退出服主管理界面",
+                var exit = await ChooseAsync("退出服务端管理",
                     "上次启动未能确认清理完成，需要恢复检查。这不表示服务器仍在运行。退出界面不会尝试停服或清除恢复状态。",
                     "退出界面", "取消");
                 if (exit == 0) { allowExit = true; Close(); }
@@ -554,11 +558,12 @@ public partial class MainWindow : ArcWindow
                 return;
             }
             var confirmedRun = server.RunId;
-            var choice = await ChooseAsync("退出服主管理界面",
-                "服务器仍在运行。仅退出界面不会停服，SteamCMD 任务也会继续。",
-                "保持运行并退出", "停服后退出", "取消");
-            if (choice == 0) { allowExit = true; Close(); }
-            else if (choice == 1 && wasActive)
+            var savedExitAction = model.ExitPromptAction;
+            var choice = savedExitAction is "direct" or "stop"
+                ? savedExitAction
+                : await ShowExitDialogAsync();
+            if (choice == "direct") { allowExit = true; Close(); }
+            else if (choice == "stop" && wasActive)
             {
                 if (server.RunId != confirmedRun) { await ChooseAsync("会话已变化", "请核对新的运行会话后重新选择退出方式。", "返回"); return; }
                 if (await model.Servers.StopAndWaitAsync(TimeSpan.FromSeconds(30))) { allowExit = true; Close(); }
@@ -567,6 +572,22 @@ public partial class MainWindow : ArcWindow
         }
         catch (Exception) { await ChooseAsync("退出操作失败", "界面保持打开，请检查宿主状态后重试。", "返回"); }
         finally { closingFlow = false; }
+    }
+
+    private async Task<string?> ShowExitDialogAsync()
+    {
+        ExitDontAskAgain.IsChecked = false;
+        PromptVisibilityChanged?.Invoke(true);
+        try
+        {
+            var shown = ExitDialog.ShowAsync(this);
+            ExitDialog.Surface?.Classes.Add("exit-dialog");
+            var result = await shown as string;
+            if (result is "direct" or "stop" && ExitDontAskAgain.IsChecked == true && DataContext is ShellViewModel model)
+                model.ExitPromptAction = result;
+            return result;
+        }
+        finally { PromptVisibilityChanged?.Invoke(false); }
     }
 
     public void SetBackground(Stream stream)

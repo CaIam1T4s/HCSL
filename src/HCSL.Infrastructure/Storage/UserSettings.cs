@@ -35,6 +35,7 @@ public sealed record UserSettingsProfile
     public int LogFontSize { get; init; } = 14;
     public int LogCacheRetentionDays { get; init; } = 30;
     public int LogCacheMaxMiB { get; init; } = 512;
+    public string ExitPromptAction { get; init; } = "prompt";
     public int MemoryAllocationMiB { get; init; } = ServerMemoryPolicy.DefaultAllocationMiB;
     public string StartupInstanceId { get; init; } = "";
     public IReadOnlyList<ExternalLibrarySetting> ExternalLibraries { get; init; } = [];
@@ -126,6 +127,7 @@ public sealed record UserSettingsProfile
             LogFontSize = Math.Clamp(Value(node, "logs.fontSize", 14), 8, 32),
             LogCacheRetentionDays = Math.Clamp(Value(node, "logs.retentionDays", 30), 1, 3650),
             LogCacheMaxMiB = Math.Clamp(Value(node, "logs.maxMiB", 512), 16, 102400),
+            ExitPromptAction = NormalizeExitPromptAction(Text(node, "appearance.exitPromptAction", "prompt")),
             MemoryAllocationMiB = ServerMemoryPolicy.NormalizeAllocation(Value(node, "server.memoryAllocationMiB", ServerMemoryPolicy.DefaultAllocationMiB)),
             StartupInstanceId = Guid.TryParse(Text(node, "startup.instanceId", ""), out var id) && id != Guid.Empty ? id.ToString("D") : "",
             ExternalLibraries = node["storage.externalLibraries"] is JsonArray libraries
@@ -220,6 +222,7 @@ public sealed record UserSettingsProfile
         node["logs.fontSize"] = LogFontSize;
         node["logs.retentionDays"] = LogCacheRetentionDays;
         node["logs.maxMiB"] = LogCacheMaxMiB;
+        node["appearance.exitPromptAction"] = ExitPromptAction;
         node["server.memoryAllocationMiB"] = MemoryAllocationMiB;
         node["startup.instanceId"] = StartupInstanceId;
         var libraries = new JsonArray();
@@ -257,6 +260,7 @@ public sealed record UserSettingsProfile
     }
     private static string NormalizeAccent(string value) => AccentKeys.Contains(value, StringComparer.OrdinalIgnoreCase)
         ? value.ToLowerInvariant() : DefaultAccent;
+    private static string NormalizeExitPromptAction(string value) => value is "direct" or "stop" ? value : "prompt";
     private static T Value<T>(JsonObject node, string key, T fallback) => node[key] is JsonValue value && value.TryGetValue<T>(out var result) ? result : fallback;
     private static string Text(JsonObject node, string key, string fallback) => Value(node, key, fallback);
     private static double Number(JsonObject node, string key, double fallback, double min, double max)

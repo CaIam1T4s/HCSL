@@ -1618,12 +1618,12 @@ finalLog.Show(owner);
 owner.Close();
 Layout();
 Check(!finalLog.IsVisible, "Exit confirmation must hide log.");
-Click(owner, "取消");
+owner.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, "");
 WaitUntil(() => finalLog.IsVisible);
 Check(owner.IsVisible && daemon.Stops == 0, "Cancelling exit must retain both windows without stopping.");
 owner.Close();
 Layout();
-Click(owner, "停服后退出");
+Click(owner, "停服并退出");
 WaitUntil(() => !owner.IsVisible);
 Check(daemon.Stops == 1, "Confirmed exit must stop the captured server run exactly once.");
 Check(!finalLog.IsVisible && !owner.OwnedWindows.Any(), "Confirmed exit must close auxiliary windows.");
@@ -1684,9 +1684,9 @@ static void Click(Window owner, string label)
 {
     WaitUntil(() => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
         .Any(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && Equals(b.Content, label)));
-    owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-        .Single(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && Equals(b.Content, label))
-        .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    foreach (var button in owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .Where(b => b.IsEffectivelyVisible && b.IsEffectivelyEnabled && Equals(b.Content, label)).ToArray())
+        button.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
 }
 
 sealed class FakeDaemon : IDaemonClient

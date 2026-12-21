@@ -34,8 +34,7 @@ Build only the affected project (`dotnet build <project> -c Debug --no-restore -
 matching test section (`dotnet run --project tests/<suite> -c Debug --no-build -- --only <section>`).
 Use Debug for routine builds and verification. Keep Host Debug output in
 `src/HCSL.Host/bin/Debug/net10.0` and launch the Host from that directory. Do not redirect
-Debug builds to temporary output directories; resolve output locks without stopping an active Daemon task.
-Windows client functionality must behave the same in
+Debug builds to temporary output directories. The operator authorizes interrupting the running Host and CS2 servers it manages when needed to build a new Host; stop only those owned processes, preserve unrelated processes, and report the interruption in the verification result. Windows client functionality must behave the same in
 Debug and Release; do not gate Windows client capabilities behind `DEBUG`.
 
 **Never run the full suite** (`./build/test-fast.sh full`) without explicit permission from the
