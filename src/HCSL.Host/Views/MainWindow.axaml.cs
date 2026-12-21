@@ -554,7 +554,7 @@ public partial class MainWindow : ArcWindow
                 return;
             }
             var confirmedRun = server.RunId;
-            var savedExitAction = UserSettings?.Current.ExitPromptAction;
+            var savedExitAction = model.ExitPromptAction;
             var choice = savedExitAction is "direct" or "stop"
                 ? savedExitAction
                 : await ShowExitDialogAsync();
@@ -579,8 +579,8 @@ public partial class MainWindow : ArcWindow
             var shown = ExitDialog.ShowAsync(this);
             ExitDialog.Surface?.Classes.Add("exit-dialog");
             var result = await shown as string;
-            if (result is "direct" or "stop" && ExitDontAskAgain.IsChecked == true && UserSettings is { } settings)
-                settings.Update(current => current with { ExitPromptAction = result });
+            if (result is "direct" or "stop" && ExitDontAskAgain.IsChecked == true && DataContext is ShellViewModel model)
+                model.ExitPromptAction = result;
             return result;
         }
         finally { PromptVisibilityChanged?.Invoke(false); }

@@ -81,6 +81,7 @@ public partial class App : Avalonia.Application
                     _ => "跟随系统"
                 },
                 SelectedAccent = userSettings.Accent,
+                ExitPromptAction = userSettings.ExitPromptAction,
                 BackgroundOpacityPercent = userSettings.BackgroundOpacityPercent,
                 SidebarTintPercent = userSettings.SidebarTintPercent,
                 SidebarBlurRadius = userSettings.SidebarBlurRadius,
