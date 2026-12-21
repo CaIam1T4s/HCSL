@@ -65,7 +65,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
     public void Show(Control next, DirectionalTransitionStyle nextStyle, bool animate = true)
     {
-        if (!Children.Contains(next)) throw new InvalidOperationException("The transition child must belong to this layer.");
+        if (!Children.Contains(next)) Children.Add(next);
         if (active == next)
         {
             next.IsVisible = true;
@@ -75,7 +75,8 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
         if (active is null)
         {
-            foreach (var child in Children) Hide(child);
+            foreach (var child in Children.ToArray())
+                if (!ReferenceEquals(child, next)) { Hide(child); Children.Remove(child); }
             active = next;
             ShowAtRest(next);
             return;
@@ -150,7 +151,11 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
     {
         if (incoming is null) return;
         var next = incoming;
-        if (outgoing is { } previous && !ReferenceEquals(previous, next)) Hide(previous);
+        if (outgoing is { } previous && !ReferenceEquals(previous, next))
+        {
+            Hide(previous);
+            Children.Remove(previous);
+        }
         ShowAtRest(next);
         active = next;
         outgoing = null;
