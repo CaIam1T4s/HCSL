@@ -11,7 +11,7 @@
             <lucide:LucideIcon Kind="ArrowLeft" Width="16" Height="16"/>
           </arc:Button>
           <TextBlock x:Name="ScopeTitleText" IsVisible="False" VerticalAlignment="Center"
-                     FontSize="{arc:ArcDesignTokenResource TypeBase}"/>
+                     FontSize="{arc:TitleBarTokenResource TitleFontSize}" FontWeight="Medium"/>
           <arc:Badge x:Name="ServerStatusBadge" Size="Medium"/>
         </StackPanel>
       </arc:TitleBar.LeftContent>
