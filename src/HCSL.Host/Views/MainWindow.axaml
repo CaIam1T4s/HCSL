@@ -120,7 +120,12 @@
           </Border>
         </Grid>
         <Grid Grid.Column="1">
-          <pages:HomePage x:Name="HomeLaunchPage" IsVisible="{Binding IsHome}" Margin="{DynamicResource WorkspaceInset}"/>
+          <Border x:Name="HomeWorkspace" Classes="workspace-panel" IsVisible="{Binding IsHome}"
+                  Margin="{DynamicResource WorkspaceInset}" CornerRadius="{DynamicResource WorkspaceCornerRadius}">
+            <Border CornerRadius="{DynamicResource WorkspaceCornerRadius}" ClipToBounds="True">
+              <pages:HomePage x:Name="HomeLaunchPage"/>
+            </Border>
+          </Border>
           <Border x:Name="MainWorkspace" Classes="workspace-panel" IsVisible="{Binding !IsHome}" Margin="{DynamicResource WorkspaceInset}"
                   CornerRadius="{DynamicResource WorkspaceCornerRadius}">
           <Border CornerRadius="{DynamicResource WorkspaceCornerRadius}" ClipToBounds="True">
