@@ -29,6 +29,8 @@ public partial class DownloadsPage : UserControl
         InitializeFrameworkCatalog();
         RefreshButton.Icon = Lucide.Geometry(LucideIconKind.RotateCw);
         SettingsButton.Icon = Lucide.Geometry(LucideIconKind.Settings);
+        RecoverDownloadButton.Icon = Lucide.Geometry(LucideIconKind.RotateCcw);
+        RebuildBaselineButton.Icon = Lucide.Geometry(LucideIconKind.ShieldCheck);
         timer.Tick += (_, _) =>
         {
             var time = elapsed.Elapsed;
