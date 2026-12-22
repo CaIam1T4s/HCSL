@@ -127,6 +127,9 @@ public partial class MainWindow
         starting = true;
         try
         {
+            // Page transitions detach inactive pages. Rebind the launch page before a contextual start so its preflight state stays current.
+            if (DataContext is ShellViewModel launchShell && !ReferenceEquals(HomeLaunchPage.DataContext, launchShell))
+                HomeLaunchPage.DataContext = launchShell;
             if (await HomeLaunchPage.PrepareLaunchAsync() is { } issue)
             {
                 ShowInstanceNotification("暂时无法启动实例", issue);

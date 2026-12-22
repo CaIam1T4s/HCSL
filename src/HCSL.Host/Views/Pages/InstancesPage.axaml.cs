@@ -69,7 +69,14 @@ public partial class InstancesPage : UserControl
         DeletePopover.Closed += (_, _) => { if (!operating) { pendingDelete = null; DeleteConfirm.IsConfirmed = false; } };
         PropertiesPopover.Closed += (_, _) => propertiesId = null;
         DataContextChanged += (_, _) => Subscribe();
-        AttachedToVisualTree += (_, _) => Subscribe();
+        AttachedToVisualTree += (_, _) =>
+        {
+            Subscribe();
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (IsEffectivelyVisible) Update();
+            }, DispatcherPriority.Loaded);
+        };
         DetachedFromVisualTree += (_, _) => { Unsubscribe(); CloseOverlays(); };
         PropertyChanged += (_, e) =>
         {
@@ -115,7 +122,19 @@ public partial class InstancesPage : UserControl
     {
         if (InstanceChoices is null) return;
         CloseOverlays();
+        ApplySearchWhenReady();
+    }
+
+    private void ApplySearchWhenReady()
+    {
+        if (!IsEffectivelyVisible) return;
+        if (visibleRows.Any(row => InstanceChoices.ContainerFromItem(row) is null))
+        {
+            Dispatcher.UIThread.Post(ApplySearchWhenReady, DispatcherPriority.Loaded);
+            return;
+        }
         Update();
+        InstanceChoices.UpdateLayout();
     }
     private HostInstanceItem[]? externalInstances;
 
@@ -139,6 +158,7 @@ public partial class InstancesPage : UserControl
 
     private void Update()
     {
+        if (shell is null && DataContext is ShellViewModel) Subscribe();
         if (Model is not { } model || shell is null) return;
         var items = externalInstances is null ? model.Instances.ToArray() : externalInstances;
         updating = true;
@@ -186,11 +206,12 @@ public partial class InstancesPage : UserControl
                 var container = InstanceChoices.ContainerFromItem(row) as Control;
                 var presence = container?.GetVisualDescendants()
                     .OfType<PresenceHost>().FirstOrDefault(p => p.Name == "RowPresence");
-                if (IsEffectivelyVisible && presence is { IsLoaded: true } &&
-                    ArcMotion.GetEffectiveLevel(presence) != ArcMotionLevel.Off)
+                if (IsEffectivelyVisible &&
+                    (presence is null || presence.IsLoaded) &&
+                    (presence is null || ArcMotion.GetEffectiveLevel(presence) != ArcMotionLevel.Off))
                 {
-                    // Full scales/fades and Reduced fades. Refresh removals follow the same exit lifecycle.
-                    // Retain by completion, not an instantaneous Progress sample while bindings are updating.
+                    // Keep a row in the source until its container exists and Arc has completed the exit.
+                    // A route transition can update the collection one layout pass before the item template mounts.
                     exitingRows.Add(row.Id);
                     row.SetPresent(false);
                     desired.Insert(Math.Min(visibleRows.IndexOf(row), desired.Count), row);

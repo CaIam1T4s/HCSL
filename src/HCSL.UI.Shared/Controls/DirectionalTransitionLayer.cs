@@ -65,6 +65,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
     public void Show(Control next, DirectionalTransitionStyle nextStyle, bool animate = true)
     {
+        if (next.DataContext is null && DataContext is { } dataContext) next.DataContext = dataContext;
         if (!Children.Contains(next)) Children.Add(next);
         if (active == next)
         {
@@ -75,8 +76,8 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
 
         if (active is null)
         {
-            foreach (var child in Children.ToArray())
-                if (!ReferenceEquals(child, next)) { Hide(child); Children.Remove(child); }
+            foreach (var child in Children)
+                if (!ReferenceEquals(child, next)) Hide(child);
             active = next;
             ShowAtRest(next);
             return;
@@ -153,10 +154,7 @@ public sealed class DirectionalTransitionLayer : Panel, IDisposable
         if (incoming is null) return;
         var next = incoming;
         if (outgoing is { } previous && !ReferenceEquals(previous, next))
-        {
             Hide(previous);
-            Children.Remove(previous);
-        }
         ShowAtRest(next);
         active = next;
         outgoing = null;

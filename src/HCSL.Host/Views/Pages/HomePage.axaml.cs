@@ -91,7 +91,7 @@ public partial class HomePage : UserControl
     private void Update()
     {
         if (model is not { } m) return;
-        if (IsVisible && m.CanSelectInstance && DataContext is ShellViewModel shell &&
+        if (IsEffectivelyVisible && m.CanSelectInstance && DataContext is ShellViewModel { IsHome: true } shell &&
             shell.StartupInstanceId is { } startup && m.Selected?.Entry.Id != startup &&
             m.Instances.FirstOrDefault(i => i.Entry.Id == startup) is { } startupItem)
             m.Selected = startupItem;
@@ -138,7 +138,7 @@ public partial class HomePage : UserControl
             Feedback.IsVisible = Feedback.Content is not null;
         }
         finally { updating = false; }
-        if ((IsVisible || DataContext is ShellViewModel { IsInstance: true }) && instance is not null && preset is not null &&
+        if (IsEffectivelyVisible && DataContext is ShellViewModel { IsHome: true } && instance is not null && preset is not null &&
             m.Server.Connected && !m.Busy && !reading && !editing)
         {
             var key = (instance.Id, preset.Id, preset.Revision);
@@ -157,6 +157,7 @@ public partial class HomePage : UserControl
 
     internal async Task<string?> PrepareLaunchAsync()
     {
+        if (model is null && DataContext is ShellViewModel) Subscribe();
         if (model?.Selected?.Entry.Definition is not { } instance || CurrentPreset is not { } preset)
             return "请先选择实例和预设。";
         var key = (instance.Id, preset.Id, preset.Revision);

@@ -192,6 +192,7 @@ public partial class MainWindow
         var sidebarKind = shell.IsSettings ? "settings" : shell.IsPresetScope ? "preset" :
             shell.IsInstanceScopeVisible ? "instance" : shell.IsInstances ? "library" : "main";
         var sidebarChanged = lastSidebarKind is not null && lastSidebarKind != sidebarKind;
+        MainSidebar.SelectedKey = shell.SelectedPage.Id;
         var sidebar = sidebarKind switch
         {
             "settings" => SettingsSidebar as Control,
