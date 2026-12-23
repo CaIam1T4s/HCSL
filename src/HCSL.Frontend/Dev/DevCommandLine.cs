@@ -80,7 +80,7 @@ public static class DevCommandLine
           --version <v>          test mms: package version (default 2.0.0).
           --enable               test mms: add the package to the selected preset.
           --force                test mms/gc: overwrite an existing package version.
-          --allow-low-memory     start: allow 3072..4095 MiB free memory.
+          --allow-low-memory     start: compatibility flag for the server runtime.
           --follow --after <n>   logs: stream new lines / start after a sequence.
           --install <id>         frameworks: install metamod, counterstrikesharp or source2mod.
           --no-runtime           frameworks: CounterStrikeSharp without the bundled .NET runtime.

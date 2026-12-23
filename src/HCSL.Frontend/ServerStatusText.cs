@@ -49,17 +49,11 @@ public static class ServerStatusText
     public static string? CodeHint(string? code, bool english) => code switch
     {
         "HCSL-SERVER-DEPLOYMENT" => english
-            ? "No deployment yet. Run: build/HCSL.DeploymentCheck --instance <UUID> --deploy"
-            : "尚未部署该实例。先运行：build/HCSL.DeploymentCheck --instance <UUID> --deploy",
+            ? "No current deployment. Deploy this instance from the interface before starting it."
+            : "尚未部署该实例。请先在界面中执行部署。",
         "HCSL-SERVER-STALE" => english
             ? "Instance or preset changed after deployment. Redeploy before starting."
             : "部署后实例或预设已修改。请重新部署后再启动。",
-        "HCSL-SERVER-MEMORY" => english
-            ? "Less than 3072 MiB is available; confirmation cannot bypass this floor."
-            : "可用内存不足 3072 MiB，即使确认也禁止启动。",
-        "HCSL-SERVER-MEMORY-WARNING" => english
-            ? "Available memory is below 4096 MiB. Confirm in the GUI/TUI or pass --allow-low-memory with CLI --start; below 3072 MiB remains blocked."
-            : "可用内存不足 4096 MiB。请在 GUI/TUI 确认，或 CLI --start 加 --allow-low-memory；低于 3072 MiB 仍禁止启动。",
         "HCSL-SERVER-PLATFORM" => english
             ? "Server lifecycle is Linux-only in this build."
             : "当前构建仅在 Linux 上提供服务器生命周期。",

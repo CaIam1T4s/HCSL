@@ -39,7 +39,7 @@ Core `ServerMapRules` 统一普通地图标识/工坊单图 ID；预设可选 `M
 
 ## HOST GUI 服务器控制
 
-HOST 已接入已有实例选择、真实状态、启动/停服/恢复确认、低内存二次确认、「部署（不启动，先显示只读预览）」「恢复部署」、独立进度/日志窗口与实例密码编辑；部署走 `ServerAction.Deploy`（Daemon 串行化、自动探测 reflink/全量复制、不启动 CS2），与 CLI `hcsl deploy` 语义一致；编排放 `HCSL.Frontend/HostServerController`，复用已有 `ServerController`/`InstanceClient`，不把平台或存储放进 GUI。退出可保留运行、等待停服确认再退出或取消；关闭日志/释放前端不停止服务器。GUI 实例列表已通过 HostServerController/InstanceClient 接入创建、编辑、删除（捕获 Id/Revision、运行/恢复保护、删除确认、本机 IP 只读）；预设 CRUD 与 CFG 管理已接入，真实 GUI 开服交互尚未验收，详见 `docs/gui-server-management.md`。
+HOST 已接入已有实例选择、真实状态、启动/停服/恢复确认、服务器内存分配设置与运行状态提示、「部署（不启动，先显示只读预览）」「恢复部署」、独立进度/日志窗口与实例密码编辑；部署走 `ServerAction.Deploy`（Daemon 串行化、自动探测 reflink/全量复制、不启动 CS2），与 CLI `hcsl deploy` 语义一致；编排放 `HCSL.Frontend/HostServerController`，复用已有 `ServerController`/`InstanceClient`，不把平台或存储放进 GUI。退出可保留运行、等待停服确认再退出或取消；关闭日志/释放前端不停止服务器。GUI 实例列表已通过 HostServerController/InstanceClient 接入创建、编辑、删除（捕获 Id/Revision、运行/恢复保护、删除确认、本机 IP 只读）；预设 CRUD 与 CFG 管理已接入，真实 GUI 开服交互尚未验收，详见 `docs/gui-server-management.md`。
 
 ## 玩家客户端实现
 

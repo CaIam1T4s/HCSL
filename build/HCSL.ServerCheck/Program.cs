@@ -11,7 +11,7 @@ if (args.Contains("--help"))
         "--start | --status | --logs | --stop | --recover | --query <command> --run <UUID> [--confirm-write]\n" +
         "[--instance <UUID>] [--run <UUID>] [--after <sequence>] [--timeout 1..300] [--wait]\n" +
         "[--settings <absolute path>] [--pipe <name>] [--allow-low-memory]\n" +
-        "Start requires current deployment and systemd/cgroup v2. Below 3072 MiB is blocked; 3072..4095 MiB requires --allow-low-memory (this start only).\n" +
+        "Start requires current deployment and systemd/cgroup v2.\n" +
         "Initial mode is loopback LAN, insecure, without plugin/access-rule deployment. --stop requires --run.\n" +
         "Closing this CLI does not stop the daemon-owned server. --wait waits for map readiness/cleanup.\n" +
         "Examples: --status | --query \"meta version\" (current run) | --start --instance <UUID> --wait | --stop --run current");
