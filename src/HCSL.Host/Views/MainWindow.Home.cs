@@ -205,6 +205,7 @@ public partial class MainWindow
         Control pageHost = shell.IsPresetScope ? PresetScopeHost : shell.IsInstanceScopeVisible ? InstanceScopeHost :
             shell.IsSettings ? SettingsPageView : shell.IsDownloads ? Downloads : shell.IsInstances ? DefaultInstancesPage : HomeLaunchPage;
         var enteringNewHost = PageTransitionLayer.ActiveControl != pageHost;
+        if (enteringNewHost) WorkspaceScrollViewer.Offset = default;
 
         SidebarTransitionLayer.Show(sidebar, sidebarChanged ? DirectionalTransitionStyle.SlideFromLeft : DirectionalTransitionStyle.Fade,
             !initial && sidebarChanged);
@@ -241,6 +242,10 @@ public partial class MainWindow
         var inScope = scopedName is { Length: > 0 };
         var browsingLibraries = shell?.IsInstances == true;
         var titleScope = inScope || browsingLibraries || settingsScope;
+        WorkspaceScrollViewer.VerticalScrollBarVisibility = settingsScope
+            ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        if (settingsScope) WorkspaceScrollViewer.Offset = default;
         UpdateLibraryScope(browsingLibraries, shell?.IsInstance == true);
         ScopeBackButton.IsVisible = titleScope;
         var scopeTitle = settingsScope ? "设置" : browsingLibraries ? "实例列表" : !inScope ? ""
