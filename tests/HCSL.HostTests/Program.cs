@@ -671,6 +671,9 @@ if (only is "home")
         "A runtime write lock must explain refused changes, preserve the map and prevent startup.");
     daemon.IdleForPresetTests = true;
     PumpUntil(server.RefreshAsync()); Layout();
+    Check(!home.FindControl<Alert>("Feedback")!.IsVisible && instances.IsEffectivelyEnabled &&
+          presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
+        "Restoring an idle host must clear the stale configuration lock message and re-enable startup configuration.");
     daemon.PoolReadError = true;
     home.FindControl<TKCode.Arc.Button>("RetryButton")!.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     WaitUntil(() => home.FindControl<TKCode.Arc.Button>("RetryButton")!.IsVisible && !model.Busy);

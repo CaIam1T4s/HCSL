@@ -100,6 +100,7 @@ public partial class HomePage : UserControl
         var hasInstance = instance is not null;
         var selectable = !editing && !reading && !m.Busy && !m.Server.Busy;
         var writable = m.CanMutate && selectable;
+        if (m.CanMutate) configurationFailure = null;
         updating = true;
         try
         {
@@ -114,7 +115,8 @@ public partial class HomePage : UserControl
             ConfigurationButton.IsDisabled = !hasInstance;
             if (!hasInstance) ConfigurationPopover.IsOpen = false;
             InstanceRow.IsVisible = PresetRow.IsVisible = hasInstance;
-            InstancePicker.IsEnabled = PresetPicker.IsEnabled = selectable;
+            InstancePicker.IsEnabled = selectable && m.CanSelectInstance;
+            PresetPicker.IsEnabled = MapPicker.IsEnabled = selectable;
             MapRow.IsVisible = MapPicker.IsVisible = hasInstance && maps.Length > 0;
             MapPicker.IsEnabled = selectable && failure is null;
             PoolButton.IsVisible = hasInstance && preset is not null && instance is not null && !reading
