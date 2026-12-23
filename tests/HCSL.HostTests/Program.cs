@@ -605,6 +605,10 @@ if (only is "home")
         "Startup actions must share a height larger than the default compact preset.");
     Check(instances.Size == ControlSize.Small && presets.Size == ControlSize.Small && maps.Size == ControlSize.Small,
         "Startup configuration fields must use the compact Arc size.");
+    var mapMenuMinWidth = maps.GetType().GetProperty("MenuMinWidth",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(maps);
+    Check(mapMenuMinWidth is double { } menuWidth && menuWidth == 220,
+        $"The map selector must widen only its opened menu (closedWidth={maps.Bounds.Width:0.##}, menuWidth={mapMenuMinWidth ?? "unset"}).");
     Check(launch.MinWidth == 0,
         "The launch action must size to padded content rather than a fixed minimum width.");
     var actionRow = launch.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "PART_Row");
@@ -623,8 +627,8 @@ if (only is "home")
     Check(popover.IsOpen && instances.IsVisible && presets.IsVisible && maps.IsVisible,
         "Configuration action must reveal all three compact Select pickers.");
     Check(instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled &&
-          instances.Bounds.Width == 120 && presets.Bounds.Width == 120 && maps.Bounds.Width == 220,
-        $"Idle configuration pickers must be interactive and use stable widths (enabled={instances.IsEffectivelyEnabled}/{presets.IsEffectivelyEnabled}/{maps.IsEffectivelyEnabled}, width={instances.Bounds.Width:0.##}/{presets.Bounds.Width:0.##}/{maps.Bounds.Width:0.##}).");
+          instances.Bounds.Width == 120 && presets.Bounds.Width == 120 && maps.Bounds.Width == 120,
+        $"Idle configuration pickers must be interactive and keep compact closed fields (enabled={instances.IsEffectivelyEnabled}/{presets.IsEffectivelyEnabled}/{maps.IsEffectivelyEnabled}, width={instances.Bounds.Width:0.##}/{presets.Bounds.Width:0.##}/{maps.Bounds.Width:0.##}).");
     foreach (var picker in new[] { instances, presets, maps })
     {
         var row = (Grid)picker.Parent!;

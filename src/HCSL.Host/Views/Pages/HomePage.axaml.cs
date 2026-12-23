@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -30,6 +31,10 @@ public partial class HomePage : UserControl
     public HomePage()
     {
         InitializeComponent();
+        // Arc 1.1.0 documents MenuMinWidth but exposes its setter as non-public. Keep the closed field compact
+        // while widening only the opened map menu until the package exposes the setter normally.
+        typeof(TKCode.Arc.Select).GetProperty("MenuMinWidth", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            ?.SetValue(MapPicker, 220d);
         PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && IsVisible) { loaded = null; Update(); } };
         // Arc 1.1.0 measures the action using PART_Row.Margin, not Button.Padding.
         // Forward the dynamic Arc padding preset without imposing a minimum width.
