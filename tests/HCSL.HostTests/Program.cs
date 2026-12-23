@@ -230,7 +230,7 @@ if (only is null or "settings")
     Check(visibleResetsAtStart.All(tag => tag is "library" or "executable" or "login-timeout" or "install-timeout"),
         "Only path and SteamCMD resets may be visible before optional settings are changed: " + string.Join(",", visibleResetsAtStart) +
         $"; font={shell.LogFontFamily}; preferred={HCSL.UI.Shared.Services.MonospaceFont.PreferredFamilyName}; default={shell.IsLogFontFamilyDefault}");
-    Check(page.FindControl<TKCode.Arc.Button>("BackgroundResetButton") is { IsVisible: false },
+    Check(page.FindControl<TKCode.Arc.Button>("BackgroundResetButton") is { IsEffectivelyVisible: false },
         "Background reset must stay hidden until a custom image is selected.");
     using (var wallpaper = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96)))
     using (var wallpaperStream = new MemoryStream())
@@ -240,8 +240,10 @@ if (only is null or "settings")
         owner.SetBackground(wallpaperStream); Layout();
     }
     var backgroundReset = page.FindControl<TKCode.Arc.Button>("BackgroundResetButton")!;
+    WaitUntil(() => backgroundReset.IsEffectivelyVisible);
     Check(backgroundReset.IsEffectivelyVisible, "Selecting a custom wallpaper must reveal its reset action.");
-    backgroundReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    backgroundReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    WaitUntil(() => !backgroundReset.IsEffectivelyVisible);
     Check(!backgroundReset.IsEffectivelyVisible, "Resetting wallpaper must hide its reset action.");
     foreach (var size in new[] { new Size(1280, 800), new Size(900, 600) })
     {

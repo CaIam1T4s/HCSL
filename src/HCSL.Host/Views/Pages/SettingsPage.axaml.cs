@@ -481,7 +481,7 @@ public partial class SettingsPage : UserControl
         { window.ShowInstanceNotification("无法选择 SteamCMD", error.Message); }
     }
 
-    internal void UpdateBackgroundReset(bool hasCustomImage) => BackgroundResetButton.IsVisible = hasCustomImage;
+    internal void UpdateBackgroundReset(bool hasCustomImage) => BackgroundResetPresence.IsPresent = hasCustomImage;
 
     private async void ChooseBackground(object? sender, RoutedEventArgs e)
     {

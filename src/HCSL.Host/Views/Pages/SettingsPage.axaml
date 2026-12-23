@@ -82,9 +82,11 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="背景图片" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" x:Name="BackgroundResetButton" Click="ResetBackground" IsVisible="False" AutomationProperties.Name="恢复默认背景图片">
-                <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              <arc:PresenceHost x:Name="BackgroundResetPresence" Mode="Fade" IsPresent="False">
+                <arc:Button Classes="setting-reset" x:Name="BackgroundResetButton" Click="ResetBackground" AutomationProperties.Name="恢复默认背景图片">
+                  <lucide:LucideIcon Kind="Undo2"/>
+                </arc:Button>
+              </arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:Button x:Name="BackgroundPickerButton" Classes="setting-browse" Click="ChooseBackground"
