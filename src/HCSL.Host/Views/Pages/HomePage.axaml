@@ -35,7 +35,7 @@
           <Grid x:Name="MapRow" ColumnDefinitions="Auto,*" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
             <TextBlock Text="启动地图" VerticalAlignment="Center" HorizontalAlignment="Left"/>
             <arc:Select x:Name="MapPicker" Grid.Column="1" Label=""
-                        Size="Small" Width="120" MinWidth="0" Placeholder="启动地图" HorizontalAlignment="Right"
+                        Size="Small" Width="220" MinWidth="0" Placeholder="启动地图" HorizontalAlignment="Right"
                         AutomationProperties.Name="启动地图"/>
           </Grid>
           <arc:Button x:Name="PoolButton" Size="Small" Variant="Secondary" HorizontalAlignment="Stretch" Click="ManagePool">

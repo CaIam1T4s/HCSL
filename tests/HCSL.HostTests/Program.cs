@@ -623,8 +623,8 @@ if (only is "home")
     Check(popover.IsOpen && instances.IsVisible && presets.IsVisible && maps.IsVisible,
         "Configuration action must reveal all three compact Select pickers.");
     Check(instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled &&
-          instances.Bounds.Width == 120 && presets.Bounds.Width == 120 && maps.Bounds.Width == 120,
-        $"Idle configuration pickers must be interactive and use a stable width (enabled={instances.IsEffectivelyEnabled}/{presets.IsEffectivelyEnabled}/{maps.IsEffectivelyEnabled}, width={instances.Bounds.Width:0.##}/{presets.Bounds.Width:0.##}/{maps.Bounds.Width:0.##}).");
+          instances.Bounds.Width == 120 && presets.Bounds.Width == 120 && maps.Bounds.Width == 220,
+        $"Idle configuration pickers must be interactive and use stable widths (enabled={instances.IsEffectivelyEnabled}/{presets.IsEffectivelyEnabled}/{maps.IsEffectivelyEnabled}, width={instances.Bounds.Width:0.##}/{presets.Bounds.Width:0.##}/{maps.Bounds.Width:0.##}).");
     foreach (var picker in new[] { instances, presets, maps })
     {
         var row = (Grid)picker.Parent!;
