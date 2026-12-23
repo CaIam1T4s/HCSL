@@ -224,9 +224,12 @@ if (only is null or "settings")
           page.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == shell.SidebarTintLabel) &&
           page.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == shell.SidebarBlurLabel),
         "Unit-bearing values beside settings sliders must remain visible.");
-    Check(page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Where(button => button.Classes.Contains("setting-reset"))
-        .All(button => !button.IsEffectivelyVisible),
-        "Reset buttons must be hidden while every setting is at its default value.");
+    var visibleResetsAtStart = page.GetVisualDescendants().OfType<TKCode.Arc.Button>()
+        .Where(button => button.Classes.Contains("setting-reset") && button.IsEffectivelyVisible)
+        .Select(button => button.Tag?.ToString()).ToArray();
+    Check(visibleResetsAtStart.All(tag => tag is "library" or "executable" or "login-timeout" or "install-timeout"),
+        "Only path and SteamCMD resets may be visible before optional settings are changed: " + string.Join(",", visibleResetsAtStart) +
+        $"; font={shell.LogFontFamily}; preferred={HCSL.UI.Shared.Services.MonospaceFont.PreferredFamilyName}; default={shell.IsLogFontFamilyDefault}");
     Check(page.FindControl<TKCode.Arc.Button>("BackgroundResetButton") is { IsVisible: false },
         "Background reset must stay hidden until a custom image is selected.");
     using (var wallpaper = new Avalonia.Media.Imaging.WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96)))
@@ -275,11 +278,14 @@ if (only is null or "settings")
                          page.FindControl<SegmentedControl>("ThemeSelector")!.Bounds.Width;
         Check(Math.Abs(themeRight - settingRight[0]) < 0.5,
             $"All setting controls must align right: theme={themeRight}, inputs={settingRight[0]}.");
-        foreach (var key in new[] { "appearance", "downloads", "about", "downloads" })
+        foreach (var key in new[] { "appearance", "server", "storage", "logs", "downloads", "about", "downloads" })
         {
             var beforeScroll = scroll.Offset.Y;
-            var headingName = key switch { "appearance" => "AppearanceHeading", "downloads" => "DownloadsHeading",
-                _ => "AboutHeading" };
+            var headingName = key switch
+            {
+                "appearance" => "AppearanceHeading", "server" => "ServerHeading", "storage" => "StorageHeading",
+                "logs" => "LogCacheHeading", "downloads" => "DownloadsHeading", _ => "AboutHeading"
+            };
             var heading = page.FindControl<TextBlock>(headingName)!;
             sidebar.RaiseEvent(new SidebarItemInvokedEventArgs(Sidebar.ItemInvokedEvent,
                 sidebar.Sections.SelectMany(section => section.Items).Single(item => item.Key == key)));

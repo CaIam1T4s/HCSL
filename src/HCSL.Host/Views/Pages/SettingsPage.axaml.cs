@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HCSL.Host.ViewModels;
 using HCSL.Infrastructure.Storage;
+using HCSL.Frontend;
 using TKCode.Arc;
 using TKCode.Arc.Motion;
 
@@ -428,7 +429,7 @@ public partial class SettingsPage : UserControl
     private void ResetSetting(object? sender, RoutedEventArgs e)
     {
         if (Model is not { } model || (sender as TKCode.Arc.Button)?.Tag is not string key) return;
-        if (key is "library" or "executable" or "login-timeout" or "install-timeout" && !model.SteamCmd.CanEdit) return;
+        if (key is "library" or "executable" or "login-timeout" or "install-timeout" or "memory" && !model.SteamCmd.CanEdit) return;
         switch (key)
         {
             case "theme": model.SelectedTheme = "跟随系统"; break;
@@ -436,6 +437,12 @@ public partial class SettingsPage : UserControl
             case "opacity": model.BackgroundOpacityPercent = 100; break;
             case "tint": model.SidebarTintPercent = 72; break;
             case "blur": model.SidebarBlurRadius = 18; break;
+            case "memory": model.MemoryAllocationMiB = HCSL.Core.ServerMemoryPolicy.DefaultAllocationMiB; break;
+            case "exit-action": model.ExitPromptAction = "prompt"; break;
+            case "log-font": model.LogFontFamily = HCSL.UI.Shared.Services.MonospaceFont.PreferredFamilyName; break;
+            case "log-size": model.LogFontSize = 14; break;
+            case "log-retention": model.LogCacheRetentionDays = 30; break;
+            case "log-size-limit": model.LogCacheMaxMiB = 512; break;
             case "library": model.ContentLibraryRoot = model.DefaultContentLibraryRoot; break;
             case "executable": model.SteamCmd.ExecutablePath = ""; break;
             case "login-timeout": model.SteamCmd.TimeoutSeconds = "600"; break;

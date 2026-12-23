@@ -47,7 +47,7 @@ public sealed class ShellViewModel : ObservableObject
     public SteamCmdController SteamCmd { get; }
     public HostServerController Servers { get; }
     public BaselineController Baseline { get; }
-    private string logFontFamily = "";
+    private string logFontFamily = MonospaceFont.PreferredFamilyName;
     public string LogFontFamily
     {
         get => logFontFamily;
@@ -55,10 +55,11 @@ public sealed class ShellViewModel : ObservableObject
         {
             if (logFontFamily == value) return;
             logFontFamily = value;
-            Notify(); Notify(nameof(LogFontPreviewFontFamily));
+            Notify(); Notify(nameof(IsLogFontFamilyDefault)); Notify(nameof(LogFontPreviewFontFamily));
         }
     }
     private int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB;
+    public bool IsMemoryAllocationDefault => MemoryAllocationMiB == ServerMemoryPolicy.DefaultAllocationMiB;
     public int MemoryAllocationMiB
     {
         get => memoryAllocationMiB;
@@ -68,7 +69,7 @@ public sealed class ShellViewModel : ObservableObject
             if (memoryAllocationMiB == normalized) return;
             memoryAllocationMiB = normalized;
             Servers.GlobalMemoryAllocationMiB = normalized;
-            Notify(); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryUsageWarnThreshold)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
+            Notify(); Notify(nameof(IsMemoryAllocationDefault)); Notify(nameof(MemoryAllocationGiB)); Notify(nameof(MemoryAllocationMaximumGiB)); Notify(nameof(MemoryUsageWarnThreshold)); Notify(nameof(IsMemoryAllocationOverAvailable)); Notify(nameof(MemoryAllocationBadgeLabel));
         }
     }
     public double MemoryAllocationGiB
@@ -144,7 +145,7 @@ public sealed class ShellViewModel : ObservableObject
             var normalized = Math.Clamp(value, 1, 3650);
             if (logCacheRetentionDays == normalized) return;
             logCacheRetentionDays = normalized;
-            Notify();
+            Notify(); Notify(nameof(IsLogCacheRetentionDaysDefault));
         }
     }
     private int logCacheMaxMiB = 512;
@@ -156,10 +157,17 @@ public sealed class ShellViewModel : ObservableObject
             var normalized = Math.Clamp(value, 16, 102400);
             if (logCacheMaxMiB == normalized) return;
             logCacheMaxMiB = normalized;
-            Notify();
+            Notify(); Notify(nameof(IsLogCacheMaxMiBDefault));
         }
     }
     public IReadOnlyList<SelectOption> LogFontOptions { get; }
+    public bool IsLogFontFamilyDefault => string.IsNullOrWhiteSpace(LogFontFamily) ||
+        string.Equals(LogFontFamily, "Cascadia Mono", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(LogFontFamily, MonospaceFont.PreferredFamilyName, StringComparison.OrdinalIgnoreCase);
+    public bool IsLogFontSizeDefault => LogFontSize == 14;
+    public bool IsLogCacheRetentionDaysDefault => LogCacheRetentionDays == 30;
+    public bool IsLogCacheMaxMiBDefault => LogCacheMaxMiB == 512;
+    public bool IsExitPromptActionDefault => ExitPromptAction == "prompt";
     public void RestoreDefaultLogFontFamily()
     {
         if (string.IsNullOrWhiteSpace(LogFontFamily)) LogFontFamily = MonospaceFont.PreferredFamilyName;
@@ -173,7 +181,7 @@ public sealed class ShellViewModel : ObservableObject
             var normalized = Math.Clamp(value, 8, 32);
             if (logFontSize == normalized) return;
             logFontSize = normalized;
-            Notify(); Notify(nameof(LogFontPreviewHeight)); Notify(nameof(LogFontPreviewLineHeight));
+            Notify(); Notify(nameof(IsLogFontSizeDefault)); Notify(nameof(LogFontPreviewHeight)); Notify(nameof(LogFontPreviewLineHeight));
         }
     }
     public double LogFontPreviewHeight => LogFontSize * 2 + 12;
@@ -542,7 +550,7 @@ public sealed class ShellViewModel : ObservableObject
             var normalized = value is "direct" or "stop" ? value : "prompt";
             if (exitPromptAction == normalized) return;
             exitPromptAction = normalized;
-            Notify();
+            Notify(); Notify(nameof(IsExitPromptActionDefault));
         }
     }
 

@@ -145,7 +145,12 @@
         </arc:SettingsRow>
         <arc:SettingsRow>
           <arc:SettingsRow.Leading>
-            <TextBlock Text="日志字体" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+              <TextBlock Text="日志字体" VerticalAlignment="Center"/>
+              <arc:Button Classes="setting-reset" Tag="log-font" Click="ResetSetting" IsVisible="{Binding !IsLogFontFamilyDefault}" AutomationProperties.Name="恢复默认日志字体">
+                <lucide:LucideIcon Kind="Undo2"/>
+              </arc:Button>
+            </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:Combobox x:Name="LogFontSelector" Label="" Size="Small" MaxDropDownHeight="160"
                         ItemsSource="{Binding LogFontOptions}" SelectedValue="{Binding LogFontFamily, Mode=TwoWay}"
@@ -153,7 +158,12 @@
         </arc:SettingsRow>
         <arc:SettingsRow>
           <arc:SettingsRow.Leading>
-            <TextBlock Text="日志字号" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+              <TextBlock Text="日志字号" VerticalAlignment="Center"/>
+              <arc:Button Classes="setting-reset" Tag="log-size" Click="ResetSetting" IsVisible="{Binding !IsLogFontSizeDefault}" AutomationProperties.Name="恢复默认日志字号">
+                <lucide:LucideIcon Kind="Undo2"/>
+              </arc:Button>
+            </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:NumberField x:Name="LogFontSizeInput" Label="字号" IsLabelVisible="False" Size="Small" Width="164"
                            Minimum="8" Maximum="32" Step="1" LargeStep="4" Suffix="px"
@@ -184,6 +194,7 @@
           </arc:SettingsRow>
           <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
+              <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
               <arc:Slider IsValueVisible="False" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
                           SmallChange="0.25" Value="{Binding MemoryAllocationGiB, Mode=TwoWay}"
                           AutomationProperties.Name="服务器内存分配">
@@ -191,13 +202,24 @@
                   <TextBlock Text="分配内存" VerticalAlignment="Center"/>
                 </arc:Slider.StartContent>
               </arc:Slider>
+              <arc:Button Classes="setting-reset" Tag="memory" Click="ResetSetting" IsVisible="{Binding !IsMemoryAllocationDefault}" AutomationProperties.Name="恢复默认服务器内存分配">
+                <lucide:LucideIcon Kind="Undo2"/>
+              </arc:Button>
+              </StackPanel>
               <arc:NumberField Grid.Column="1" Label="内存分配" IsLabelVisible="False" Size="Small"
                                Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"
                                Value="{Binding MemoryAllocationMiB, Mode=TwoWay}" AutomationProperties.Name="全局服务器内存分配 MiB"/>
             </Grid>
           </arc:SettingsRow>
           <arc:SettingsRow>
-            <arc:SettingsRow.Leading><TextBlock Text="退出服务端行为" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:SettingsRow.Leading>
+              <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+                <TextBlock Text="退出服务端行为" VerticalAlignment="Center"/>
+                <arc:Button Classes="setting-reset" Tag="exit-action" Click="ResetSetting" IsVisible="{Binding !IsExitPromptActionDefault}" AutomationProperties.Name="恢复默认退出服务端行为">
+                  <lucide:LucideIcon Kind="Undo2"/>
+                </arc:Button>
+              </StackPanel>
+            </arc:SettingsRow.Leading>
             <arc:SegmentedControl SelectedValue="{Binding ExitPromptAction, Mode=TwoWay}"
                                   AutomationProperties.Name="退出服务端行为">
               <arc:SegmentedOption Value="prompt" Label="每次询问"/>
@@ -273,13 +295,27 @@
             </Grid>
           </arc:SettingsRow>
           <arc:SettingsRow>
-            <arc:SettingsRow.Leading><TextBlock Text="保留天数" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:SettingsRow.Leading>
+              <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+                <TextBlock Text="保留天数" VerticalAlignment="Center"/>
+                <arc:Button Classes="setting-reset" Tag="log-retention" Click="ResetSetting" IsVisible="{Binding !IsLogCacheRetentionDaysDefault}" AutomationProperties.Name="恢复默认日志与缓存保留天数">
+                  <lucide:LucideIcon Kind="Undo2"/>
+                </arc:Button>
+              </StackPanel>
+            </arc:SettingsRow.Leading>
             <arc:NumberField Label="日志与缓存保留天数" IsLabelVisible="False" Size="Small" Width="164"
                              Minimum="1" Maximum="3650" Step="1" LargeStep="30" Suffix="天"
                              Value="{Binding LogCacheRetentionDays, Mode=TwoWay}" AutomationProperties.Name="日志与缓存保留天数"/>
           </arc:SettingsRow>
           <arc:SettingsRow>
-            <arc:SettingsRow.Leading><TextBlock Text="最大总大小" VerticalAlignment="Center"/></arc:SettingsRow.Leading>
+            <arc:SettingsRow.Leading>
+              <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
+                <TextBlock Text="最大总大小" VerticalAlignment="Center"/>
+                <arc:Button Classes="setting-reset" Tag="log-size-limit" Click="ResetSetting" IsVisible="{Binding !IsLogCacheMaxMiBDefault}" AutomationProperties.Name="恢复默认日志与缓存最大总大小">
+                  <lucide:LucideIcon Kind="Undo2"/>
+                </arc:Button>
+              </StackPanel>
+            </arc:SettingsRow.Leading>
             <arc:NumberField Label="日志与缓存最大总大小" IsLabelVisible="False" Size="Small" Width="164"
                              Minimum="16" Maximum="102400" Step="16" LargeStep="512" Suffix="MiB"
                              Value="{Binding LogCacheMaxMiB, Mode=TwoWay}" AutomationProperties.Name="日志与缓存最大总大小 MiB"/>
