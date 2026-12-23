@@ -17,6 +17,8 @@ public partial class HomePage : UserControl
 {
     private HostServerController? model;
     private bool updating, editing, reading, hasCollection;
+    private string? lastFeedbackToast;
+    private bool poolNoticeToastShown;
     private (Guid Instance, Guid Preset, long Revision)? loaded;
     private ServerMapTarget[] maps = [];
     private string? failure, configurationFailure;
@@ -31,8 +33,8 @@ public partial class HomePage : UserControl
     public HomePage()
     {
         InitializeComponent();
-        // Arc 1.1.0 documents MenuMinWidth but exposes its setter as non-public. Keep the closed field compact
-        // while widening only the opened map menu until the package exposes the setter normally.
+        // Arc 1.1.0 documents MenuMinWidth but exposes its setter as non-public. Keep the closed fields compact
+        // while widening only the opened selector menus until the package exposes the setter normally.
         var menuMinWidth = typeof(TKCode.Arc.Select).GetProperty("MenuMinWidth",
             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         menuMinWidth?.SetValue(InstancePicker, 220d);
@@ -132,7 +134,6 @@ public partial class HomePage : UserControl
                 && failure is null && maps.Length == 0 && !hasCollection;
             PoolButton.IsEnabled = selectable && PoolButton.IsVisible;
             RetryButton.IsVisible = hasInstance && failure is not null;
-            PoolNotice.IsVisible = hasInstance && hasCollection;
             RetryButton.IsEnabled = !m.Busy && !reading;
             var canLaunch = instance is not null && writable && !m.DownloadsInProgress && preset is not null &&
                 loaded == (instance.Id, preset.Id, preset.Revision) && failure is null && maps.Any(x => x.Kind == preset.MapKind && x.Value == preset.Map) && m.Server.CanStart;
@@ -144,10 +145,9 @@ public partial class HomePage : UserControl
             }
             LaunchButton.Label = !hasInstance ? "实例列表" : m.Server.Active ? "服务器运行中" : reading ? "读取地图池…" : "启动服务器";
             LaunchButton.Icon = hasInstance ? TKCode.Arc.ArcIcons.Play : TKCode.Arc.ArcIcons.List;
-            Feedback.Content = failure ?? configurationFailure ?? (m.Error.Length > 0 ? m.Error : null);
-            Feedback.IsVisible = Feedback.Content is not null;
         }
         finally { updating = false; }
+        NotifyHomeState(hasInstance, hasCollection, failure ?? configurationFailure ?? (m.Error.Length > 0 ? m.Error : null));
         if (IsEffectivelyVisible && DataContext is ShellViewModel { IsHome: true } && instance is not null && preset is not null &&
             m.Server.Connected && !m.Busy && !reading && !editing)
         {
@@ -251,6 +251,30 @@ public partial class HomePage : UserControl
         Update();
         return false;
     }
+    private void NotifyHomeState(bool hasInstance, bool hasCollection, string? feedback)
+    {
+        if (feedback is { Length: > 0 })
+        {
+            var key = "error\n" + feedback;
+            if (Owner is { } notificationWindow && lastFeedbackToast != key)
+            {
+                lastFeedbackToast = key;
+                notificationWindow.ShowInstanceNotification("操作未完成", feedback);
+            }
+        }
+        else lastFeedbackToast = null;
+
+        if (!hasInstance || !hasCollection)
+        {
+            poolNoticeToastShown = false;
+            return;
+        }
+        if (poolNoticeToastShown || Owner is not { } poolNotificationWindow) return;
+        poolNoticeToastShown = true;
+        poolNotificationWindow.ShowInstanceNotification("地图池包含工坊合集",
+            "合集不是单张启动地图；请在实例管理中配置合集启动。", TKCode.Arc.ToastKind.Info);
+    }
+
     private void ToggleConfiguration(object? sender, RoutedEventArgs e)
     {
         if (ConfigurationButton.IsDisabled) return;

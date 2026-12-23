@@ -19,6 +19,7 @@ public partial class DownloadsPage : UserControl
     private readonly Stopwatch elapsed = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool held, submitting, handlingFailure, validating, authenticationCancelled;
+    private string? lastTaskToast;
     private Guid? operation;
     private SteamCmdController? Model => (DataContext as ShellViewModel)?.SteamCmd;
     private MainWindow? Owner => TopLevel.GetTopLevel(this) as MainWindow;
@@ -91,6 +92,7 @@ public partial class DownloadsPage : UserControl
         held = true;
         validating = isValidation;
         authenticationCancelled = false;
+        lastTaskToast = null;
         TaskTitle.Text = resumed ? "SteamCMD 任务" : isValidation ? "校验 CS2 服务端" : "准备 CS2 服务端";
         DownloadDialog.Title = TaskTitle.Text;
         TaskSteps.Steps.Clear();
@@ -166,7 +168,9 @@ public partial class DownloadsPage : UserControl
         {
             ProgressRegion.IsVisible = true;
             ProgressRegion.IsLoading = true;
-            TaskSteps.Steps[TaskSteps.CurrentIndex].Error = "连接已断开，任务状态未知；取消时将尝试重新连接。";
+            const string detail = "连接已断开，任务状态未知；取消时将尝试重新连接。";
+            TaskSteps.Steps[TaskSteps.CurrentIndex].Error = detail;
+            ShowTaskToast("下载状态未知", detail, ToastKind.Warning);
             return;
         }
         if (!submitting && operation != snapshot.Id)
@@ -236,6 +240,8 @@ public partial class DownloadsPage : UserControl
         EndTask();
         try
         {
+            const string detail = "服务端文件已处理完成，但部署校验记录未能刷新。请打开 CS2 服务端并使用“校验”重试。";
+            ShowTaskToast("校验记录待刷新", detail, ToastKind.Warning);
             var choice = await Dialog.ShowAsync(this, "校验记录待刷新",
                 new TextBlock { Text = "服务端文件已处理完成，但部署校验记录未能刷新。请打开 CS2 服务端并使用“校验”重试。", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 null, new DialogAction("关闭", false), new DialogAction("前往 CS2 校验", true, ButtonVariant.Primary));
@@ -276,6 +282,7 @@ public partial class DownloadsPage : UserControl
         if (Owner is not { } owner) return false;
         var content = new StackPanel { Spacing = 12, MaxWidth = 480 };
         var summary = snapshot?.Result?.ExitCode is { } exit ? $"{reason} · SteamCMD 退出码 {exit}" : reason;
+        ShowTaskToast("下载失败", summary);
         content.Children.Add(new TextBlock { Text = summary, TextWrapping = Avalonia.Media.TextWrapping.Wrap });
         var lines = snapshot?.Events.Select(e => e.Message).ToArray() ?? [];
         var lastError = Array.FindLastIndex(lines, l => l.Contains("error", StringComparison.OrdinalIgnoreCase) || l.Contains("failed", StringComparison.OrdinalIgnoreCase) || l.Contains("失败", StringComparison.Ordinal));
@@ -305,6 +312,14 @@ public partial class DownloadsPage : UserControl
                 new DialogAction("重试", true, ButtonVariant.Primary)) is true;
         await Dialog.ShowAsync(this, "下载失败", content, null, close);
         return false;
+    }
+
+    private void ShowTaskToast(string title, string detail, ToastKind kind = ToastKind.Error)
+    {
+        var key = title + "\n" + detail;
+        if (lastTaskToast == key) return;
+        lastTaskToast = key;
+        Owner?.ShowInstanceNotification(title, detail, kind);
     }
 
     private void EndTask()

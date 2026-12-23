@@ -569,6 +569,9 @@ if (only is "home")
     var actions = home.FindControl<ExpandingButtonGroup>("LaunchActions")!;
     var configuration = home.FindControl<ExpandingButtonGroupItem>("ConfigurationButton")!;
     var popover = home.FindControl<Popover>("ConfigurationPopover")!;
+    var homeNotifications = owner.FindControl<ToastStack>("InstanceNotifications")!;
+    Check(!home.GetVisualDescendants().OfType<Alert>().Any(),
+        "Home operation failures and map-pool notices must use the shared ToastStack.");
     var instances = home.FindControl<Select>("InstancePicker")!;
     var presets = home.FindControl<Select>("PresetPicker")!;
     var maps = home.FindControl<Select>("MapPicker")!;
@@ -673,18 +676,16 @@ if (only is "home")
     Check(model.Selected!.Entry.Presets[0].Map == "de_dust2", "Cancelling map selection must preserve startup configuration.");
     daemon.IdleForPresetTests = false;
     PumpUntil(server.RefreshAsync()); Layout();
-    var homeFeedback = home.FindControl<Alert>("Feedback")!.Content;
     Check(!model.CanMutate && instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
-        $"A runtime write lock must not disable browsing configuration choices (modelBusy={model.Busy}, serverBusy={server.Busy}, state={server.State}, mapEnabled={maps.IsEnabled}/{maps.IsEffectivelyEnabled}, visible={maps.IsVisible}, feedback={homeFeedback}, modal={WindowModalLayer.GetIsOpen(owner)}).");
+        $"A runtime write lock must not disable browsing configuration choices (modelBusy={model.Busy}, serverBusy={server.Busy}, state={server.State}, mapEnabled={maps.IsEnabled}/{maps.IsEffectivelyEnabled}, visible={maps.IsVisible}, toastCount={homeNotifications.VisibleToasts}, modal={WindowModalLayer.GetIsOpen(owner)}).");
     maps.SelectedItem = ((ServerMapTarget[])maps.ItemsSource!)[1]; Layout();
     Check(model.Selected.Entry.Presets[0].Map == "de_dust2" && maps.SelectedItem is ServerMapTarget { Value: "de_dust2" }
-          && home.FindControl<Alert>("Feedback")!.IsVisible && launch.IsDisabled,
-        "A runtime write lock must explain refused changes, preserve the map and prevent startup.");
+          && homeNotifications.VisibleToasts > 0 && launch.IsDisabled,
+        "A runtime write lock must explain refused changes through ToastStack, preserve the map and prevent startup.");
     daemon.IdleForPresetTests = true;
     PumpUntil(server.RefreshAsync()); Layout();
-    Check(!home.FindControl<Alert>("Feedback")!.IsVisible && instances.IsEffectivelyEnabled &&
-          presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
-        "Restoring an idle host must clear the stale configuration lock message and re-enable startup configuration.");
+    Check(instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
+        "Restoring an idle host must re-enable startup configuration after the transient ToastStack message.");
     daemon.PoolReadError = true;
     home.FindControl<TKCode.Arc.Button>("RetryButton")!.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
     WaitUntil(() => home.FindControl<TKCode.Arc.Button>("RetryButton")!.IsVisible && !model.Busy);

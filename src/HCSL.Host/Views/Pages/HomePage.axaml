@@ -9,9 +9,6 @@
                 HorizontalAlignment="Right"/>
     <StackPanel Grid.Row="2" MinWidth="{arc:ArcDesignTokenResource MediaSizeXL}"
                 Spacing="{arc:ArcDesignTokenResource Space2}" HorizontalAlignment="Right">
-      <arc:Alert x:Name="Feedback" IsVisible="False" Tone="Danger" Title="操作未完成"/>
-      <arc:Alert x:Name="PoolNotice" IsVisible="False" Tone="Info" Title="地图池包含工坊合集"
-                 Content="合集不是单张启动地图；请在实例管理中配置合集启动。"/>
       <arc:Popover x:Name="ConfigurationPopover" Classes="launch-configuration" Placement="Top" Alignment="End" TriggerMode="Manual">
         <arc:Popover.Styles>
           <Style Selector="arc|PopoverSurface">

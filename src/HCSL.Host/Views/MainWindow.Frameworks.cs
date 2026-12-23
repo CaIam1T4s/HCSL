@@ -244,7 +244,7 @@ public partial class MainWindow
             }
             generation++;
         }
-        catch (Exception e) { await ChooseAsync("框架页错误", e.Message, "返回"); }
+        catch (Exception e) { ShowInstanceNotification("框架页错误", e.Message); }
     }
 
 }

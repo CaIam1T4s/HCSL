@@ -291,7 +291,7 @@ public partial class MainWindow
             try { preview = await model.ProbePluginImportAsync(path); }
             catch (Exception e) when (e is IOException or InstanceException)
             {
-                await ChooseAsync("无法读取插件包", e is InstanceException failure ? failure.Code + ": " + failure.Message : e.Message, "返回");
+                ShowInstanceNotification("无法读取插件包", e is InstanceException failure ? failure.Code + ": " + failure.Message : e.Message);
                 return;
             }
 
@@ -365,7 +365,7 @@ public partial class MainWindow
             }
             catch (Exception e) when (e is IOException or InstanceException)
             {
-                await ChooseAsync("导入失败", e is InstanceException failure ? failure.Code + ": " + failure.Message : e.Message, "返回");
+                ShowInstanceNotification("导入失败", e is InstanceException failure ? failure.Code + ": " + failure.Message : e.Message);
                 return;
             }
             await Load();
