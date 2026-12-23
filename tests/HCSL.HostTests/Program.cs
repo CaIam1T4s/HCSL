@@ -569,9 +569,9 @@ if (only is "home")
     var actions = home.FindControl<ExpandingButtonGroup>("LaunchActions")!;
     var configuration = home.FindControl<ExpandingButtonGroupItem>("ConfigurationButton")!;
     var popover = home.FindControl<Popover>("ConfigurationPopover")!;
-    var instances = home.FindControl<MorphSelect>("InstancePicker")!;
-    var presets = home.FindControl<MorphSelect>("PresetPicker")!;
-    var maps = home.FindControl<MorphSelect>("MapPicker")!;
+    var instances = home.FindControl<Select>("InstancePicker")!;
+    var presets = home.FindControl<Select>("PresetPicker")!;
+    var maps = home.FindControl<Select>("MapPicker")!;
     Check(actions.IsVisible && launch.IsVisible && !launch.IsDisabled && launch.Label == "实例列表" &&
           configuration.IsDisabled && !instances.IsVisible && home.FindControl<TKCode.Arc.Button>("CreateButton") is null,
         "Empty home must reuse the main action for the instance list and disable configuration, without a separate button.");
@@ -594,12 +594,17 @@ if (only is "home")
         "Startup map must come from the preset pool.");
     Check(actions.IsVisible && !popover.IsOpen && actions.Items.Count == 2,
         "Startup actions must share one group with configuration initially closed.");
-    Check(!instances.IsLabelVisible && !presets.IsLabelVisible && !maps.IsLabelVisible,
-        "Configuration pickers must use their separate left-hand labels.");
+    Check(instances.Label == "" && presets.Label == "" && maps.Label == "" &&
+          Avalonia.Automation.AutomationProperties.GetName(instances) == "选择实例" &&
+          Avalonia.Automation.AutomationProperties.GetName(presets) == "配置预设" &&
+          Avalonia.Automation.AutomationProperties.GetName(maps) == "启动地图",
+        "Configuration pickers must use separate left-hand labels and retain accessible names.");
     Check(ReferenceEquals(actions.DefaultExpandedItem, launch) && ReferenceEquals(actions.ExpandedItem, launch),
         "Startup must be the resting action.");
     Check(launch.Height > 36 && launch.Height == configuration.Height,
         "Startup actions must share a height larger than the default compact preset.");
+    Check(instances.Size == ControlSize.Small && presets.Size == ControlSize.Small && maps.Size == ControlSize.Small,
+        "Startup configuration fields must use the compact Arc size.");
     Check(launch.MinWidth == 0,
         "The launch action must size to padded content rather than a fixed minimum width.");
     var actionRow = launch.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "PART_Row");
@@ -616,9 +621,10 @@ if (only is "home")
         "Configuration fields must use compact Arc spacing.");
     configuration.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
     Check(popover.IsOpen && instances.IsVisible && presets.IsVisible && maps.IsVisible,
-        "Configuration action must reveal all three MorphSelect pickers.");
-    Check(instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled,
-        "Idle configuration pickers must be interactive.");
+        "Configuration action must reveal all three compact Select pickers.");
+    Check(instances.IsEffectivelyEnabled && presets.IsEffectivelyEnabled && maps.IsEffectivelyEnabled &&
+          instances.Bounds.Width == 120 && presets.Bounds.Width == 120 && maps.Bounds.Width == 120,
+        $"Idle configuration pickers must be interactive and use a stable width (enabled={instances.IsEffectivelyEnabled}/{presets.IsEffectivelyEnabled}/{maps.IsEffectivelyEnabled}, width={instances.Bounds.Width:0.##}/{presets.Bounds.Width:0.##}/{maps.Bounds.Width:0.##}).");
     foreach (var picker in new[] { instances, presets, maps })
     {
         var row = (Grid)picker.Parent!;
@@ -646,9 +652,9 @@ if (only is "home")
         "Changing the expanded action must not move or resize the popover anchor.");
     actions.DefaultExpandedItem = launch; Layout();
     maps.IsOpen = true; Layout();
-    Check(maps.IsOpen && popover.IsOpen, "Opening a MorphSelect must preserve the configuration popover.");
+    Check(maps.IsOpen && popover.IsOpen, "Opening a Select must preserve the configuration popover.");
     maps.IsOpen = false; Layout();
-    Check(popover.IsOpen, "Closing a MorphSelect must not dismiss the configuration panel.");
+    Check(popover.IsOpen, "Closing a Select must not dismiss the configuration panel.");
     configuration.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
     Check(!popover.IsOpen, "Configuration action must toggle the panel closed.");
     configuration.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
