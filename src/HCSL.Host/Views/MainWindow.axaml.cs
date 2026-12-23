@@ -57,7 +57,7 @@ public partial class MainWindow : ArcWindow
 #if DEBUG
         AddDebugToolsEntry();
 #endif
-        // This trial keeps the fixed-width legacy shell; do not let Arc's Ctrl+B shortcut collapse only its contents.
+        // Keep the fixed-width shell navigation intact; do not let Arc's Ctrl+B shortcut collapse only its contents.
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.B && e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta &&

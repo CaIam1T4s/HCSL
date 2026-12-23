@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace HCSL.Core;
 
-/// <summary>Server-side plugin loader. Only Metamod:Source is a base; scripting frameworks are mutually exclusive.</summary>
+/// <summary>Server-side plugin loader. Only Metamod:Source is a base; scripting framework coexistence is restricted to allowlisted pairs.</summary>
 public enum FrameworkKind { Base, ScriptFramework, NativePluginHost }
 
 /// <summary>How the server emits enough evidence to mark a loaded map ready.</summary>

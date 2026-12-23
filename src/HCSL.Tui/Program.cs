@@ -11,7 +11,7 @@ internal static class Program
     {
         if (args is ["--help"] or ["-h"])
         {
-            Console.WriteLine("HCSL TUI (development preview)\nUsage: HCSL.Tui [--lang en|zh-CN]\nTERM=linux defaults to English. Fixed dark palette and Unicode. Minimum size: 80x24.\nF1 Help | F10 / Ctrl+Q Quit\nSteamCMD probes via local HCSL.Daemon; CS2 server operations are not connected.");
+            Console.WriteLine("HCSL TUI (development preview)\nUsage: HCSL.Tui [--lang en|zh-CN]\nTERM=linux defaults to English. Fixed dark palette and Unicode. Minimum size: 80x24.\nF1 Help | F10 / Ctrl+Q Quit\nSteamCMD, server start/stop/recovery and logs use the local HCSL.Daemon.");
             return 0;
         }
         TerminalOptions options;
