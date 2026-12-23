@@ -342,8 +342,9 @@ if (only is null or "settings")
             $"The {key} reset must appear when its value differs from default.");
         page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key))
             .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
-        Layout();
-        Check(!page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key)).IsEffectivelyVisible,
+        var reset = page.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, key));
+        WaitUntil(() => !reset.IsEffectivelyVisible);
+        Check(!reset.IsEffectivelyVisible,
             $"The {key} reset must disappear after restoring the default value.");
     }
     Check(shell.ContentLibraryRoot == defaultLibrary && steam.LibraryRoot == runningLibrary && steam.ExecutablePath == "" && steam.TimeoutSeconds == "600" && steam.InstallTimeoutSeconds == "21600",
@@ -365,22 +366,25 @@ if (only is null or "settings")
     Check(appearanceResetKeys.All(key => owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
         .Single(button => Equals(button.Tag, key)).IsEffectivelyVisible),
         "Appearance resets must appear only after their values differ from defaults.");
-    owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "theme"))
-        .RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
-    Check(shell.IsThemeDefault && !owner.GetVisualDescendants().OfType<TKCode.Arc.Button>()
-        .Single(button => Equals(button.Tag, "theme")).IsEffectivelyVisible,
+    var themeReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "theme"));
+    themeReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    WaitUntil(() => !themeReset.IsEffectivelyVisible);
+    Check(shell.IsThemeDefault && !themeReset.IsEffectivelyVisible,
         "Theme reset must disappear after restoring the system theme.");
     var opacityReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "opacity"));
-    opacityReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    opacityReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    WaitUntil(() => !opacityReset.IsEffectivelyVisible);
     Check(shell.BackgroundOpacityPercent == 100 && shell.SidebarTintPercent == 55 && shell.SidebarBlurRadius == 12 &&
           !opacityReset.IsEffectivelyVisible,
         "Resetting wallpaper strength must hide its reset button and leave other appearance settings unchanged.");
     var tintReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "tint"));
-    tintReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    tintReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    WaitUntil(() => !tintReset.IsEffectivelyVisible);
     Check(shell.SidebarTintPercent == 72 && shell.SidebarBlurRadius == 12 && !tintReset.IsEffectivelyVisible,
         "Resetting tint must hide its reset button and leave blur unchanged.");
     var blurReset = owner.GetVisualDescendants().OfType<TKCode.Arc.Button>().Single(button => Equals(button.Tag, "blur"));
-    blurReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent)); Layout();
+    blurReset.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+    WaitUntil(() => !blurReset.IsEffectivelyVisible);
     Check(shell.SidebarBlurRadius == 18 && !blurReset.IsEffectivelyVisible,
         "Blur reset must hide its reset button after restoring the default.");
     shell.SidebarTintPercent = originalTint; shell.SidebarBlurRadius = originalBlur;

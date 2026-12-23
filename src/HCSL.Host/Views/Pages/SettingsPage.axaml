@@ -24,9 +24,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="应用主题" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="theme" Click="ResetSetting" IsVisible="{Binding !IsThemeDefault}" AutomationProperties.Name="恢复默认应用主题">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsThemeDefault}"><arc:Button Classes="setting-reset" Tag="theme" Click="ResetSetting" AutomationProperties.Name="恢复默认应用主题">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:SegmentedControl x:Name="ThemeSelector" SelectedValue="{Binding SelectedTheme, Mode=TwoWay}"
@@ -40,9 +40,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="强调色" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="accent" Click="ResetSetting" IsVisible="{Binding !IsAccentDefault}" AutomationProperties.Name="恢复默认强调色">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsAccentDefault}"><arc:Button Classes="setting-reset" Tag="accent" Click="ResetSetting" AutomationProperties.Name="恢复默认强调色">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:SegmentedControl x:Name="AccentSelector" SelectedValue="{Binding SelectedAccent, Mode=TwoWay}"
@@ -96,9 +96,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="背景显示强度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="opacity" Click="ResetSetting" IsVisible="{Binding !IsBackgroundOpacityDefault}" AutomationProperties.Name="恢复默认背景显示强度">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsBackgroundOpacityDefault}"><arc:Button Classes="setting-reset" Tag="opacity" Click="ResetSetting" AutomationProperties.Name="恢复默认背景显示强度">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
@@ -113,9 +113,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="着色不透明度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="tint" Click="ResetSetting" IsVisible="{Binding !IsSidebarTintDefault}" AutomationProperties.Name="恢复默认着色不透明度">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsSidebarTintDefault}"><arc:Button Classes="setting-reset" Tag="tint" Click="ResetSetting" AutomationProperties.Name="恢复默认着色不透明度">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
@@ -130,9 +130,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
               <TextBlock Text="模糊强度" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="blur" Click="ResetSetting" IsVisible="{Binding !IsSidebarBlurDefault}" AutomationProperties.Name="恢复默认模糊强度">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsSidebarBlurDefault}"><arc:Button Classes="setting-reset" Tag="blur" Click="ResetSetting" AutomationProperties.Name="恢复默认模糊强度">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space3}">
@@ -147,9 +147,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
               <TextBlock Text="日志字体" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="log-font" Click="ResetSetting" IsVisible="{Binding !IsLogFontFamilyDefault}" AutomationProperties.Name="恢复默认日志字体">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsLogFontFamilyDefault}"><arc:Button Classes="setting-reset" Tag="log-font" Click="ResetSetting" AutomationProperties.Name="恢复默认日志字体">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:Combobox x:Name="LogFontSelector" Label="" Size="Small" MaxDropDownHeight="160"
@@ -160,9 +160,9 @@
           <arc:SettingsRow.Leading>
             <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
               <TextBlock Text="日志字号" VerticalAlignment="Center"/>
-              <arc:Button Classes="setting-reset" Tag="log-size" Click="ResetSetting" IsVisible="{Binding !IsLogFontSizeDefault}" AutomationProperties.Name="恢复默认日志字号">
+              <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsLogFontSizeDefault}"><arc:Button Classes="setting-reset" Tag="log-size" Click="ResetSetting" AutomationProperties.Name="恢复默认日志字号">
                 <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
+              </arc:Button></arc:PresenceHost>
             </StackPanel>
           </arc:SettingsRow.Leading>
           <arc:NumberField x:Name="LogFontSizeInput" Label="字号" IsLabelVisible="False" Size="Small" Width="164"
@@ -194,18 +194,20 @@
           </arc:SettingsRow>
           <arc:SettingsRow LabelWidth="0" ContentAlignment="Stretch">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space3}">
-              <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}">
-              <arc:Slider IsValueVisible="False" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
-                          SmallChange="0.25" Value="{Binding MemoryAllocationGiB, Mode=TwoWay}"
-                          AutomationProperties.Name="服务器内存分配">
-                <arc:Slider.StartContent>
-                  <TextBlock Text="分配内存" VerticalAlignment="Center"/>
-                </arc:Slider.StartContent>
-              </arc:Slider>
-              <arc:Button Classes="setting-reset" Tag="memory" Click="ResetSetting" IsVisible="{Binding !IsMemoryAllocationDefault}" AutomationProperties.Name="恢复默认服务器内存分配">
-                <lucide:LucideIcon Kind="Undo2"/>
-              </arc:Button>
-              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{arc:ArcDesignTokenResource Space2}">
+                <arc:Slider IsValueVisible="False" Minimum="0.5" Maximum="{Binding SystemMemoryTotalGiB}"
+                            SmallChange="0.25" Value="{Binding MemoryAllocationGiB, Mode=TwoWay}"
+                            HorizontalAlignment="Stretch" AutomationProperties.Name="服务器内存分配">
+                  <arc:Slider.StartContent>
+                    <TextBlock Text="分配内存" VerticalAlignment="Center"/>
+                  </arc:Slider.StartContent>
+                </arc:Slider>
+                <arc:PresenceHost Grid.Column="1" Mode="Fade" IsPresent="{Binding !IsMemoryAllocationDefault}">
+                  <arc:Button Classes="setting-reset" Tag="memory" Click="ResetSetting" AutomationProperties.Name="恢复默认服务器内存分配">
+                    <lucide:LucideIcon Kind="Undo2"/>
+                  </arc:Button>
+                </arc:PresenceHost>
+              </Grid>
               <arc:NumberField Grid.Column="1" Label="内存分配" IsLabelVisible="False" Size="Small"
                                Minimum="512" Maximum="131072" Step="256" LargeStep="1024" Suffix="MiB"
                                Value="{Binding MemoryAllocationMiB, Mode=TwoWay}" AutomationProperties.Name="全局服务器内存分配 MiB"/>
@@ -215,9 +217,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
                 <TextBlock Text="退出服务端行为" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="exit-action" Click="ResetSetting" IsVisible="{Binding !IsExitPromptActionDefault}" AutomationProperties.Name="恢复默认退出服务端行为">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsExitPromptActionDefault}"><arc:Button Classes="setting-reset" Tag="exit-action" Click="ResetSetting" AutomationProperties.Name="恢复默认退出服务端行为">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <arc:SegmentedControl SelectedValue="{Binding ExitPromptAction, Mode=TwoWay}"
@@ -298,9 +300,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
                 <TextBlock Text="保留天数" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="log-retention" Click="ResetSetting" IsVisible="{Binding !IsLogCacheRetentionDaysDefault}" AutomationProperties.Name="恢复默认日志与缓存保留天数">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsLogCacheRetentionDaysDefault}"><arc:Button Classes="setting-reset" Tag="log-retention" Click="ResetSetting" AutomationProperties.Name="恢复默认日志与缓存保留天数">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <arc:NumberField Label="日志与缓存保留天数" IsLabelVisible="False" Size="Small" Width="164"
@@ -311,9 +313,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}">
                 <TextBlock Text="最大总大小" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="log-size-limit" Click="ResetSetting" IsVisible="{Binding !IsLogCacheMaxMiBDefault}" AutomationProperties.Name="恢复默认日志与缓存最大总大小">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsLogCacheMaxMiBDefault}"><arc:Button Classes="setting-reset" Tag="log-size-limit" Click="ResetSetting" AutomationProperties.Name="恢复默认日志与缓存最大总大小">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <arc:NumberField Label="日志与缓存最大总大小" IsLabelVisible="False" Size="Small" Width="164"
@@ -330,9 +332,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="内容库" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="library" Click="ResetSetting" IsVisible="{Binding !IsContentLibraryRootDefault}" AutomationProperties.Name="恢复默认内容库路径">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !IsContentLibraryRootDefault}"><arc:Button Classes="setting-reset" Tag="library" Click="ResetSetting" AutomationProperties.Name="恢复默认内容库路径">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <controls:ElevatedSurface HorizontalAlignment="Stretch">
@@ -351,9 +353,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="SteamCMD 路径" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="executable" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsExecutablePathDefault}" AutomationProperties.Name="恢复受管 SteamCMD">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !SteamCmd.IsExecutablePathDefault}"><arc:Button Classes="setting-reset" Tag="executable" Click="ResetSetting" AutomationProperties.Name="恢复受管 SteamCMD">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <controls:ElevatedSurface HorizontalAlignment="Stretch">
@@ -372,9 +374,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="登录超时" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="login-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsTimeoutDefault}" AutomationProperties.Name="恢复默认登录超时">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !SteamCmd.IsTimeoutDefault}"><arc:Button Classes="setting-reset" Tag="login-timeout" Click="ResetSetting" AutomationProperties.Name="恢复默认登录超时">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <arc:NumberField x:Name="LoginTimeoutInput" Label="登录超时（秒）" IsLabelVisible="False" Size="Small"
@@ -386,9 +388,9 @@
             <arc:SettingsRow.Leading>
               <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space1}" VerticalAlignment="Center">
                 <TextBlock Text="安装超时" VerticalAlignment="Center"/>
-                <arc:Button Classes="setting-reset" Tag="install-timeout" Click="ResetSetting" IsVisible="{Binding !SteamCmd.IsInstallTimeoutDefault}" AutomationProperties.Name="恢复默认安装超时">
+                <arc:PresenceHost Mode="Fade" IsPresent="{Binding !SteamCmd.IsInstallTimeoutDefault}"><arc:Button Classes="setting-reset" Tag="install-timeout" Click="ResetSetting" AutomationProperties.Name="恢复默认安装超时">
                   <lucide:LucideIcon Kind="Undo2"/>
-                </arc:Button>
+                </arc:Button></arc:PresenceHost>
               </StackPanel>
             </arc:SettingsRow.Leading>
             <arc:NumberField x:Name="InstallTimeoutInput" Label="安装超时（秒）" IsLabelVisible="False" Size="Small"
