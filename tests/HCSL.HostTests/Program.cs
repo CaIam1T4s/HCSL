@@ -605,10 +605,11 @@ if (only is "home")
         "Startup actions must share a height larger than the default compact preset.");
     Check(instances.Size == ControlSize.Small && presets.Size == ControlSize.Small && maps.Size == ControlSize.Small,
         "Startup configuration fields must use the compact Arc size.");
-    var mapMenuMinWidth = maps.GetType().GetProperty("MenuMinWidth",
-        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)?.GetValue(maps);
-    Check(mapMenuMinWidth is double { } menuWidth && menuWidth == 220,
-        $"The map selector must widen only its opened menu (closedWidth={maps.Bounds.Width:0.##}, menuWidth={mapMenuMinWidth ?? "unset"}).");
+    var menuMinWidthProperty = maps.GetType().GetProperty("MenuMinWidth",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+    var menuWidths = new[] { instances, presets, maps }.Select(picker => menuMinWidthProperty?.GetValue(picker)).ToArray();
+    Check(menuWidths.All(width => width is double { } value && value == 220),
+        $"All startup selector menus must be 220px while their closed fields stay compact (menuWidths={string.Join("/", menuWidths.Select(width => width?.ToString() ?? "unset"))}).");
     Check(launch.MinWidth == 0,
         "The launch action must size to padded content rather than a fixed minimum width.");
     var actionRow = launch.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "PART_Row");
