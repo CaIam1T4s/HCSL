@@ -18,7 +18,7 @@ namespace HCSL.Host.Views;
 public sealed partial class ServerLogWindow
 {
     internal void NotifyManualPool(string title) =>
-        notifications.Show(new ToastOptions { Title = title, Kind = ToastKind.Warning });
+        ShowNotification(new ToastOptions { Title = title, Kind = ToastKind.Warning });
 
     private GlassMenu? consoleMenu;
     private bool showTimestamps = true;
@@ -148,7 +148,7 @@ public sealed partial class ServerLogWindow
             var result = await model.Server.LoadEarlierAsync();
             if (closed) return;
             if (result == LogBackfillResult.Exhausted) NotifyHistoryEnd();
-            else if (result == LogBackfillResult.Failed) notifications.Show(new ToastOptions
+            else if (result == LogBackfillResult.Failed) ShowNotification(new ToastOptions
             {
                 Title = "加载更早的日志失败",
                 Description = "当前内容保持不变，稍后可再试",
@@ -163,7 +163,7 @@ public sealed partial class ServerLogWindow
     {
         if (limitNoticeShown) return;
         limitNoticeShown = true;
-        notifications.Show(new ToastOptions
+        ShowNotification(new ToastOptions
         {
             Title = "已到达显示上限",
             Description = "在查看中调大显示行数即可继续向上查看",
@@ -175,7 +175,7 @@ public sealed partial class ServerLogWindow
     {
         if (historyNoticeShown) return;
         historyNoticeShown = true;
-        notifications.Show(new ToastOptions
+        ShowNotification(new ToastOptions
         {
             Title = "没有更早的日志",
             Description = "已到达缓冲区起点，完整记录请导出日志文件",
@@ -253,13 +253,13 @@ public sealed partial class ServerLogWindow
             if (stream.CanSeek) stream.SetLength(0);
             await using (var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false), leaveOpen: true))
                 await writer.WriteAsync(content);
-            if (!closed) notifications.Show(new ToastOptions { Title = "已导出当前显示日志",
+            if (!closed) ShowNotification(new ToastOptions { Title = "已导出当前显示日志",
                 Description = "不包含缓冲区以外的磁盘记录", Kind = ToastKind.Success });
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            if (!closed) notifications.Show(new ToastOptions { Title = "日志导出失败",
+            if (!closed) ShowNotification(new ToastOptions { Title = "日志导出失败",
                 Description = "请检查文件权限和保存位置后重试", Kind = ToastKind.Error });
         }
     }

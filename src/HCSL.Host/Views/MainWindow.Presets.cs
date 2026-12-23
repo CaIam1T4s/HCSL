@@ -42,7 +42,7 @@ public partial class MainWindow
         }
         if (!compact)
             content.Children.Add(new TextBlock { Text = "保存后下次启动按需部署；不会立即换图。VAC 偏好保留原值，实际 VAC 仍关闭。工坊仅接受单张地图 ID；可用性与下载结果由 CS2 验证。", TextWrapping = Avalonia.Media.TextWrapping.Wrap });
-        void ShowError(string detail) => InstanceNotifications.Show(new ToastOptions
+        void ShowError(string detail) => ShowInstanceToast(new ToastOptions
         {
             Title = "预设未保存", Description = detail, Kind = ToastKind.Error
         });

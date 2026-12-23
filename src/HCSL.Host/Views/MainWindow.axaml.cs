@@ -291,7 +291,7 @@ public partial class MainWindow : ArcWindow
         content.Children.Add(divider);
         var name = new Input { Text = original?.Name ?? "", Label = "实例名称（1–80 字符）", IsLabelVisible = false, MaxLength = 80, PlaceholderText = "实例名称（1–80 字符）" };
         var port = new Input { Text = (original?.GamePort ?? 27015).ToString(), Label = "端口", IsLabelVisible = false, PlaceholderText = "端口" };
-        void ShowEditorError(string detail) => InstanceNotifications.Show(new ToastOptions
+        void ShowEditorError(string detail) => ShowInstanceToast(new ToastOptions
         {
             Title = original is null ? "无法创建实例" : "无法保存实例", Description = detail, Kind = ToastKind.Error
         });
@@ -326,11 +326,11 @@ public partial class MainWindow : ArcWindow
                 {
                     var clipboard = Clipboard ?? throw new InvalidOperationException("剪贴板不可用。");
                     await clipboard.SetTextAsync(path);
-                    InstanceNotifications.Show(new ToastOptions { Title = "已复制客户端路径", Kind = ToastKind.Success });
+                    ShowInstanceToast(new ToastOptions { Title = "已复制客户端路径", Kind = ToastKind.Success });
                 }
                 catch (Exception)
                 {
-                    InstanceNotifications.Show(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
+                    ShowInstanceToast(new ToastOptions { Title = "无法复制客户端路径", Kind = ToastKind.Error });
                 }
             };
             string? pathLabel = null;
@@ -352,7 +352,7 @@ public partial class MainWindow : ArcWindow
                 Avalonia.Automation.AutomationProperties.SetHelpText(useClient, sameVolume ? null :
                     "当前实例库与 CS2 客户端不在同一盘符中，请在 Steam 库中右键 CS2->管理->浏览本地文件查看 CS2 安装盘符");
                 if (!sameVolume)
-                    InstanceNotifications.Show(new ToastOptions
+                    ShowInstanceToast(new ToastOptions
                     {
                         Title = "客户端模式不可用",
                         Description = "实例库与 CS2 客户端必须位于同一盘符。请在 Steam 库中右键 CS2，选择“管理”>“浏览本地文件”查看安装位置。",

@@ -38,6 +38,17 @@ public sealed partial class ServerLogWindow : ArcWindow
     private IReadOnlyList<ConsoleLogRow> rows = Array.Empty<ConsoleLogRow>();
     private readonly ConsoleLogViewport reading = new();
     private Guid? displayedRun;
+    private void ShowNotification(ToastOptions options)
+    {
+        if (options.Kind == ToastKind.Error)
+            options = new ToastOptions
+            {
+                Id = options.Id, Kind = options.Kind, Title = options.Title, Description = options.Description,
+                Action = options.Action, Duration = Timeout.InfiniteTimeSpan
+            };
+        notifications.Show(options);
+    }
+
     private readonly TKCode.Arc.Input query = new() { Label = "服务器命令", IsLabelVisible = false,
         PlaceholderText = "输入服务器命令 · Enter 发送 · ↑↓历史" };    private int historyIndex = -1;
     private async Task SendQueryAsync()
@@ -59,11 +70,11 @@ public sealed partial class ServerLogWindow : ArcWindow
         if (closed || displayedRun != run) return;
         if (receipt is null)
         {
-            if (showCommandReceipts) notifications.Show(new ToastOptions { Title = "命令未发送",
+            if (showCommandReceipts) ShowNotification(new ToastOptions { Title = "命令未发送",
                 Description = model.Server.ConsoleStatus, Kind = ToastKind.Error });
             return;
         }
-        if (showCommandReceipts) notifications.Show(receipt.Delivery switch
+        if (showCommandReceipts) ShowNotification(receipt.Delivery switch
         {
             HCSL.Core.ConsoleDelivery.Rejected => new ToastOptions { Title = "命令被拒绝，未发送",
                 Description = receipt.Code, Kind = ToastKind.Error },
@@ -375,7 +386,7 @@ public sealed partial class ServerLogWindow : ArcWindow
         if (reading.ReadingPositionLost && !positionLostNotified)
         {
             positionLostNotified = true;
-            notifications.Show(new ToastOptions { Title = "较早日志已移出缓冲区",
+            ShowNotification(new ToastOptions { Title = "较早日志已移出缓冲区",
                 Description = "已定位到最早保留的记录，可在查看中选择跳到最新。", Kind = ToastKind.Warning });
         }
         else if (!reading.ReadingPositionLost) positionLostNotified = false;

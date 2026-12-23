@@ -78,14 +78,14 @@ public sealed partial class ServerLogWindow
         if (model.Selected?.Entry is not { Definition: { } definition, Presets: { } presets } ||
             presets.FirstOrDefault(p => p.Id == definition.SelectedPresetId) is not { } preset)
         {
-            notifications.Show(new ToastOptions
+            ShowNotification(new ToastOptions
             {
                 Title = "无法读取地图", Description = "先在实例列表中选择实例与预设", Kind = ToastKind.Warning
             });
             return;
         }
         await mapsPage.AttachAsync(new MapsPageContext(model, definition.Id, preset.Id,
-            options => notifications.Show(options)));
+            options => ShowNotification(options)));
     }
 
     /// <summary>Sidebar route: exactly one page is visible and the console restores the reader's position.</summary>
@@ -264,13 +264,13 @@ public sealed partial class ServerLogWindow
         StopPopover.IsOpen = false;
         if (model.Server.RunId is not { } run || !model.Server.Active)
         {
-            notifications.Show(new ToastOptions { Title = "没有可停止的服务器", Kind = ToastKind.Warning });
+            ShowNotification(new ToastOptions { Title = "没有可停止的服务器", Kind = ToastKind.Warning });
             return;
         }
-        notifications.Show(new ToastOptions { Title = "正在停止服务器", Kind = ToastKind.Info });
+        ShowNotification(new ToastOptions { Title = "正在停止服务器", Kind = ToastKind.Info });
         var stopped = await model.Server.StopAsync();
         if (closed || model.Server.RunId != run && model.Server.Active) return;
-        notifications.Show(stopped
+        ShowNotification(stopped
             ? new ToastOptions { Title = "已请求停止服务器", Kind = ToastKind.Success }
             : new ToastOptions { Title = "停服未提交", Description = model.Server.DetailText, Kind = ToastKind.Error });
         // Arc's hold keeps its done state (and the accent fill that goes with it) until it is reset; without this the

@@ -146,7 +146,18 @@ public partial class MainWindow
     }
 
     public void ShowInstanceNotification(string title, string? detail = null, ToastKind kind = ToastKind.Error) =>
-        InstanceNotifications.Show(new ToastOptions { Title = title, Description = detail, Kind = kind });
+        ShowInstanceToast(new ToastOptions { Title = title, Description = detail, Kind = kind });
+
+    internal void ShowInstanceToast(ToastOptions options)
+    {
+        if (options.Kind == ToastKind.Error)
+            options = new ToastOptions
+            {
+                Id = options.Id, Kind = options.Kind, Title = options.Title, Description = options.Description,
+                Action = options.Action, Duration = Timeout.InfiniteTimeSpan
+            };
+        InstanceNotifications.Show(options);
+    }
 
     private void ShellServerChanged(object? sender, PropertyChangedEventArgs e)
     {

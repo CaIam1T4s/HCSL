@@ -35,7 +35,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
     {
         if (model.Server.Snapshot is not { InstanceId: { } instance, RunId: { } run })
         {
-            notifications.Show(new ToastOptions { Title = "踢出失败", Description = "当前没有可用的运行实例", Kind = ToastKind.Error });
+            ShowNotification(new ToastOptions { Title = "踢出失败", Description = "当前没有可用的运行实例", Kind = ToastKind.Error });
             return;
         }
         try
@@ -43,7 +43,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
             await model.KickAsync(instance, run, row.UserId, row.SteamId, "HCSL console");
             // Refresh immediately instead of waiting for the next poll.
             await model.Server.RefreshRosterAsync();
-            notifications.Show(new ToastOptions
+            ShowNotification(new ToastOptions
             {
                 Title = "已发送踢出请求",
                 Description = row.Name + " · 名单将在下次刷新时更新",
@@ -52,7 +52,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         }
         catch (Exception e) when (e is IOException or ServerException or InvalidOperationException)
         {
-            notifications.Show(new ToastOptions { Title = "踢出失败", Description = e.Message, Kind = ToastKind.Error });
+            ShowNotification(new ToastOptions { Title = "踢出失败", Description = e.Message, Kind = ToastKind.Error });
         }
     }
 
@@ -60,13 +60,13 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
     {
         if (row.SteamId is not { Length: > 0 } steamId)
         {
-            notifications.Show(new ToastOptions { Title = "无法修改身份", Description = "该玩家还没有关联 SteamID", Kind = ToastKind.Warning });
+            ShowNotification(new ToastOptions { Title = "无法修改身份", Description = "该玩家还没有关联 SteamID", Kind = ToastKind.Warning });
             return;
         }
         if (model.Selected is not { Entry: { Definition: { } definition, Presets: var presets } }
             || presets.FirstOrDefault(p => p.Id == definition.SelectedPresetId) is not { } preset)
         {
-            notifications.Show(new ToastOptions { Title = "无法修改身份", Description = "先在实例列表中选择该实例与预设", Kind = ToastKind.Warning });
+            ShowNotification(new ToastOptions { Title = "无法修改身份", Description = "先在实例列表中选择该实例与预设", Kind = ToastKind.Warning });
             return;
         }
         try
@@ -86,7 +86,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
             catch (Exception e) when (e is IOException or ServerException or InvalidOperationException or UnauthorizedAccessException) { }
             // The file hash changed, so the next write must be planned against the new content.
             await RefreshAdminListAsync();
-            notifications.Show(new ToastOptions
+            ShowNotification(new ToastOptions
             {
                 Title = remove ? "已移除管理员" : "已授予管理员",
                 Description = row.Name + (remove ? "" : " · " + group),
@@ -95,7 +95,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         }
         catch (Exception e) when (e is IOException or ServerException or InvalidOperationException or UnauthorizedAccessException)
         {
-            notifications.Show(new ToastOptions { Title = "修改身份失败", Description = e.Message, Kind = ToastKind.Error });
+            ShowNotification(new ToastOptions { Title = "修改身份失败", Description = e.Message, Kind = ToastKind.Error });
         }
     }
 
@@ -116,7 +116,7 @@ public sealed partial class ServerLogWindow : IPlayerRosterActions
         if (model.Server.RosterState == PlayerRosterState.Failed && !rosterFailureNotified)
         {
             rosterFailureNotified = true;
-            notifications.Show(new ToastOptions
+            ShowNotification(new ToastOptions
             {
                 Title = "无法读取玩家名单",
                 Description = model.Server.RosterError ?? "保留上次结果；服务器仍在运行时可稍后重试",

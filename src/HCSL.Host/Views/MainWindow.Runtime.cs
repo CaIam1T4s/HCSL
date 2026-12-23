@@ -160,7 +160,7 @@ public partial class MainWindow
                     try { ClientStartupNoticePreference.Acknowledge(); }
                     catch (Exception error) when (error is IOException or UnauthorizedAccessException)
                     {
-                        InstanceNotifications.Show(new TKCode.Arc.ToastOptions
+                        ShowInstanceToast(new TKCode.Arc.ToastOptions
                         {
                             Title = "无法保存提示偏好", Description = "下次启动仍会显示限制说明。", Kind = TKCode.Arc.ToastKind.Warning
                         });

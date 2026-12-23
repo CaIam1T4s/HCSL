@@ -79,7 +79,7 @@ public sealed partial class ServerLogWindow
         // Loopback addresses stay in the list on purpose: they are the safest way to test locally.
         if (!server.Active || instance?.Entry.Definition is not { } definition || addresses.Length == 0)
         {
-            notifications.Show(new ToastOptions
+            ShowNotification(new ToastOptions
             {
                 Title = "未识别到有效地址",
                 Description = "服务器运行后才能分享连接命令",
