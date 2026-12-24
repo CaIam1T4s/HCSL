@@ -8,22 +8,26 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- HL is cut from one aligned front plane. H is on the left; L is on the right. -->
-  <!-- H side face: left edge is lower and right edge is higher. L has no visible outer side. -->
-  <path d="M118 138l26-18v190l-26 18z" fill="#A9B8C6"/>
+  <!-- H and L are cut from two left-leaning front parallelograms. -->
+  <!-- H side face joins the H top and ends at the same bottom edge as H. -->
+  <path d="M118 120L144 102L120 282L94 300Z" fill="#A9B8C6"/>
+  <path d="M70 120H118L144 102H96Z" fill="#FFFFFF"/>
 
-  <!-- One shared top parallelogram over H's right upright and L's upright. -->
-  <clipPath id="sharedTopRightClip">
-    <path d="M248 120H296L322 102H274Z"/>
-  </clipPath>
-  <path d="M200 120H296L322 102H226Z" fill="#FFFFFF"/>
-  <!-- The H/L meeting point splits this same top; only the right part is recolored for L. -->
-  <path d="M200 120H296L322 102H226Z" fill="#8CE8E0" clip-path="url(#sharedTopRightClip)"/>
-  <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
-  <path d="M248 266h72l26-18h-72z" fill="#8CE8E0"/>
+  <!-- One shared top parallelogram, split by its diagonal into H and L triangles. -->
+  <path d="M200 120L296 120L226 102Z" fill="#FFFFFF"/>
+  <path d="M296 120L322 102L226 102Z" fill="#8CE8E0"/>
 
-  <!-- H and L front faces are cut from the same aligned grid. -->
-  <path d="M70 120h48v60h82v-60h48v190h-48v-86h-82v86H70z" fill="#EAF2F7"/>
-  <path d="M248 120h48v146h24v44h-72z" fill="#57D7D0"/>
+  <!-- H crossbar top, which was missing from the previous geometry. -->
+  <path d="M118 180H192L218 162H144Z" fill="#FFFFFF"/>
+  <!-- L foot top; L has no outer side face. -->
+  <path d="M277 264H348L374 246H303Z" fill="#8CE8E0"/>
+
+  <!-- H front: two slanted uprights and a slanted crossbar. -->
+  <path d="M70 120H118L94 300H46Z" fill="#EAF2F7"/>
+  <path d="M200 120H248L224 300H176Z" fill="#EAF2F7"/>
+  <path d="M118 180H192L186 220H112Z" fill="#EAF2F7"/>
+  <!-- L front: a slanted upright and a slanted bottom bar. -->
+  <path d="M248 120H296L272 300H224Z" fill="#57D7D0"/>
+  <path d="M277 264H348L343 300H272Z" fill="#57D7D0"/>
 
 </svg>
