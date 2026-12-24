@@ -8,26 +8,28 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- H and L are cut from two left-leaning front parallelograms. -->
-  <!-- H side face joins the H top and ends at the same bottom edge as H. -->
-  <path d="M118 120L144 102L120 282L94 300Z" fill="#A9B8C6"/>
-  <path d="M70 120H118L144 102H96Z" fill="#FFFFFF"/>
+  <!-- A shared diamond-like top makes H and L face opposite directions. -->
+  <!-- H uses edge A-B; L uses adjacent edge B-C; B-D is their split diagonal. -->
+  <path d="M200 120L248 88L248 152Z" fill="#FFFFFF"/>
+  <path d="M248 88L296 120L248 152Z" fill="#8CE8E0"/>
 
-  <!-- One shared top parallelogram, split by its diagonal into H and L triangles. -->
-  <path d="M200 120L296 120L226 102Z" fill="#FFFFFF"/>
-  <path d="M296 120L322 102L226 102Z" fill="#8CE8E0"/>
+  <!-- H left upright and its connected side face. -->
+  <path d="M70 120L118 88L118 268L70 300Z" fill="#EAF2F7"/>
+  <path d="M118 88L144 70L144 250L118 268Z" fill="#A9B8C6"/>
+  <path d="M70 120L118 88L144 70L96 102Z" fill="#FFFFFF"/>
 
-  <!-- H crossbar top, which was missing from the previous geometry. -->
-  <path d="M118 180H192L218 162H144Z" fill="#FFFFFF"/>
-  <!-- L foot top; L has no outer side face. -->
-  <path d="M277 264H348L374 246H303Z" fill="#8CE8E0"/>
+  <!-- H crossbar follows H's left-facing plane and keeps its top face. -->
+  <path d="M118 158L200 190L200 230L118 198Z" fill="#EAF2F7"/>
+  <path d="M118 158L200 190L226 172L144 140Z" fill="#FFFFFF"/>
 
-  <!-- H front: two slanted uprights and a slanted crossbar. -->
-  <path d="M70 120H118L94 300H46Z" fill="#EAF2F7"/>
-  <path d="M200 120H248L224 300H176Z" fill="#EAF2F7"/>
-  <path d="M118 180H192L186 220H112Z" fill="#EAF2F7"/>
-  <!-- L front: a slanted upright and a slanted bottom bar. -->
-  <path d="M248 120H296L272 300H224Z" fill="#57D7D0"/>
-  <path d="M277 264H348L343 300H272Z" fill="#57D7D0"/>
+  <!-- H right upright uses the left half of the shared top. -->
+  <path d="M200 120L248 88L248 268L200 300Z" fill="#EAF2F7"/>
+
+  <!-- L upright uses the adjacent edge of the shared top and turns the other way. -->
+  <path d="M248 88L296 120L296 300L248 268Z" fill="#57D7D0"/>
+
+  <!-- L bottom bar follows the L-facing plane; no outer side face is shown. -->
+  <path d="M248 228L344 292L344 332L248 268Z" fill="#57D7D0"/>
+  <path d="M248 228L344 292L370 274L274 210Z" fill="#8CE8E0"/>
 
 </svg>
