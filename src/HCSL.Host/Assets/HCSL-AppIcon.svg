@@ -8,24 +8,25 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Shared top surfaces are drawn before the unified H and L front silhouettes. -->
-  <path d="M168 115.25L200 122.25L200 108.25Z" fill="#FFFFFF"/>
-  <path d="M200 122.25L232 115.25L200 108.25Z" fill="#8CE8E0"/>
-  <path d="M80 96L112 103L144 96L112 89Z" fill="#FFFFFF"/>
-  <path d="M112 161L168 173.25L200 166.25L144 154Z" fill="#FFFFFF"/>
+  <!-- Shared top surfaces use the reduced slope (+32,+4) and are drawn first. -->
+  <path d="M168 107L200 111L200 103Z" fill="#FFFFFF"/>
+  <path d="M200 111L232 107L200 103Z" fill="#8CE8E0"/>
+  <path d="M80 96L112 100L144 96L112 92Z" fill="#FFFFFF"/>
+  <!-- H crossbar top is attached only to its actual upper edge. -->
+  <path d="M112 170L168 177L188 173L132 166Z" fill="#FFFFFF"/>
 
-  <!-- H outer side face, connected to the left column only. -->
-  <path d="M112 103L144 96L144 276L112 283Z" fill="#A9B8C6"/>
+  <!-- H outer side face. -->
+  <path d="M112 100L144 96L144 276L112 280Z" fill="#A9B8C6"/>
 
-  <!-- Unified H front silhouette: left column, centered crossbar, right column. -->
-  <path d="M80 96L112 103L112 161L168 173.25L168 115.25L200 122.25L200 302.25L168 295.25L168 213.25L112 201L112 283L80 276Z" fill="#EAF2F7"/>
+  <!-- Unified H front silhouette with the raised, centered crossbar. -->
+  <path d="M80 96L112 100L112 170L168 177L168 107L200 111L200 291L168 287L168 217L112 210L112 280L80 276Z" fill="#EAF2F7"/>
 
-  <!-- L bottom top surface, split into three equal connected rhombi. -->
-  <path d="M200 232.25L232 225.25L264 232.25L232 239.25Z" fill="#8CE8E0"/>
-  <path d="M232 225.25L264 218.25L296 225.25L264 232.25Z" fill="#8CE8E0"/>
-  <path d="M264 218.25L296 211.25L328 218.25L296 225.25Z" fill="#8CE8E0"/>
+  <!-- L bottom bar top surface, attached to its bottom and split into three equal rhombi. -->
+  <path d="M200 251L232 247L264 255L232 259Z" fill="#8CE8E0"/>
+  <path d="M232 247L264 243L296 251L264 255Z" fill="#8CE8E0"/>
+  <path d="M264 243L296 239L328 247L296 251Z" fill="#8CE8E0"/>
 
-  <!-- Unified L front silhouette: column and bottom bar share one contour. -->
-  <path d="M200 122.25L232 115.25L232 225.25L296 211.25L296 251.25L232 265.25L232 295.25L200 302.25Z" fill="#57D7D0"/>
+  <!-- Unified L front silhouette; the horizontal bar now starts at the column bottom region. -->
+  <path d="M200 111L232 107L232 251L296 239L296 279L232 287L200 291Z" fill="#57D7D0"/>
 
 </svg>
