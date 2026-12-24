@@ -15,10 +15,10 @@
     <path d="M118 120l26 18v190l-26-18z" fill="#A9B8C6"/>
     <path d="M296 120l26 18v190l-26-18z" fill="#238C87"/>
 
-    <!-- One continuous top parallelogram over H's right upright and L's upright. -->
-    <!-- The diagonal starts at their meeting point; left is H, right is L. -->
-    <path d="M200 120h48l26-18h-48z" fill="#FFFFFF"/>
-    <path d="M248 120h48l26-18h-48z" fill="#8CE8E0"/>
+    <!-- One shared top parallelogram over H's right upright and L's upright. -->
+    <path d="M200 120H296L322 102H226Z" fill="#FFFFFF"/>
+    <!-- The H/L meeting point splits the same top along this diagonal. -->
+    <path d="M248 120H296L322 102H274Z" fill="#8CE8E0"/>
     <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
     <path d="M248 266h72l26-18h-72z" fill="#8CE8E0"/>
 
