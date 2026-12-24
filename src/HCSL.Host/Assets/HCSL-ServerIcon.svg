@@ -10,29 +10,29 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- A shared diamond-like top makes H and L face opposite directions. -->
-    <!-- H uses edge A-B; L uses adjacent edge B-C; B-D is their split diagonal. -->
+    <!-- Shared top parallelogram: A-B-C-D, split by diagonal B-D. -->
+    <!-- H connects to the lower-left edge A-D; L connects to the lower-right edge D-C. -->
     <path d="M200 120L248 88L248 152Z" fill="#FFFFFF"/>
     <path d="M248 88L296 120L248 152Z" fill="#8CE8E0"/>
 
-    <!-- H left upright and its connected side face. -->
-    <path d="M70 120L118 88L118 268L70 300Z" fill="#EAF2F7"/>
-    <path d="M118 88L144 70L144 250L118 268Z" fill="#A9B8C6"/>
-    <path d="M70 120L118 88L144 70L96 102Z" fill="#FFFFFF"/>
+    <!-- H left upright: a vertical-long parallelogram with its connected side face. -->
+    <path d="M70 120L118 152L118 332L70 300Z" fill="#EAF2F7"/>
+    <path d="M118 152L144 134L144 314L118 332Z" fill="#A9B8C6"/>
+    <path d="M70 120L118 152L144 134L96 102Z" fill="#FFFFFF"/>
 
-    <!-- H crossbar follows H's left-facing plane and keeps its top face. -->
-    <path d="M118 158L200 190L200 230L118 198Z" fill="#EAF2F7"/>
-    <path d="M118 158L200 190L226 172L144 140Z" fill="#FFFFFF"/>
+    <!-- H crossbar and its top, aligned to H's left-facing plane. -->
+    <path d="M118 200L200 232L200 272L118 240Z" fill="#EAF2F7"/>
+    <path d="M118 200L200 232L226 214L144 182Z" fill="#FFFFFF"/>
 
-    <!-- H right upright uses the left half of the shared top. -->
-    <path d="M200 120L248 88L248 268L200 300Z" fill="#EAF2F7"/>
+    <!-- H right upright connects to A-D, with vertical long sides. -->
+    <path d="M200 120L248 152L248 332L200 300Z" fill="#EAF2F7"/>
 
-    <!-- L upright uses the adjacent edge of the shared top and turns the other way. -->
-    <path d="M248 88L296 120L296 300L248 268Z" fill="#57D7D0"/>
+    <!-- L upright connects to the adjacent D-C edge, with vertical long sides. -->
+    <path d="M248 152L296 120L296 300L248 332Z" fill="#57D7D0"/>
 
-    <!-- L bottom bar follows the L-facing plane; no outer side face is shown. -->
-    <path d="M248 228L344 292L344 332L248 268Z" fill="#57D7D0"/>
-    <path d="M248 228L344 292L370 274L274 210Z" fill="#8CE8E0"/>
+    <!-- L bottom bar follows L's plane; no separate outer side face. -->
+    <path d="M248 292L344 228L344 268L248 332Z" fill="#57D7D0"/>
+    <path d="M248 292L344 228L370 210L274 274Z" fill="#8CE8E0"/>
 
   </g>
 
