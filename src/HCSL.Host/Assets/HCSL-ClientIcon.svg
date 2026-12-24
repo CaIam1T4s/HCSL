@@ -10,19 +10,19 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the client badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- Extruded HL mark with one shared central cuboid. -->
-    <path d="M102 128h44v190h-44z" fill="#A9B8C6"/>
-    <path d="M220 108h48v210h-48z" fill="#238C87"/>
-    <path d="M146 194h74v44h-74z" fill="#A9B8C6"/>
-    <path d="M220 278h126v40H220z" fill="#238C87"/>
-    <path d="M76 110l26-18h44l-26 18z" fill="#FFFFFF"/>
-    <path d="M194 90l26-18h48l-26 18z" fill="#FFFFFF"/>
-    <path d="M120 176l26-18h74l-26 18z" fill="#FFFFFF"/>
-    <path d="M194 260l26-18h126l-26 18z" fill="#8CE8E0"/>
-    <path d="M76 110h44v190H76z" fill="#EAF2F7"/>
-    <path d="M120 176h74v44h-74z" fill="#EAF2F7"/>
-    <path d="M194 90h48v210h-48z" fill="#EAF2F7"/>
-    <path d="M194 260h126v40H194z" fill="#57D7D0"/>
+    <!-- Centered extruded HL mark: both H uprights share the same height. -->
+    <path d="M102 128h48v190h-48z" fill="#A9B8C6"/>
+    <path d="M226 128h48v190h-48z" fill="#238C87"/>
+    <path d="M150 194h76v44h-76z" fill="#A9B8C6"/>
+    <path d="M226 274h120v44H226z" fill="#238C87"/>
+    <path d="M76 110l26-18h48l-26 18z" fill="#FFFFFF"/>
+    <path d="M200 110l26-18h48l-26 18z" fill="#FFFFFF"/>
+    <path d="M124 176l26-18h76l-26 18z" fill="#FFFFFF"/>
+    <path d="M200 256l26-18h120l-26 18z" fill="#8CE8E0"/>
+    <path d="M76 110h48v190H76z" fill="#EAF2F7"/>
+    <path d="M124 176h76v44h-76z" fill="#EAF2F7"/>
+    <path d="M200 110h48v190h-48z" fill="#EAF2F7"/>
+    <path d="M200 256h120v44H200z" fill="#57D7D0"/>
 
   </g>
 
