@@ -8,29 +8,30 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Unified narrow-column template: H uses (+40,+13), L uses (+40,-13). -->
+  <!-- Unified slim-column template: H uses (+32,+7), L uses (+32,-7). -->
   <!-- The H/L top edges meet at x=200 but remain non-collinear. -->
-  <path d="M160 122L200 135L200 109Z" fill="#FFFFFF"/>
-  <path d="M200 135L240 122L200 109Z" fill="#8CE8E0"/>
+  <path d="M168 115.25L200 122.25L200 108.25Z" fill="#FFFFFF"/>
+  <path d="M200 122.25L232 115.25L200 108.25Z" fill="#8CE8E0"/>
 
-  <!-- H left column; its top and bottom edges use H's common baseline. -->
-  <path d="M80 96L120 109L120 289L80 276Z" fill="#EAF2F7"/>
-  <path d="M120 109L160 96L160 276L120 289Z" fill="#A9B8C6"/>
-  <path d="M80 96L120 109L160 96L120 83Z" fill="#FFFFFF"/>
+  <!-- H left column, narrowed to 32px. -->
+  <path d="M80 96L112 103L112 283L80 276Z" fill="#EAF2F7"/>
+  <path d="M112 103L144 96L144 276L112 283Z" fill="#A9B8C6"/>
+  <path d="M80 96L112 103L144 96L112 89Z" fill="#FFFFFF"/>
 
-  <!-- H crossbar is centered between the columns and remains parallel to H. -->
-  <path d="M120 189L160 202L160 242L120 229Z" fill="#EAF2F7"/>
-  <path d="M120 189L160 202L200 189L160 176Z" fill="#FFFFFF"/>
+  <!-- H crossbar is centered and all front edges follow H's (+32,+7) direction. -->
+  <path d="M112 173L168 185.25L168 225.25L112 213Z" fill="#EAF2F7"/>
+  <path d="M112 173L168 185.25L200 178.25L144 166Z" fill="#FFFFFF"/>
 
   <!-- H right column; its right edge remains exactly on x=200. -->
-  <path d="M160 122L200 135L200 315L160 302Z" fill="#EAF2F7"/>
+  <path d="M168 115.25L200 122.25L200 302.25L168 295.25Z" fill="#EAF2F7"/>
 
   <!-- L column uses the mirrored short edge and starts at x=200. -->
-  <path d="M200 135L240 122L240 302L200 315Z" fill="#57D7D0"/>
+  <path d="M200 122.25L232 115.25L232 295.25L200 302.25Z" fill="#57D7D0"/>
 
-  <!-- L bottom bar uses two equal top rhombi instead of one stretched surface. -->
-  <path d="M200 275L280 249L280 289L200 315Z" fill="#57D7D0"/>
-  <path d="M200 275L240 262L280 275L240 288Z" fill="#8CE8E0"/>
-  <path d="M240 262L280 249L320 262L280 275Z" fill="#8CE8E0"/>
+  <!-- L bottom bar is longer and its top is three equal connected rhombi. -->
+  <path d="M200 232.25L296 211.25L296 251.25L200 272.25Z" fill="#57D7D0"/>
+  <path d="M200 232.25L232 225.25L264 232.25L232 239.25Z" fill="#8CE8E0"/>
+  <path d="M232 225.25L264 218.25L296 225.25L264 232.25Z" fill="#8CE8E0"/>
+  <path d="M264 218.25L296 211.25L328 218.25L296 225.25Z" fill="#8CE8E0"/>
 
 </svg>
