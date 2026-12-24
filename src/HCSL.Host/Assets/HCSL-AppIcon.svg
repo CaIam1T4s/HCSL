@@ -8,13 +8,18 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Extruded HL mark: H is on the left and L is on the right. -->
-  <path d="M102 128h32v62h52v-62h32v148h-32v-54h-52v54h-32z" fill="#A9B8C6"/>
-  <path d="M220 120h32v98h60v30h-92z" fill="#238C87"/>
-  <path d="M76 110L100 94h32l-24 16z" fill="#FFFFFF"/>
-  <path d="M160 110l24-16h32l-24 16z" fill="#FFFFFF"/>
-  <path d="M194 102l24-16h32l-24 16z" fill="#8CE8E0"/>
-  <path d="M76 110h32v62h52v-62h32v148h-32v-54h-52v54H76z" fill="#EAF2F7"/>
-  <path d="M194 102h32v98h60v30h-92z" fill="#57D7D0"/>
+  <!-- Extruded HL mark with one shared central cuboid. -->
+  <path d="M102 128h44v190h-44z" fill="#A9B8C6"/>
+  <path d="M220 108h48v210h-48z" fill="#238C87"/>
+  <path d="M146 194h74v44h-74z" fill="#A9B8C6"/>
+  <path d="M220 278h126v40H220z" fill="#238C87"/>
+  <path d="M76 110l26-18h44l-26 18z" fill="#FFFFFF"/>
+  <path d="M194 90l26-18h48l-26 18z" fill="#8CE8E0"/>
+  <path d="M120 176l26-18h74l-26 18z" fill="#FFFFFF"/>
+  <path d="M194 260l26-18h126l-26 18z" fill="#8CE8E0"/>
+  <path d="M76 110h44v190H76z" fill="#EAF2F7"/>
+  <path d="M120 176h74v44h-74z" fill="#EAF2F7"/>
+  <path d="M194 90h48v210h-48z" fill="#57D7D0"/>
+  <path d="M194 260h126v40H194z" fill="#57D7D0"/>
 
 </svg>
