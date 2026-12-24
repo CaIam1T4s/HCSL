@@ -10,7 +10,7 @@
       <rect x="200" width="200" height="400" fill="#F2A445"/>
     </g>
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
-    <path d="M238 76L278 68V266L360 246V296L278 316L238 324Z" fill="#57D7D0"/>
+    <path d="M238 76L270 70V278L360 258V298L270 318L238 324Z" fill="#57D7D0"/>
 
   </g>
 
