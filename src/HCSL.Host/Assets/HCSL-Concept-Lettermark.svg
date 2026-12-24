@@ -8,25 +8,24 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Shared top surfaces use the reduced slope (+32,+4) and are drawn first. -->
-  <path d="M168 107L200 111L200 103Z" fill="#FFFFFF"/>
-  <path d="M200 111L232 107L200 103Z" fill="#8CE8E0"/>
-  <path d="M80 96L112 100L144 96L112 92Z" fill="#FFFFFF"/>
-  <!-- H crossbar top is attached only to its actual upper edge. -->
-  <path d="M112 170L168 177L188 173L132 166Z" fill="#FFFFFF"/>
-
+  <!-- H/L front silhouettes are drawn first so their top surfaces remain visible. -->
   <!-- H outer side face. -->
   <path d="M112 100L144 96L144 276L112 280Z" fill="#A9B8C6"/>
 
   <!-- Unified H front silhouette with the raised, centered crossbar. -->
   <path d="M80 96L112 100L112 170L168 177L168 107L200 111L200 291L168 287L168 217L112 210L112 280L80 276Z" fill="#EAF2F7"/>
 
-  <!-- L bottom bar top surface, attached to its bottom and split into three equal rhombi. -->
-  <path d="M200 251L232 247L264 255L232 259Z" fill="#8CE8E0"/>
-  <path d="M232 247L264 243L296 251L264 255Z" fill="#8CE8E0"/>
-  <path d="M264 243L296 239L328 247L296 251Z" fill="#8CE8E0"/>
-
-  <!-- Unified L front silhouette; the horizontal bar now starts at the column bottom region. -->
+  <!-- Unified L front silhouette; the horizontal bar starts at its lower column. -->
   <path d="M200 111L232 107L232 251L296 239L296 279L232 287L200 291Z" fill="#57D7D0"/>
+
+  <!-- H top surfaces, drawn after the fronts to avoid a covered edge. -->
+  <path d="M80 96L112 100L144 96L112 92Z" fill="#FFFFFF"/>
+  <path d="M168 107L200 111L200 103Z" fill="#FFFFFF"/>
+  <path d="M200 111L232 107L200 103Z" fill="#8CE8E0"/>
+  <path d="M112 170L168 177L188 173L132 166Z" fill="#FFFFFF"/>
+
+  <!-- L bottom top surface follows the actual upper edge x=232..296. -->
+  <path d="M232 251L264 245L296 253L264 259Z" fill="#8CE8E0"/>
+  <path d="M264 245L296 239L328 247L296 253Z" fill="#8CE8E0"/>
 
 </svg>
