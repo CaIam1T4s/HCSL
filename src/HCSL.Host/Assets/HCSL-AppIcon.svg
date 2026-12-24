@@ -9,14 +9,16 @@
   </g>
 
   <!-- HL is cut from one aligned front plane. H is on the left; L is on the right. -->
-  <!-- Outer side faces: H on the inner-left edge, L on the outer-right edge. -->
-  <path d="M118 120l26 18v190l-26-18z" fill="#A9B8C6"/>
-  <path d="M296 120l26 18v190l-26-18z" fill="#238C87"/>
+  <!-- H side face: left edge is lower and right edge is higher. L has no visible outer side. -->
+  <path d="M118 138l26-18v190l-26 18z" fill="#A9B8C6"/>
 
   <!-- One shared top parallelogram over H's right upright and L's upright. -->
+  <clipPath id="sharedTopRightClip">
+    <path d="M248 120H296L322 102H274Z"/>
+  </clipPath>
   <path d="M200 120H296L322 102H226Z" fill="#FFFFFF"/>
-  <!-- The H/L meeting point splits the same top along this diagonal. -->
-  <path d="M248 120H296L322 102H274Z" fill="#8CE8E0"/>
+  <!-- The H/L meeting point splits this same top; only the right part is recolored for L. -->
+  <path d="M200 120H296L322 102H226Z" fill="#8CE8E0" clip-path="url(#sharedTopRightClip)"/>
   <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
   <path d="M248 266h72l26-18h-72z" fill="#8CE8E0"/>
 
