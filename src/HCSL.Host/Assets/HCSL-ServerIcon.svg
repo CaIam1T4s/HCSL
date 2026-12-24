@@ -11,7 +11,7 @@
   <!-- Scaled shared lettermark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
-    <path d="M238 76h40v190l82-20v48.24L238 324Z" fill="#57D7D0"/>
+    <path d="M238 76L278 68V266L360 246V296L278 316L238 324Z" fill="#57D7D0"/>
     <!-- CS2 color core: a blue and orange split tile is embedded between H and L. -->
 
   </g>
