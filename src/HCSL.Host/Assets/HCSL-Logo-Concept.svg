@@ -9,29 +9,29 @@
       <rect width="400" height="400" fill="#3159B8"/>
       <rect x="200" width="200" height="400" fill="#F2A445"/>
     </g>
-    <!-- Unified parallelogram template: short edge (50,-32), depth edge (26,-18). -->
-    <!-- Central top diamond: H uses A-D, L uses D-C; diagonal is B-D. -->
-    <path d="M210 140L260 108L260 172Z" fill="#FFFFFF"/>
-    <path d="M260 108L310 140L260 172Z" fill="#8CE8E0"/>
+    <!-- Unified parallelogram template: short edge (50,-30), depth edge (26,-18). -->
+    <!-- Central top diamond is centered on x=200; H uses A-B and L uses B-C. -->
+    <path d="M150 92L200 62L200 122Z" fill="#FFFFFF"/>
+    <path d="M200 62L250 92L200 122Z" fill="#8CE8E0"/>
 
-    <!-- H left column: same vertical-long parallelogram as H's right column. -->
-    <path d="M80 140L130 108L130 288L80 320Z" fill="#EAF2F7"/>
-    <path d="M130 108L156 90L156 270L130 288Z" fill="#A9B8C6"/>
-    <path d="M80 140L130 108L156 90L106 122Z" fill="#FFFFFF"/>
+    <!-- H left column: its bottom edge is collinear with H's right bottom edge. -->
+    <path d="M70 140L120 110L120 290L70 320Z" fill="#EAF2F7"/>
+    <path d="M120 110L146 92L146 272L120 290Z" fill="#A9B8C6"/>
+    <path d="M70 140L120 110L146 92L96 122Z" fill="#FFFFFF"/>
 
-    <!-- H crossbar uses the same slanted H plane and has a matching top face. -->
-    <path d="M130 188L210 220L210 260L130 228Z" fill="#EAF2F7"/>
-    <path d="M130 188L210 220L236 202L156 170Z" fill="#FFFFFF"/>
+    <!-- H crossbar uses the same H plane and keeps its top face. -->
+    <path d="M120 190L150 172L150 212L120 230Z" fill="#EAF2F7"/>
+    <path d="M120 190L150 172L176 154L146 172Z" fill="#FFFFFF"/>
 
-    <!-- H right column: its top edge is the shared diamond's left lower edge. -->
-    <path d="M210 140L260 172L260 352L210 320Z" fill="#EAF2F7"/>
+    <!-- H right column ends on the icon center line x=200. -->
+    <path d="M150 92L200 62L200 242L150 272Z" fill="#EAF2F7"/>
 
-    <!-- L column: its top edge is the adjacent right lower edge of the same diamond. -->
-    <path d="M260 172L310 140L310 320L260 352Z" fill="#57D7D0"/>
+    <!-- L column starts at x=200 and uses the adjacent edge of the shared diamond. -->
+    <path d="M200 62L250 92L250 272L200 242Z" fill="#57D7D0"/>
 
-    <!-- L bottom bar reuses the same top-face template and has no outer side face. -->
-    <path d="M260 280L360 344L360 384L260 352Z" fill="#57D7D0"/>
-    <path d="M260 280L360 344L386 326L286 262Z" fill="#8CE8E0"/>
+    <!-- L bottom bar keeps the rightward direction and a complete top face. -->
+    <path d="M200 197L300 257L300 297L200 242Z" fill="#57D7D0"/>
+    <path d="M200 197L300 257L326 239L226 179Z" fill="#8CE8E0"/>
 
   </g>
 
