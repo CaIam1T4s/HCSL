@@ -8,28 +8,28 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Shared top parallelogram: A-B-C-D, split by diagonal B-D. -->
-  <!-- H connects to the lower-left edge A-D; L connects to the lower-right edge D-C. -->
-  <path d="M200 120L248 88L248 152Z" fill="#FFFFFF"/>
-  <path d="M248 88L296 120L248 152Z" fill="#8CE8E0"/>
+  <!-- Unified parallelogram template: short edge (50,-32), depth edge (26,-18). -->
+  <!-- Central top diamond: H uses A-D, L uses D-C; diagonal is B-D. -->
+  <path d="M210 140L260 108L260 172Z" fill="#FFFFFF"/>
+  <path d="M260 108L310 140L260 172Z" fill="#8CE8E0"/>
 
-  <!-- H left upright: a vertical-long parallelogram with its connected side face. -->
-  <path d="M70 120L118 152L118 332L70 300Z" fill="#EAF2F7"/>
-  <path d="M118 152L144 134L144 314L118 332Z" fill="#A9B8C6"/>
-  <path d="M70 120L118 152L144 134L96 102Z" fill="#FFFFFF"/>
+  <!-- H left column: same vertical-long parallelogram as H's right column. -->
+  <path d="M80 140L130 108L130 288L80 320Z" fill="#EAF2F7"/>
+  <path d="M130 108L156 90L156 270L130 288Z" fill="#A9B8C6"/>
+  <path d="M80 140L130 108L156 90L106 122Z" fill="#FFFFFF"/>
 
-  <!-- H crossbar and its top, aligned to H's left-facing plane. -->
-  <path d="M118 200L200 232L200 272L118 240Z" fill="#EAF2F7"/>
-  <path d="M118 200L200 232L226 214L144 182Z" fill="#FFFFFF"/>
+  <!-- H crossbar uses the same slanted H plane and has a matching top face. -->
+  <path d="M130 188L210 220L210 260L130 228Z" fill="#EAF2F7"/>
+  <path d="M130 188L210 220L236 202L156 170Z" fill="#FFFFFF"/>
 
-  <!-- H right upright connects to A-D, with vertical long sides. -->
-  <path d="M200 120L248 152L248 332L200 300Z" fill="#EAF2F7"/>
+  <!-- H right column: its top edge is the shared diamond's left lower edge. -->
+  <path d="M210 140L260 172L260 352L210 320Z" fill="#EAF2F7"/>
 
-  <!-- L upright connects to the adjacent D-C edge, with vertical long sides. -->
-  <path d="M248 152L296 120L296 300L248 332Z" fill="#57D7D0"/>
+  <!-- L column: its top edge is the adjacent right lower edge of the same diamond. -->
+  <path d="M260 172L310 140L310 320L260 352Z" fill="#57D7D0"/>
 
-  <!-- L bottom bar follows L's plane; no separate outer side face. -->
-  <path d="M248 292L344 228L344 268L248 332Z" fill="#57D7D0"/>
-  <path d="M248 292L344 228L370 210L274 274Z" fill="#8CE8E0"/>
+  <!-- L bottom bar reuses the same top-face template and has no outer side face. -->
+  <path d="M260 280L360 344L360 384L260 352Z" fill="#57D7D0"/>
+  <path d="M260 280L360 344L386 326L286 262Z" fill="#8CE8E0"/>
 
 </svg>
