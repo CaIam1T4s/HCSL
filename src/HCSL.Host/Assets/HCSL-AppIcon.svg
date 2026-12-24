@@ -1,25 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL application icon</title>
-  <desc id="desc">A flat dark navy icon with a server-inspired H and a launch arrow.</desc>
+  <desc id="desc">A flat dark navy icon with a three-bay server rack and a deployment arrow entering from above.</desc>
 
   <!-- Flat app icon. No gradients, shadows, or external assets. -->
   <rect width="400" height="400" rx="96" fill="#172235"/>
 
-  <!-- Server-inspired H: two rack rails joined by a central console bar -->
-  <path d="M86 88h58v78h112V88h58v224h-58v-84H144v84H86z" fill="#EAF2F7"/>
+  <!-- Clear server rack silhouette with three bays -->
+  <rect x="70" y="104" width="260" height="228" rx="30" fill="#EAF2F7"/>
+  <g fill="#172235">
+    <rect x="70" y="176" width="260" height="10"/>
+    <rect x="70" y="248" width="260" height="10"/>
+  </g>
 
   <!-- Rack status lights and service slots -->
   <g fill="#57D7D0">
-    <circle cx="116" cy="124" r="10"/>
-    <circle cx="116" cy="200" r="10"/>
-    <circle cx="116" cy="276" r="10"/>
+    <circle cx="108" cy="140" r="10"/>
+    <circle cx="108" cy="212" r="10"/>
+    <circle cx="108" cy="284" r="10"/>
   </g>
   <g fill="#A9B8C6">
-    <rect x="270" y="116" width="25" height="16" rx="8"/>
-    <rect x="270" y="192" width="25" height="16" rx="8"/>
-    <rect x="270" y="268" width="25" height="16" rx="8"/>
+    <rect x="140" y="132" width="106" height="16" rx="8"/>
+    <rect x="140" y="204" width="106" height="16" rx="8"/>
+    <rect x="140" y="276" width="106" height="16" rx="8"/>
   </g>
 
-  <!-- Launch arrow: the server is ready to run -->
-  <path d="M244 222h42v54h36l-57 57-57-57h36z" fill="#FFB454"/>
+  <!-- Deployment arrow enters the top server bay -->
+  <path d="M176 40h48v76h36l-60 60-60-60h36z" fill="#FFB454"/>
 </svg>
