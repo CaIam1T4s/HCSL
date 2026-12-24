@@ -10,31 +10,25 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the client badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- Unified slim-column template: H uses (+32,+7), L uses (+32,-7). -->
-    <!-- The H/L top edges meet at x=200 but remain non-collinear. -->
+    <!-- Shared top surfaces are drawn before the unified H and L front silhouettes. -->
     <path d="M168 115.25L200 122.25L200 108.25Z" fill="#FFFFFF"/>
     <path d="M200 122.25L232 115.25L200 108.25Z" fill="#8CE8E0"/>
-
-    <!-- H left column, narrowed to 32px. -->
-    <path d="M80 96L112 103L112 283L80 276Z" fill="#EAF2F7"/>
-    <path d="M112 103L144 96L144 276L112 283Z" fill="#A9B8C6"/>
     <path d="M80 96L112 103L144 96L112 89Z" fill="#FFFFFF"/>
-
-    <!-- H crossbar is centered and all front edges follow H's (+32,+7) direction. -->
-    <path d="M112 173L168 185.25L168 225.25L112 213Z" fill="#EAF2F7"/>
     <path d="M112 173L168 185.25L200 178.25L144 166Z" fill="#FFFFFF"/>
 
-    <!-- H right column; its right edge remains exactly on x=200. -->
-    <path d="M168 115.25L200 122.25L200 302.25L168 295.25Z" fill="#EAF2F7"/>
+    <!-- H outer side face, connected to the left column only. -->
+    <path d="M112 103L144 96L144 276L112 283Z" fill="#A9B8C6"/>
 
-    <!-- L column uses the mirrored short edge and starts at x=200. -->
-    <path d="M200 122.25L232 115.25L232 295.25L200 302.25Z" fill="#57D7D0"/>
+    <!-- Unified H front silhouette: left column, centered crossbar, right column. -->
+    <path d="M80 96L112 103L112 173L168 185.25L168 115.25L200 122.25L200 302.25L168 295.25L168 225.25L112 213L112 283L80 276Z" fill="#EAF2F7"/>
 
-    <!-- L bottom bar is longer and its top is three equal connected rhombi. -->
-    <path d="M200 232.25L296 211.25L296 251.25L200 272.25Z" fill="#57D7D0"/>
+    <!-- L bottom top surface, split into three equal connected rhombi. -->
     <path d="M200 232.25L232 225.25L264 232.25L232 239.25Z" fill="#8CE8E0"/>
     <path d="M232 225.25L264 218.25L296 225.25L264 232.25Z" fill="#8CE8E0"/>
     <path d="M264 218.25L296 211.25L328 218.25L296 225.25Z" fill="#8CE8E0"/>
+
+    <!-- Unified L front silhouette: column and bottom bar share one contour. -->
+    <path d="M200 122.25L232 115.25L232 225.25L296 211.25L296 251.25L232 265.25L232 295.25L200 302.25Z" fill="#57D7D0"/>
 
   </g>
 
