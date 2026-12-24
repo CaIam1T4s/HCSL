@@ -10,29 +10,30 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- Separate H/L planes: H uses (+50,+16), L uses the mirrored (+50,-16). -->
-    <!-- Their top edges meet at x=200 but deliberately do not form one straight line. -->
-    <path d="M150 121.6L200 137.6L200 105.6Z" fill="#FFFFFF"/>
-    <path d="M200 137.6L250 121.6L200 105.6Z" fill="#8CE8E0"/>
+    <!-- Unified narrow-column template: H uses (+40,+13), L uses (+40,-13). -->
+    <!-- The H/L top edges meet at x=200 but remain non-collinear. -->
+    <path d="M160 122L200 135L200 109Z" fill="#FFFFFF"/>
+    <path d="M200 135L240 122L200 109Z" fill="#8CE8E0"/>
 
-    <!-- H left column; its top and bottom edges share H's baseline direction. -->
-    <path d="M70 96L120 112L120 292L70 276Z" fill="#EAF2F7"/>
-    <path d="M120 112L146 94L146 274L120 292Z" fill="#A9B8C6"/>
-    <path d="M70 96L120 112L146 94L96 78Z" fill="#FFFFFF"/>
+    <!-- H left column; its top and bottom edges use H's common baseline. -->
+    <path d="M80 96L120 109L120 289L80 276Z" fill="#EAF2F7"/>
+    <path d="M120 109L160 96L160 276L120 289Z" fill="#A9B8C6"/>
+    <path d="M80 96L120 109L160 96L120 83Z" fill="#FFFFFF"/>
 
-    <!-- H crossbar: all four front edges follow H's (+50,+16) plane. -->
-    <path d="M120 192L150 201.6L150 241.6L120 232Z" fill="#EAF2F7"/>
-    <path d="M120 192L150 201.6L176 183.6L146 174Z" fill="#FFFFFF"/>
+    <!-- H crossbar is centered between the columns and remains parallel to H. -->
+    <path d="M120 189L160 202L160 242L120 229Z" fill="#EAF2F7"/>
+    <path d="M120 189L160 202L200 189L160 176Z" fill="#FFFFFF"/>
 
-    <!-- H right column; its right edge is the icon center line x=200. -->
-    <path d="M150 121.6L200 137.6L200 317.6L150 301.6Z" fill="#EAF2F7"/>
+    <!-- H right column; its right edge remains exactly on x=200. -->
+    <path d="M160 122L200 135L200 315L160 302Z" fill="#EAF2F7"/>
 
     <!-- L column uses the mirrored short edge and starts at x=200. -->
-    <path d="M200 137.6L250 121.6L250 301.6L200 317.6Z" fill="#57D7D0"/>
+    <path d="M200 135L240 122L240 302L200 315Z" fill="#57D7D0"/>
 
-    <!-- L bottom bar reuses the L plane and keeps a complete top face. -->
-    <path d="M200 277.6L300 245.6L300 285.6L200 317.6Z" fill="#57D7D0"/>
-    <path d="M200 277.6L300 245.6L326 263.6L226 295.6Z" fill="#8CE8E0"/>
+    <!-- L bottom bar uses two equal top rhombi instead of one stretched surface. -->
+    <path d="M200 275L280 249L280 289L200 315Z" fill="#57D7D0"/>
+    <path d="M200 275L240 262L280 275L240 288Z" fill="#8CE8E0"/>
+    <path d="M240 262L280 249L320 262L280 275Z" fill="#8CE8E0"/>
 
   </g>
 
