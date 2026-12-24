@@ -10,20 +10,20 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- Mirrored HL planes: H turns left and L turns right from the shared center. -->
-    <!-- Outer side faces only; horizontal bars remain part of their front planes. -->
+    <!-- HL is cut from one aligned front plane. H is on the left; L is on the right. -->
+    <!-- Outer side faces: H on the inner-left edge, L on the outer-right edge. -->
     <path d="M118 120l26 18v190l-26-18z" fill="#A9B8C6"/>
     <path d="M296 120l26 18v190l-26-18z" fill="#238C87"/>
 
-    <!-- Mirrored top faces. -->
-    <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
+    <!-- One continuous top parallelogram over H's right upright and L's upright. -->
+    <!-- The diagonal starts at their meeting point; left is H, right is L. -->
     <path d="M200 120h48l26-18h-48z" fill="#FFFFFF"/>
     <path d="M248 120h48l26-18h-48z" fill="#8CE8E0"/>
+    <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
     <path d="M248 266h72l26-18h-72z" fill="#8CE8E0"/>
 
-    <!-- H front plane, including its crossbar and shared right upright. -->
+    <!-- H and L front faces are cut from the same aligned grid. -->
     <path d="M70 120h48v60h82v-60h48v190h-48v-86h-82v86H70z" fill="#EAF2F7"/>
-    <!-- L front plane, including its shared left upright and bottom bar. -->
     <path d="M248 120h48v146h24v44h-72z" fill="#57D7D0"/>
 
   </g>
