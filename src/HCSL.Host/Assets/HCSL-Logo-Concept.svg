@@ -1,17 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc">
   <title id="title">HCSL logo concept</title>
-  <desc id="desc">A geometric HCSL lettermark on a vertically split blue and orange CS2-inspired background, followed by the HCSL wordmark.</desc>
+  <desc id="desc">A flat blue and orange HCSL lettermark with server status details, followed by the HCSL wordmark.</desc>
 
-  <!-- Transparent canvas. The square mark is also available as HCSL-AppIcon.svg. -->
   <g transform="translate(64 40)">
-    <clipPath id="appBackgroundClip"><rect width="400" height="400" rx="96"/></clipPath>
-    <g clip-path="url(#appBackgroundClip)">
-      <rect width="400" height="400" fill="#3159B8"/>
+    <clipPath id="backgroundClip"><rect width="400" height="400" rx="96"/></clipPath>
+    <g clip-path="url(#backgroundClip)">
+      <rect width="200" height="400" fill="#3159B8"/>
       <rect x="200" width="200" height="400" fill="#F2A445"/>
     </g>
+
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
     <path d="M238 76L274 69V278L360 258V294L274 314L238 324Z" fill="#57D7D0"/>
 
+    <g fill="#57D7D0">
+      <circle cx="84" cy="112" r="8"/>
+      <circle cx="84" cy="200" r="8"/>
+      <circle cx="84" cy="288" r="8"/>
+    </g>
+    <g fill="#A9B8C6">
+      <rect x="186" y="104" width="28" height="12" rx="6"/>
+      <rect x="186" y="192" width="28" height="12" rx="6"/>
+      <rect x="186" y="280" width="28" height="12" rx="6"/>
+    </g>
+    <g fill="#3159B8">
+      <circle cx="256" cy="112" r="7"/>
+      <circle cx="256" cy="190" r="7"/>
+      <circle cx="256" cy="268" r="7"/>
+    </g>
   </g>
 
   <g transform="translate(548 112)">
