@@ -1,17 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL server icon</title>
-  <desc id="desc">The HCSL H-CS-L lettermark with a Counter-Strike reticle and a terminal badge for the server entry.</desc>
+  <desc id="desc">The HCSL lettermark on a vertically split blue and orange CS2-inspired background, with a terminal badge for the server entry.</desc>
 
-  <rect width="400" height="400" rx="96" fill="#172235"/>
+  <clipPath id="appBackgroundClip"><rect width="400" height="400" rx="96"/></clipPath>
+  <g clip-path="url(#appBackgroundClip)">
+    <rect width="400" height="400" fill="#3159B8"/>
+    <rect x="200" width="200" height="400" fill="#F2A445"/>
+  </g>
 
   <!-- Scaled shared lettermark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
     <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
     <!-- CS2 color core: a blue and orange split tile is embedded between H and L. -->
-    <clipPath id="cs2TileClip"><rect x="137" y="143" width="126" height="114" rx="28"/></clipPath>
-    <rect x="137" y="143" width="126" height="114" rx="28" fill="#3159B8" stroke="#172235" stroke-width="10"/>
-    <path d="M263 143v114H137z" fill="#F2A445" clip-path="url(#cs2TileClip)"/>
+
   </g>
 
   <!-- Server entry badge: terminal control -->
