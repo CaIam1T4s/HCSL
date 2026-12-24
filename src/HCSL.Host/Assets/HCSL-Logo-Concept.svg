@@ -7,14 +7,10 @@
     <rect width="400" height="400" rx="96" fill="#172235"/>
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
     <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
-    <rect x="137" y="143" width="126" height="114" rx="28" fill="#172235" stroke="#FFB454" stroke-width="10"/>
-    <g fill="none" stroke="#FFB454" stroke-width="8" stroke-linecap="round">
-      <path d="M200 122v15M200 263v15M116 200h21M263 200h21"/>
-    </g>
-    <g fill="#EAF2F7">
-      <path d="M190 174h-15c-14 0-21 9-21 24s7 24 21 24h15v-12h-13c-7 0-9-4-9-12s2-12 9-12h13z"/>
-      <path d="M236 174h-24c-10 0-15 6-15 14 0 7 4 11 11 13l13 3c3 1 4 2 4 5s-2 5-6 5h-22v8h24c11 0 16-6 16-14 0-7-4-11-12-13l-13-3c-3-1-4-2-4-4s2-4 5-4h23z"/>
-    </g>
+    <!-- CS2 color core: a blue and orange split tile is embedded between H and L. -->
+    <clipPath id="cs2TileClip"><rect x="137" y="143" width="126" height="114" rx="28"/></clipPath>
+    <rect x="137" y="143" width="126" height="114" rx="28" fill="#3159B8" stroke="#172235" stroke-width="10"/>
+    <path d="M263 143v114H137z" fill="#F2A445" clip-path="url(#cs2TileClip)"/>
   </g>
 
   <g transform="translate(548 112)">
