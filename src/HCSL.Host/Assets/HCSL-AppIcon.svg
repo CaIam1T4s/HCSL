@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL application icon</title>
-  <desc id="desc">A connected cube-like H and L lettermark on a vertically split blue and orange background, with small CS text below.</desc>
+  <desc id="desc">An extruded three-dimensional H and L lettermark on a vertically split blue and orange background.</desc>
 
   <clipPath id="appBackgroundClip"><rect width="400" height="400" rx="96"/></clipPath>
   <g clip-path="url(#appBackgroundClip)">
@@ -8,12 +8,13 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Connected cube-like mark: H is the left face and L is the right face. -->
-  <path d="M58 90L200 66v220L58 310z" fill="#EAF2F7"/>
-  <path d="M200 66l142 24v220l-142-24z" fill="#57D7D0"/>
-  <path d="M200 66v220" fill="none" stroke="#172235" stroke-width="8"/>
-  <path d="M76 110h32v62h52v-62h32v148h-32v-54h-52v54H76z" fill="#172235"/>
-  <path d="M194 102h32v98h60v30h-92z" fill="#172235"/>
-  <text x="200" y="358" text-anchor="middle" fill="#EAF2F7" stroke="#172235" stroke-width="8" paint-order="stroke" font-family="'Stratum 2 Condensed', 'Stratum2 Condensed', 'Stratum 2', 'Stratum2', 'Segoe UI', sans-serif" font-size="38" font-weight="800" letter-spacing="6">CS</text>
+  <!-- Extruded HL mark: H is on the left and L is on the right. -->
+  <path d="M102 128h32v62h52v-62h32v148h-32v-54h-52v54h-32z" fill="#A9B8C6"/>
+  <path d="M220 120h32v98h60v30h-92z" fill="#238C87"/>
+  <path d="M76 110L100 94h32l-24 16z" fill="#FFFFFF"/>
+  <path d="M160 110l24-16h32l-24 16z" fill="#FFFFFF"/>
+  <path d="M194 102l24-16h32l-24 16z" fill="#8CE8E0"/>
+  <path d="M76 110h32v62h52v-62h32v148h-32v-54h-52v54H76z" fill="#EAF2F7"/>
+  <path d="M194 102h32v98h60v30h-92z" fill="#57D7D0"/>
 
 </svg>
