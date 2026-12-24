@@ -10,6 +10,6 @@
 
   <!-- H and L form the outer HCSL lettermark structure. -->
   <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
-  <path d="M238 76L270 70V278L360 258V298L270 318L238 324Z" fill="#57D7D0"/>
+  <path d="M238 76L274 69V278L360 258V294L274 314L238 324Z" fill="#57D7D0"/>
 
 </svg>
