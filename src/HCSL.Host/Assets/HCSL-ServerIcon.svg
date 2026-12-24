@@ -10,29 +10,29 @@
 
   <!-- Scaled shared extruded HL mark leaves room for the role badge. -->
   <g transform="translate(36 36) scale(0.8)">
-    <!-- Unified H/L plane: both outer sides are high and the center is low. -->
-    <!-- Central top diamond: A=(150,96), B=(200,112), C=(250,96), D=(200,80). -->
-    <path d="M150 96L200 112L200 80Z" fill="#FFFFFF"/>
-    <path d="M200 112L250 96L200 80Z" fill="#8CE8E0"/>
+    <!-- Separate H/L planes: H uses (+50,+16), L uses the mirrored (+50,-16). -->
+    <!-- Their top edges meet at x=200 but deliberately do not form one straight line. -->
+    <path d="M150 121.6L200 137.6L200 105.6Z" fill="#FFFFFF"/>
+    <path d="M200 137.6L250 121.6L200 105.6Z" fill="#8CE8E0"/>
 
-    <!-- H left column follows the same shallow outer-high direction. -->
+    <!-- H left column; its top and bottom edges share H's baseline direction. -->
     <path d="M70 96L120 112L120 292L70 276Z" fill="#EAF2F7"/>
     <path d="M120 112L146 94L146 274L120 292Z" fill="#A9B8C6"/>
     <path d="M70 96L120 112L146 94L96 78Z" fill="#FFFFFF"/>
 
-    <!-- H crossbar uses the same shallow H plane and keeps its top face. -->
-    <path d="M120 192L150 176L150 216L120 232Z" fill="#EAF2F7"/>
-    <path d="M120 192L150 176L176 158L146 174Z" fill="#FFFFFF"/>
+    <!-- H crossbar: all four front edges follow H's (+50,+16) plane. -->
+    <path d="M120 192L150 201.6L150 241.6L120 232Z" fill="#EAF2F7"/>
+    <path d="M120 192L150 201.6L176 183.6L146 174Z" fill="#FFFFFF"/>
 
-    <!-- H right column; its right edge remains exactly on x=200. -->
-    <path d="M150 96L200 112L200 292L150 276Z" fill="#EAF2F7"/>
+    <!-- H right column; its right edge is the icon center line x=200. -->
+    <path d="M150 121.6L200 137.6L200 317.6L150 301.6Z" fill="#EAF2F7"/>
 
-    <!-- L column uses the adjacent edge and turns upward toward the outer side. -->
-    <path d="M200 112L250 96L250 276L200 292Z" fill="#57D7D0"/>
+    <!-- L column uses the mirrored short edge and starts at x=200. -->
+    <path d="M200 137.6L250 121.6L250 301.6L200 317.6Z" fill="#57D7D0"/>
 
-    <!-- L bottom bar follows the shallower L direction and keeps its top face. -->
-    <path d="M200 252L300 220L300 260L200 292Z" fill="#57D7D0"/>
-    <path d="M200 252L300 220L326 238L226 270Z" fill="#8CE8E0"/>
+    <!-- L bottom bar reuses the L plane and keeps a complete top face. -->
+    <path d="M200 277.6L300 245.6L300 285.6L200 317.6Z" fill="#57D7D0"/>
+    <path d="M200 277.6L300 245.6L326 263.6L226 295.6Z" fill="#8CE8E0"/>
 
   </g>
 
