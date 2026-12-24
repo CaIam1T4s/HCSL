@@ -12,7 +12,7 @@
   <g transform="translate(36 36) scale(0.8)">
     <!-- Extruded HL mark with one shared central cuboid. -->
     <path d="M102 128h44v190h-44z" fill="#A9B8C6"/>
-    <path d="M220 108h48v210h-48z" fill="#238C87"/>
+    <path d="M220 108h48v210h-48z" fill="#A9B8C6"/>
     <path d="M146 194h74v44h-74z" fill="#A9B8C6"/>
     <path d="M220 278h126v40H220z" fill="#238C87"/>
     <path d="M76 110l26-18h44l-26 18z" fill="#FFFFFF"/>
