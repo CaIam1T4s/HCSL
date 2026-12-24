@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
+  <title id="title">HCSL server icon</title>
+  <desc id="desc">The shared HCSL server icon with a terminal badge in the lower right corner.</desc>
+
+  <!-- Shared HCSL base icon -->
+  <rect width="400" height="400" rx="96" fill="#172235"/>
+  <rect x="70" y="104" width="260" height="228" rx="30" fill="#EAF2F7"/>
+  <g fill="#172235">
+    <rect x="70" y="176" width="260" height="10"/>
+    <rect x="70" y="248" width="260" height="10"/>
+  </g>
+  <g fill="#57D7D0">
+    <circle cx="108" cy="140" r="10"/>
+    <circle cx="108" cy="212" r="10"/>
+    <circle cx="108" cy="284" r="10"/>
+  </g>
+  <g fill="#A9B8C6">
+    <rect x="140" y="132" width="106" height="16" rx="8"/>
+    <rect x="140" y="204" width="106" height="16" rx="8"/>
+    <rect x="140" y="276" width="106" height="16" rx="8"/>
+  </g>
+
+  <!-- Server role badge: terminal control -->
+  <circle cx="302" cy="302" r="70" fill="#FFB454" stroke="#172235" stroke-width="12"/>
+  <g fill="none" stroke="#172235" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M274 282l24 20-24 20"/>
+    <path d="M310 322h28"/>
+  </g>
+</svg>

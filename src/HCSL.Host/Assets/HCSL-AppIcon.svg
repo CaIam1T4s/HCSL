@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL application icon</title>
-  <desc id="desc">A flat dark navy icon with a three-bay server rack and a deployment arrow entering from above.</desc>
+  <desc id="desc">A flat dark navy HCSL base icon with a three-bay server rack and online status lights.</desc>
 
   <!-- Flat app icon. No gradients, shadows, or external assets. -->
   <rect width="400" height="400" rx="96" fill="#172235"/>
@@ -24,6 +24,4 @@
     <rect x="140" y="276" width="106" height="16" rx="8"/>
   </g>
 
-  <!-- Deployment arrow enters the top server bay -->
-  <path d="M176 40h48v76h36l-60 60-60-60h36z" fill="#FFB454"/>
 </svg>

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480" role="img" aria-labelledby="title desc">
   <title id="title">HCSL logo concept</title>
-  <desc id="desc">A flat HCSL logo with a three-bay server rack and a deployment arrow entering from above, followed by the wordmark.</desc>
+  <desc id="desc">A flat HCSL logo with a shared three-bay server and online status symbol, followed by the wordmark.</desc>
 
   <!-- Transparent canvas. The mark is also available as HCSL-AppIcon.svg. -->
   <g transform="translate(64 40)">
@@ -26,8 +26,6 @@
       <rect x="140" y="276" width="106" height="16" rx="8"/>
     </g>
 
-    <!-- Deployment arrow enters the top server bay -->
-    <path d="M176 40h48v76h36l-60 60-60-60h36z" fill="#FFB454"/>
   </g>
 
   <!-- Wordmark -->
