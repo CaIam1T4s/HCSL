@@ -11,12 +11,12 @@
     </g>
     <!-- Mirrored HL planes: H turns left and L turns right from the shared center. -->
     <!-- Outer side faces only; horizontal bars remain part of their front planes. -->
-    <path d="M70 120l-26 18v190l26-18z" fill="#A9B8C6"/>
+    <path d="M118 120l26 18v190l-26-18z" fill="#A9B8C6"/>
     <path d="M296 120l26 18v190l-26-18z" fill="#238C87"/>
 
     <!-- Mirrored top faces. -->
-    <path d="M70 120h48L92 102H44z" fill="#FFFFFF"/>
-    <path d="M200 120h48l-26-18h-48z" fill="#FFFFFF"/>
+    <path d="M70 120h48l26-18H96z" fill="#FFFFFF"/>
+    <path d="M200 120h48l26-18h-48z" fill="#FFFFFF"/>
     <path d="M248 120h48l26-18h-48z" fill="#8CE8E0"/>
     <path d="M248 266h72l26-18h-72z" fill="#8CE8E0"/>
 
