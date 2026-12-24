@@ -556,7 +556,7 @@ static async Task<int> StartAsync(DevInvocation invocation, JsonSerializerOption
     var (daemon, client) = await ConnectAsync(invocation, ct);
     {
         var snapshot = await client.SendAsync(new(ServerAction.Start, entry.Id, StartTimeoutSeconds: 120,
-            AutoDeploy: true, AllowLowMemory: invocation.Has("--allow-low-memory")), Paths(workspace), ct);
+            AutoDeploy: true), Paths(workspace), ct);
         if (invocation.Has("--wait"))
         {
             var expected = snapshot.RunId;

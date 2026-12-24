@@ -18,7 +18,7 @@ public static class DevCommandLine
     ];
 
     private static readonly HashSet<string> ValueOptions = ["--instance", "--preset", "--settings", "--data", "--library", "--after", "--run", "--version", "--id", "--name", "--meta", "--install", "--framework", "--reason", "--groups", "--group", "--flags", "--key", "--query", "--offset", "--limit", "--pool", "--maps"];
-    private static readonly HashSet<string> FlagOptions = ["--json", "--explain", "--dry-run", "--full-copy", "--reflink", "--confirm-write", "--follow", "--allow-low-memory", "--wait", "--yes", "--force", "--enable", "--recover", "--no-runtime", "--import-cfg", "--probe", "--init-groups", "--root"];
+    private static readonly HashSet<string> FlagOptions = ["--json", "--explain", "--dry-run", "--full-copy", "--reflink", "--confirm-write", "--follow", "--wait", "--yes", "--force", "--enable", "--recover", "--no-runtime", "--import-cfg", "--probe", "--init-groups", "--root"];
 
     public const string Usage = """
         hcsl - HCSL developer/test console (Linux)
@@ -80,7 +80,6 @@ public static class DevCommandLine
           --version <v>          test mms: package version (default 2.0.0).
           --enable               test mms: add the package to the selected preset.
           --force                test mms/gc: overwrite an existing package version.
-          --allow-low-memory     start: compatibility flag for the server runtime.
           --follow --after <n>   logs: stream new lines / start after a sequence.
           --install <id>         frameworks: install metamod, counterstrikesharp or source2mod.
           --no-runtime           frameworks: CounterStrikeSharp without the bundled .NET runtime.

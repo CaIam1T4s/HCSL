@@ -47,7 +47,7 @@ internal sealed partial class LocalProtocolJsonContext : JsonSerializerContext;
 
 public static class LocalProtocol
 {
-    public const int Version = 4;
+    public const int Version = 5;
     public const int MaxFrameBytes = 64 * 1024;
 
     private static JsonTypeInfo<T> TypeInfo<T>() =>

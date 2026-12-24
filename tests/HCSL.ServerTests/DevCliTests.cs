@@ -46,10 +46,10 @@ public static class DevCliTests
         var importCli = DevCommandLine.Parse(["import", "/tmp/sm.tar.gz", "--probe", "--version", "1.0.46"]);
         Check(importCli.Command == "import" && importCli.Positionals[0] == "/tmp/sm.tar.gz" && importCli.Has("--probe")
             && importCli.Get("--version") == "1.0.46", "import parse failed.");
-        var start = DevCommandLine.Parse(["start", "--wait", "--allow-low-memory"]);
-        Check(start.Has("--wait") && start.Has("--allow-low-memory"), "start flags lost.");
+        var start = DevCommandLine.Parse(["start", "--wait"]);
+        Check(start.Has("--wait"), "start flags lost.");
         // Every flag the usage text advertises must parse; regression for --wait being documented but rejected.
-        foreach (var flag in new[] { "--json", "--explain", "--dry-run", "--full-copy", "--reflink", "--confirm-write", "--follow", "--allow-low-memory", "--wait", "--yes", "--force", "--enable" })
+        foreach (var flag in new[] { "--json", "--explain", "--dry-run", "--full-copy", "--reflink", "--confirm-write", "--follow", "--wait", "--yes", "--force", "--enable" })
             Check(DevCommandLine.Parse(["doctor", flag]).Has(flag), "documented flag rejected: " + flag);
 
         Check(DevHints.For("HCSL-DEPLOY-RECOVERY")!.Contains("deploy --recover"), "recovery hint missing.");

@@ -29,8 +29,8 @@ public static class HostServerControllerTests
         Check(host.Server.LiveInstanceId == daemon.First && host.SelectionText.Contains("运行实例：First"), "selection disguised active server identity");
         Check(await host.StopAndWaitAsync(TimeSpan.FromSeconds(1)), "confirmed stop did not finish");
         Check(daemon.StopRun == daemon.Run, "stop must use snapshot run identity");
-        await host.StartAsync(allowLowMemory: true);
-        Check(daemon.LastStart?.AllowLowMemory == true && daemon.LastStart.InstanceId == daemon.Second, "consent or selected instance lost");
+        await host.StartAsync();
+        Check(daemon.LastStart?.InstanceId == daemon.Second, "selected instance lost");
         var stopCalls = daemon.StopCalls;
         host.OpenLogs(); host.CloseLogs();
         host.Dispose();

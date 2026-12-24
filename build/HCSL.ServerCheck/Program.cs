@@ -10,7 +10,7 @@ if (args.Contains("--help"))
     Console.WriteLine("Daemon-owned Linux single-instance lifecycle. Default: --status.\n" +
         "--start | --status | --logs | --stop | --recover | --query <command> --run <UUID> [--confirm-write]\n" +
         "[--instance <UUID>] [--run <UUID>] [--after <sequence>] [--timeout 1..300] [--wait]\n" +
-        "[--settings <absolute path>] [--pipe <name>] [--allow-low-memory]\n" +
+        "[--settings <absolute path>] [--pipe <name>]\n" +
         "Start requires current deployment and systemd/cgroup v2.\n" +
         "Initial mode is loopback LAN, insecure, without plugin/access-rule deployment. --stop requires --run.\n" +
         "Closing this CLI does not stop the daemon-owned server. --wait waits for map readiness/cleanup.\n" +
@@ -19,11 +19,10 @@ if (args.Contains("--help"))
 }
 try
 {
-    var values = new Dictionary<string, string>(); bool wait = false, actionSeen = false, allowLowMemory = false, confirmWrite = false;
+    var values = new Dictionary<string, string>(); bool wait = false, actionSeen = false, confirmWrite = false;
     var action = ServerAction.Status;
     for (var i = 0; i < args.Length; i++)
     {
-        if (args[i] == "--allow-low-memory" && !allowLowMemory) { allowLowMemory = true; continue; }
         if (args[i] == "--confirm-write" && !confirmWrite) { confirmWrite = true; continue; }
         if (args[i] == "--wait" && !wait) { wait = true; continue; }
         if (args[i] is "--start" or "--status" or "--logs" or "--stop" or "--recover")
@@ -39,10 +38,9 @@ try
             throw new ArgumentException($"Duplicate option {args[i - 1]}.");
     }
     var query = values.GetValueOrDefault("--query");
-    if (query is not null && (actionSeen || wait || allowLowMemory)) throw new ArgumentException("--query cannot be combined with lifecycle actions, --wait or --allow-low-memory.");
+    if (query is not null && (actionSeen || wait)) throw new ArgumentException("--query cannot be combined with lifecycle actions or --wait.");
     if (confirmWrite && query is null) throw new ArgumentException("--confirm-write requires --query.");
     if (query is not null) ServerConsoleRules.ValidateConfirmed(new(Guid.Empty, Guid.Empty, query, confirmWrite));
-    if (allowLowMemory && action != ServerAction.Start) throw new ArgumentException("--allow-low-memory is valid only with --start.");
     Guid ParseId(string name, bool required)
     {
         if (!values.TryGetValue(name, out var text) && !required) return Guid.Empty;
@@ -87,7 +85,7 @@ try
             Console.Error.WriteLine(DevHints.With("console not written (" + receipt.Code + ")", receipt.Code));
         return receipt.Delivery == ConsoleDelivery.Written ? 0 : 2;
     }
-    var snapshot = await client.SendAsync(new(action, id, run == Guid.Empty ? null : run, after, timeout, AllowLowMemory: allowLowMemory), workspace);
+    var snapshot = await client.SendAsync(new(action, id, run == Guid.Empty ? null : run, after, timeout), workspace);
     if (wait && action is ServerAction.Start or ServerAction.Stop or ServerAction.Recover)
     {
         var expected = snapshot.RunId; var clock = System.Diagnostics.Stopwatch.StartNew();

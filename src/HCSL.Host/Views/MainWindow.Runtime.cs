@@ -173,7 +173,7 @@ public partial class MainWindow
             watchingStart = true;
             pendingStartFailure = null;
             var presetId = m.Selected?.Entry.Definition?.SelectedPresetId ?? d.SelectedPresetId;
-            if (await m.StartAsync(allowLowMemory: false))
+            if (await m.StartAsync())
             {
                 ShowLogs();
                 _ = WarnManualPoolAsync(m, d.Id, presetId);

@@ -206,13 +206,13 @@ public sealed partial class HostServerController : INotifyPropertyChanged, IDisp
 
     public Task<bool>? PendingPluginSelectionSave { get; set; }
 
-    public async Task<bool> StartAsync(bool allowLowMemory = false, int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB)
+    public async Task<bool> StartAsync(int memoryAllocationMiB = ServerMemoryPolicy.DefaultAllocationMiB)
     {
         var target = Selected;
         if (PendingPluginSelectionSave is { } pending && !await pending) return false;
         if (DownloadsInProgress || Busy || !ReferenceEquals(target, Selected) || Selected?.Entry.Definition is null || !Server.CanStart) return false;
         Server.Attach(Selected.Entry.Id);
-        return await Server.StartAsync(autoDeploy: true, allowLowMemory: allowLowMemory,
+        return await Server.StartAsync(autoDeploy: true,
             memoryAllocationMiB: EffectiveMemoryAllocationMiB);
     }
     /// <summary>Read-only deployment preview for the confirmation dialog (never writes).</summary>

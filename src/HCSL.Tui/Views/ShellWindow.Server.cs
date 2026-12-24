@@ -101,7 +101,7 @@ public sealed partial class ShellWindow
         _status.Text = T("已提交启动请求，等待地图就绪…", "Start requested; waiting for map readiness…");
         // One press is enough: the daemon deploys first when the deployment is missing or stale, so the
         // operator never has to discover a refusal and press again to accept the same fix.
-        if (!await _server.StartAsync(autoDeploy: true, allowLowMemory: false))
+        if (!await _server.StartAsync(autoDeploy: true))
         {
             _startInFlight = false;
             ShowServerFailure();
