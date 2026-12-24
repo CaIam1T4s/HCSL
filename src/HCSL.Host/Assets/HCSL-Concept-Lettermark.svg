@@ -1,17 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL lettermark concept</title>
-  <desc id="desc">A geometric HCSL lettermark built from connected rails and a central control cutout.</desc>
+  <desc id="desc">A geometric HCSL lettermark with H, CS, and L, using a tactical reticle around the CS core.</desc>
 
   <rect width="400" height="400" rx="96" fill="#172235"/>
 
-  <!-- Geometric HCSL lettermark: H rails, CS control core, L launch rail -->
+  <!-- H and L form the outer HCSL lettermark structure. -->
   <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
   <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
 
-  <!-- Central control cutout makes the mark read as connected infrastructure -->
-  <rect x="160" y="170" width="78" height="54" rx="18" fill="#172235"/>
-  <path d="M178 197h42" stroke="#FFB454" stroke-width="12" stroke-linecap="round"/>
-
-  <!-- Small online node -->
-  <circle cx="316" cy="76" r="18" fill="#FFB454" stroke="#172235" stroke-width="8"/>
+  <!-- CS core: the Counter-Strike reference is part of the mark, not an ornament. -->
+  <rect x="137" y="143" width="126" height="114" rx="28" fill="#172235" stroke="#FFB454" stroke-width="10"/>
+  <g fill="none" stroke="#FFB454" stroke-width="8" stroke-linecap="round">
+    <path d="M200 122v15M200 263v15M116 200h21M263 200h21"/>
+  </g>
+  <g fill="#EAF2F7">
+    <!-- C -->
+    <path d="M190 174h-15c-14 0-21 9-21 24s7 24 21 24h15v-12h-13c-7 0-9-4-9-12s2-12 9-12h13z"/>
+    <!-- S -->
+    <path d="M236 174h-24c-10 0-15 6-15 14 0 7 4 11 11 13l13 3c3 1 4 2 4 5s-2 5-6 5h-22v8h24c11 0 16-6 16-14 0-7-4-11-12-13l-13-3c-3-1-4-2-4-4s2-4 5-4h23z"/>
+  </g>
 </svg>

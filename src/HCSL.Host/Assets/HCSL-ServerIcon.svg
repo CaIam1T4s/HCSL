@@ -1,29 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
   <title id="title">HCSL server icon</title>
-  <desc id="desc">The shared HCSL server icon with a terminal badge in the lower right corner.</desc>
+  <desc id="desc">The HCSL H-CS-L lettermark with a Counter-Strike reticle and a terminal badge for the server entry.</desc>
 
-  <!-- Shared HCSL base icon -->
   <rect width="400" height="400" rx="96" fill="#172235"/>
-  <rect x="70" y="104" width="260" height="228" rx="30" fill="#EAF2F7"/>
-  <g fill="#172235">
-    <rect x="70" y="176" width="260" height="10"/>
-    <rect x="70" y="248" width="260" height="10"/>
-  </g>
-  <g fill="#57D7D0">
-    <circle cx="108" cy="140" r="10"/>
-    <circle cx="108" cy="212" r="10"/>
-    <circle cx="108" cy="284" r="10"/>
-  </g>
-  <g fill="#A9B8C6">
-    <rect x="140" y="132" width="106" height="16" rx="8"/>
-    <rect x="140" y="204" width="106" height="16" rx="8"/>
-    <rect x="140" y="276" width="106" height="16" rx="8"/>
+
+  <!-- Scaled shared lettermark leaves room for the role badge. -->
+  <g transform="translate(36 36) scale(0.8)">
+    <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
+    <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
+    <rect x="137" y="143" width="126" height="114" rx="28" fill="#172235" stroke="#FFB454" stroke-width="10"/>
+    <g fill="none" stroke="#FFB454" stroke-width="8" stroke-linecap="round">
+      <path d="M200 122v15M200 263v15M116 200h21M263 200h21"/>
+    </g>
+    <g fill="#EAF2F7">
+      <path d="M190 174h-15c-14 0-21 9-21 24s7 24 21 24h15v-12h-13c-7 0-9-4-9-12s2-12 9-12h13z"/>
+      <path d="M236 174h-24c-10 0-15 6-15 14 0 7 4 11 11 13l13 3c3 1 4 2 4 5s-2 5-6 5h-22v8h24c11 0 16-6 16-14 0-7-4-11-12-13l-13-3c-3-1-4-2-4-4s2-4 5-4h23z"/>
+    </g>
   </g>
 
-  <!-- Server role badge: terminal control -->
-  <circle cx="302" cy="302" r="70" fill="#FFB454" stroke="#172235" stroke-width="12"/>
-  <g fill="none" stroke="#172235" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M274 282l24 20-24 20"/>
-    <path d="M310 322h28"/>
+  <!-- Server entry badge: terminal control -->
+  <circle cx="330" cy="330" r="52" fill="#FFB454" stroke="#172235" stroke-width="10"/>
+  <g fill="none" stroke="#172235" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M308 314l19 16-19 16"/>
+    <path d="M338 346h20"/>
   </g>
 </svg>
