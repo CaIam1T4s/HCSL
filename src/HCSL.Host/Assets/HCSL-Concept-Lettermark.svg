@@ -8,28 +8,28 @@
     <rect x="200" width="200" height="400" fill="#F2A445"/>
   </g>
 
-  <!-- Unified parallelogram template: short edge (50,-30), depth edge (26,-18). -->
-  <!-- Central top diamond is centered on x=200; H uses A-B and L uses B-C. -->
-  <path d="M150 92L200 62L200 122Z" fill="#FFFFFF"/>
-  <path d="M200 62L250 92L200 122Z" fill="#8CE8E0"/>
+  <!-- Shared top parallelogram: A-B-C-D, split by diagonal B-D. -->
+  <!-- H connects to the lower-left edge A-D; L connects to the lower-right edge D-C. -->
+  <path d="M200 120L248 88L248 152Z" fill="#FFFFFF"/>
+  <path d="M248 88L296 120L248 152Z" fill="#8CE8E0"/>
 
-  <!-- H left column: its bottom edge is collinear with H's right bottom edge. -->
-  <path d="M70 140L120 110L120 290L70 320Z" fill="#EAF2F7"/>
-  <path d="M120 110L146 92L146 272L120 290Z" fill="#A9B8C6"/>
-  <path d="M70 140L120 110L146 92L96 122Z" fill="#FFFFFF"/>
+  <!-- H left upright: a vertical-long parallelogram with its connected side face. -->
+  <path d="M70 120L118 152L118 332L70 300Z" fill="#EAF2F7"/>
+  <path d="M118 152L144 134L144 314L118 332Z" fill="#A9B8C6"/>
+  <path d="M70 120L118 152L144 134L96 102Z" fill="#FFFFFF"/>
 
-  <!-- H crossbar uses the same H plane and keeps its top face. -->
-  <path d="M120 190L150 172L150 212L120 230Z" fill="#EAF2F7"/>
-  <path d="M120 190L150 172L176 154L146 172Z" fill="#FFFFFF"/>
+  <!-- H crossbar and its top, aligned to H's left-facing plane. -->
+  <path d="M118 200L200 232L200 272L118 240Z" fill="#EAF2F7"/>
+  <path d="M118 200L200 232L226 214L144 182Z" fill="#FFFFFF"/>
 
-  <!-- H right column ends on the icon center line x=200. -->
-  <path d="M150 92L200 62L200 242L150 272Z" fill="#EAF2F7"/>
+  <!-- H right upright connects to A-D, with vertical long sides. -->
+  <path d="M200 120L248 152L248 332L200 300Z" fill="#EAF2F7"/>
 
-  <!-- L column starts at x=200 and uses the adjacent edge of the shared diamond. -->
-  <path d="M200 62L250 92L250 272L200 242Z" fill="#57D7D0"/>
+  <!-- L upright connects to the adjacent D-C edge, with vertical long sides. -->
+  <path d="M248 152L296 120L296 300L248 332Z" fill="#57D7D0"/>
 
-  <!-- L bottom bar keeps the rightward direction and a complete top face. -->
-  <path d="M200 197L300 257L300 297L200 242Z" fill="#57D7D0"/>
-  <path d="M200 197L300 257L326 239L226 179Z" fill="#8CE8E0"/>
+  <!-- L bottom bar follows L's plane; no separate outer side face. -->
+  <path d="M248 292L344 228L344 268L248 332Z" fill="#57D7D0"/>
+  <path d="M248 292L344 228L370 210L274 274Z" fill="#8CE8E0"/>
 
 </svg>
