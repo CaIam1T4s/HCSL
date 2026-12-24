@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 400 400" role="img" aria-labelledby="title desc">
+  <title id="title">HCSL console concept</title>
+  <desc id="desc">A control console with a command prompt and an online connection indicator.</desc>
+
+  <rect width="400" height="400" rx="96" fill="#172235"/>
+
+  <!-- Console housing -->
+  <rect x="54" y="72" width="292" height="256" rx="34" fill="#EAF2F7"/>
+  <rect x="54" y="72" width="292" height="54" rx="34" fill="#A9B8C6"/>
+  <rect x="54" y="100" width="292" height="26" fill="#A9B8C6"/>
+  <g fill="#172235">
+    <circle cx="88" cy="99" r="9"/>
+    <circle cx="116" cy="99" r="9"/>
+    <circle cx="144" cy="99" r="9"/>
+  </g>
+
+  <!-- Command prompt: control and operation -->
+  <g fill="none" stroke="#172235" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M96 178l48 42-48 42"/>
+    <path d="M174 262h112"/>
+  </g>
+  <circle cx="302" cy="286" r="20" fill="#57D7D0" stroke="#172235" stroke-width="8"/>
+
+  <!-- Shared client/server role badge area -->
+  <path d="M286 72h30a30 30 0 0 1 30 30v30h-60z" fill="#FFB454"/>
+</svg>

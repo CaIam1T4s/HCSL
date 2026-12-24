@@ -30,8 +30,8 @@
 
   <!-- Wordmark -->
   <g transform="translate(548 112)">
-    <text x="0" y="142" fill="#172235" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="152" font-weight="800" letter-spacing="8">HCSL</text>
+    <text x="0" y="142" fill="#172235" font-family="'Stratum 2 Condensed', 'Stratum2 Condensed', 'Stratum 2', 'Stratum2', 'Segoe UI', Arial, sans-serif" font-size="152" font-weight="800" letter-spacing="8">HCSL</text>
     <rect x="8" y="184" width="258" height="12" rx="6" fill="#57D7D0"/>
-    <text x="0" y="250" fill="#657487" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="30" font-weight="600" letter-spacing="3">HELLO COUNTER-STRIKE! LAUNCHER</text>
+    <text x="0" y="250" fill="#657487" font-family="'Stratum 2 Condensed', 'Stratum2 Condensed', 'Stratum 2', 'Stratum2', 'Segoe UI', Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="3">HELLO COUNTER-STRIKE! LAUNCHER</text>
   </g>
 </svg>
