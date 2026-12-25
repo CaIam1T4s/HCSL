@@ -21,11 +21,6 @@
       <rect x="186" y="192" width="28" height="12" rx="6"/>
       <rect x="186" y="280" width="28" height="12" rx="6"/>
     </g>
-    <g fill="#3159B8">
-      <circle cx="256" cy="112" r="7"/>
-      <circle cx="256" cy="190" r="7"/>
-      <circle cx="256" cy="268" r="7"/>
-    </g>
   </g>
 
   <circle cx="330" cy="330" r="52" fill="#FFB454" stroke="#172235" stroke-width="10"/>
