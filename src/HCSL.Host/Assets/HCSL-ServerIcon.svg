@@ -10,7 +10,7 @@
 
   <g transform="translate(36 36) scale(0.8)">
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
-    <path d="M238 76L274 69V278L360 258V294L274 314L238 324Z" fill="#57D7D0"/>
+    <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
     <g fill="#57D7D0">
       <circle cx="84" cy="112" r="8"/>
       <circle cx="84" cy="200" r="8"/>
