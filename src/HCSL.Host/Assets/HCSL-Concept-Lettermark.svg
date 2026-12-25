@@ -2,10 +2,10 @@
   <title id="title">HCSL flat server lettermark</title>
   <desc id="desc">A flat blue and orange HCSL lettermark with server status lights and service slots.</desc>
 
-  <clipPath id="backgroundClip"><rect width="400" height="400" rx="96"/></clipPath>
+  <clipPath id="backgroundClip"><rect x="10" y="10" width="380" height="380" rx="86"/></clipPath>
   <g clip-path="url(#backgroundClip)">
-    <rect width="200" height="400" fill="#3159B8"/>
-    <rect x="200" width="200" height="400" fill="#F2A445"/>
+    <rect x="10" y="10" width="190" height="380" fill="#3159B8"/>
+    <rect x="200" y="10" width="190" height="380" fill="#F2A445"/>
   </g>
 
   <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
