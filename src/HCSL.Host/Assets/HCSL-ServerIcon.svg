@@ -13,9 +13,9 @@
     <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
   </g>
 
-  <circle cx="330" cy="330" r="52" fill="#FFB454" stroke="#172235" stroke-width="10"/>
+  <circle cx="350" cy="350" r="52" fill="#FFB454" stroke="#172235" stroke-width="10"/>
   <g fill="none" stroke="#172235" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M308 314l19 16-19 16"/>
-    <path d="M338 346h20"/>
+    <path d="M328 334l19 16-19 16"/>
+    <path d="M358 366h20"/>
   </g>
 </svg>

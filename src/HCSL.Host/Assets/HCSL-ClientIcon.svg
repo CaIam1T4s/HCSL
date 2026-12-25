@@ -13,9 +13,9 @@
     <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
   </g>
 
-  <circle cx="330" cy="330" r="52" fill="#57D7D0" stroke="#172235" stroke-width="10"/>
+  <circle cx="350" cy="350" r="52" fill="#57D7D0" stroke="#172235" stroke-width="10"/>
   <g fill="#172235">
-    <rect x="322" y="300" width="16" height="60" rx="8"/>
-    <rect x="300" y="322" width="60" height="16" rx="8"/>
+    <rect x="342" y="320" width="16" height="60" rx="8"/>
+    <rect x="320" y="342" width="60" height="16" rx="8"/>
   </g>
 </svg>
