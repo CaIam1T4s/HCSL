@@ -29,8 +29,11 @@ public sealed class ServerProductIcon : Control
         var inset = size * .75 / 18;
         var inner = rect.Deflate(inset);
         var split = inner.X + inner.Width / 2;
-        context.DrawRectangle(Blue, null, new Rect(inner.X, inner.Y, split - inner.X, inner.Height));
-        context.DrawRectangle(Orange, null, new Rect(split, inner.Y, inner.Right - split, inner.Height));
+        using (context.PushClip(new RoundedRect(inner, radius)))
+        {
+            context.DrawRectangle(Blue, null, new Rect(inner.X, inner.Y, split - inner.X, inner.Height));
+            context.DrawRectangle(Orange, null, new Rect(split, inner.Y, inner.Right - split, inner.Height));
+        }
 
         var unit = size / 18;
         var hBrush = Light;
@@ -46,6 +49,6 @@ public sealed class ServerProductIcon : Control
         var stroke = new Pen(Navy, Math.Max(1.25, size * .065)) { LineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
         context.DrawLine(stroke, new Point(badgeCenter.X - badgeRadius * .42, badgeCenter.Y - badgeRadius * .18), new Point(badgeCenter.X - badgeRadius * .08, badgeCenter.Y));
         context.DrawLine(stroke, new Point(badgeCenter.X - badgeRadius * .08, badgeCenter.Y), new Point(badgeCenter.X - badgeRadius * .42, badgeCenter.Y + badgeRadius * .18));
-        context.DrawLine(stroke, new Point(badgeCenter.X + badgeRadius * .12, badgeCenter.Y + badgeRadius * .2), new Point(badgeCenter.X + badgeRadius * .42, badgeCenter.Y + badgeRadius * .2));
+        context.DrawLine(stroke, new Point(badgeCenter.X + badgeRadius * .12, badgeCenter.Y + badgeRadius * .36), new Point(badgeCenter.X + badgeRadius * .42, badgeCenter.Y + badgeRadius * .36));
     }
 }
