@@ -14,7 +14,7 @@ public sealed class ServerProductIcon : Control
     private static readonly IBrush Teal = new SolidColorBrush(Color.Parse("#57D7D0"));
     private static readonly IBrush Badge = new SolidColorBrush(Color.Parse("#FFB454"));
 
-    protected override Size MeasureOverride(Size availableSize) => new(18, 18);
+    protected override Size MeasureOverride(Size availableSize) => new(20, 20);
 
     public override void Render(DrawingContext context)
     {
@@ -40,10 +40,10 @@ public sealed class ServerProductIcon : Control
         context.DrawRectangle(Teal, null, new Rect(origin.X + 10 * unit, origin.Y + 4 * unit, 2 * unit, 10 * unit));
         context.DrawRectangle(Teal, null, new Rect(origin.X + 12 * unit, origin.Y + 12 * unit, 3 * unit, 2 * unit));
 
-        var badgeCenter = new Point(rect.Right - size * .19, rect.Bottom - size * .19);
-        var badgeRadius = size * .22;
-        context.DrawEllipse(Badge, new Pen(Navy, Math.Max(1, size * .045)), badgeCenter, badgeRadius, badgeRadius);
-        var stroke = new Pen(Navy, Math.Max(1, size * .045)) { LineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+        var badgeCenter = new Point(rect.Right - size * .10, rect.Bottom - size * .10);
+        var badgeRadius = size * .29;
+        context.DrawEllipse(Badge, new Pen(Navy, Math.Max(1.25, size * .055)), badgeCenter, badgeRadius, badgeRadius);
+        var stroke = new Pen(Navy, Math.Max(1.25, size * .065)) { LineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
         context.DrawLine(stroke, new Point(badgeCenter.X - badgeRadius * .42, badgeCenter.Y - badgeRadius * .18), new Point(badgeCenter.X - badgeRadius * .08, badgeCenter.Y));
         context.DrawLine(stroke, new Point(badgeCenter.X - badgeRadius * .08, badgeCenter.Y), new Point(badgeCenter.X - badgeRadius * .42, badgeCenter.Y + badgeRadius * .18));
         context.DrawLine(stroke, new Point(badgeCenter.X + badgeRadius * .12, badgeCenter.Y + badgeRadius * .2), new Point(badgeCenter.X + badgeRadius * .42, badgeCenter.Y + badgeRadius * .2));

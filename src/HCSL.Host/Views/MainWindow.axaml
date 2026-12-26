@@ -23,7 +23,7 @@
         </StackPanel>
       </arc:TitleBar.LeftContent>
       <arc:TitleBar.Icon>
-        <host:ServerProductIcon Width="18" Height="18"/>
+        <host:ServerProductIcon Width="20" Height="20"/>
       </arc:TitleBar.Icon>
     </arc:TitleBar>
   </arc:ArcWindow.TitleBar>
