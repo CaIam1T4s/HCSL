@@ -266,7 +266,7 @@ public partial class MainWindow
         if (ShellTitleBar.Title != (titleScope ? "" : BaseTitle)) ShellTitleBar.Title = titleScope ? "" : BaseTitle;
         var hideIcon = titleScope;
         if (hideIcon != (ShellTitleBar.Icon is null))
-            ShellTitleBar.Icon = hideIcon ? null : new ArcGlyph { Data = ArcIcons.Server, Size = 16 };
+            ShellTitleBar.Icon = hideIcon ? null : new ServerProductIcon { Width = 18, Height = 18 };
         if (badgeState == next) return;
         badgeState = next;
         var reconnecting = server?.Reconnecting == true;
