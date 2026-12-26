@@ -1,6 +1,6 @@
 <arc:ArcWindow xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HCSL.Host.ViewModels" xmlns:controls="using:HCSL.UI.Shared.Controls" xmlns:pages="using:HCSL.Host.Views.Pages" xmlns:host="using:HCSL.Host.Views" xmlns:lucide="using:TKCode.Arc.Icons.Lucide" xmlns:arc="https://github.com/AIDotNet/TKCode.Arc" x:Class="HCSL.Host.Views.MainWindow" x:Name="ShellWindowRoot" x:DataType="vm:ShellViewModel" Classes="wallpaper-shell" Classes.workspace-mode="{Binding !IsHome}" controls:WindowModalLayer.IsOpen="{Binding #DialogOverlay.IsVisible}" controls:WindowBackdrop.Strength="{Binding BackgroundOpacity}" WindowDecorations="None" Title="HCSL · 服务端管理" Width="900" Height="600" MinWidth="900" MinHeight="600" Background="{DynamicResource ShellBackground}">
   <arc:ArcWindow.TitleBar>
-    <arc:TitleBar x:Name="ShellTitleBar" Height="44" Padding="0" CaptionButtons="Auto" Background="Transparent">
+    <arc:TitleBar x:Name="ShellTitleBar" Height="44" Padding="18,0,0,0" CaptionButtons="Auto" Background="Transparent">
       <arc:TitleBar.LeftContent>
         <StackPanel Orientation="Horizontal" Spacing="{arc:ArcDesignTokenResource Space2}" VerticalAlignment="Center">
           <!-- The scope names itself in the title bar, the way the launcher's reference UI does: back arrow, then the
