@@ -1,5 +1,7 @@
 # Hello Counter-Strike! Launcher
 
+![HCSL · 从部署到对局：服务端 Release 首页，左侧为浅色默认背景，右侧为深色自定义壁纸](.github/assets/hcsl-server.png)
+
 > [!IMPORTANT]
 > **温馨提示**：本项目主要采用 **氛围编程（Vibe Coding）** 方式开发，开发过程中使用了 AI 辅助。
 >
