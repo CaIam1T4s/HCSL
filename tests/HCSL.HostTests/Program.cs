@@ -397,9 +397,10 @@ if (only is null or "settings")
     Check(shell.IsDownloads && !sidebar.IsEffectivelyVisible && owner.FindControl<Sidebar>("MainSidebar")!.IsVisible,
         "Settings return must restore the previous page and main sidebar.");
     shell.NavigateCommand.Execute("home"); Layout();
-    Check(owner.FindControl<TitleBar>("ShellTitleBar")!.Title == title &&
+    Check(owner.Icon is not null && owner.FindControl<TitleBar>("ShellTitleBar")!.Title == title &&
+          owner.FindControl<TitleBar>("ShellTitleBar")!.Icon is Avalonia.Controls.Image { Source: not null } &&
           !owner.FindControl<TKCode.Arc.Button>("ScopeBackButton")!.IsVisible,
-        "Returning home must restore the product title and hide the scope back arrow.");
+        "Returning home must restore the product title and icon and hide the scope back arrow.");
     owner.Width = 1280; owner.Height = 800; Layout();
     Console.WriteLine("PASS gui.settings.native-sidebar-targets-scroll-title-and-return");
     if (only is "settings") return 0;
@@ -710,6 +711,8 @@ for (var attempt = 0; attempt < 2; attempt++)
 {
     var log = new ServerLogWindow(model, owner);
     log.Show(owner);
+    Check(log.Icon is not null && log.TitleBar?.Icon is Avalonia.Controls.Image { Source: not null },
+        "The server console must load both the window and title bar icons.");
     PumpUntil(server.RefreshLogsAsync());
     Layout();
     var area = log.GetVisualDescendants().OfType<Textarea>().Single();

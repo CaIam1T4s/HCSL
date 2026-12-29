@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets/HCSL-ServerIcon.ico</ApplicationIcon>
     <TargetFramework>net10.0</TargetFramework>
     <!-- Project-local: the bundled daemon still needs its managed assembly for IPC identity. -->
     <PublishAot Condition="'$(HostPublishAot)' == 'true'">true</PublishAot>
@@ -24,6 +25,9 @@
   </ItemGroup>
   <ItemGroup><ProjectReference Include="../HCSL.Infrastructure/HCSL.Infrastructure.csproj" /><ProjectReference Include="../HCSL.Frontend/HCSL.Frontend.csproj" /><ProjectReference Include="../HCSL.UI.Shared/HCSL.UI.Shared.csproj" /></ItemGroup>
   <ItemGroup>
+    <AvaloniaResource Include="Assets/HCSL-ServerIcon.png" />
+    <None Update="Assets/HCSL-ServerIcon.png" Condition="$(RuntimeIdentifier.StartsWith('linux-'))"
+          CopyToPublishDirectory="PreserveNewest" TargetPath="share/icons/hicolor/256x256/apps/hcsl-server.png" />
     <InternalsVisibleTo Include="HCSL.HostTests" />
     <LucideIcon Include="PackageOpen;LoaderCircle;Rocket;CircleCheckBig;Clock;CircleAlert;TriangleAlert;Pause;ArrowLeft;RotateCw;Play;EllipsisVertical;ScrollText;Settings;PencilLine;Trash;FolderSync;FolderOpen;Plus;ArrowUp;ArrowDown;Info;CircleSmall;Send;ChevronUp;ChevronDown;CaseSensitive;Palette;Undo2;ImagePlus" />
   </ItemGroup>

@@ -264,9 +264,7 @@ public partial class MainWindow
             : $"实例管理 · {scopedName}";
         UpdateScopeTitle(titleScope, scopeTitle, reversePageTransition);
         if (ShellTitleBar.Title != (titleScope ? "" : BaseTitle)) ShellTitleBar.Title = titleScope ? "" : BaseTitle;
-        var hideIcon = titleScope;
-        if (hideIcon != (ShellTitleBar.Icon is null))
-            ShellTitleBar.Icon = hideIcon ? null : new ServerProductIcon { Width = 20, Height = 20 };
+        ShellTitleBar.Icon = titleScope ? null : HomeProductIcon;
         if (badgeState == next) return;
         badgeState = next;
         var reconnecting = server?.Reconnecting == true;
