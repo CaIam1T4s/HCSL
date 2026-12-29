@@ -1,23 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 442 442" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 454 454" role="img" aria-labelledby="title desc">
   <title id="title">HCSL server icon</title>
   <desc id="desc">The flat blue and orange HCSL lettermark with server status details and a terminal badge.</desc>
 
-  <clipPath id="backgroundClip"><rect x="10" y="10" width="380" height="380" rx="86"/></clipPath>
+  <clipPath id="backgroundClip"><rect x="10" y="10" width="380" height="380" rx="126"/></clipPath>
   <g clip-path="url(#backgroundClip)">
     <rect x="10" y="10" width="190" height="380" fill="#3159B8"/>
     <rect x="200" y="10" width="190" height="380" fill="#F2A445"/>
   </g>
 
-  <g transform="translate(36 36) scale(0.8)">
+  <g transform="translate(35 32) scale(0.78)">
     <path d="M62 76h52v94h72V76h52v248h-52v-96h-72v96H62z" fill="#EAF2F7"/>
     <path d="M238 76h52v196h50v52H238z" fill="#57D7D0"/>
   </g>
 
-  <g transform="translate(375 375)">
-    <circle r="52" fill="#FFB454" stroke="#172235" stroke-width="10"/>
-    <g fill="none" stroke="#172235" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M-22 -16l19 16-19 16"/>
-      <path d="M8 16h20"/>
+  <g transform="translate(357 357)">
+    <circle r="80" fill="#FFB454" stroke="#172235" stroke-width="14"/>
+    <g fill="none" stroke="#172235" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-35 -25l28 25-28 25"/>
+      <path d="M9 25h31"/>
     </g>
   </g>
 </svg>
